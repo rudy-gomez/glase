@@ -1,0 +1,37 @@
+{
+  "name": "sweetly-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interfaz web y PWA de Sweetly",
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "npx serve out -l 3000",
+    "iconos": "node scripts/generar-iconos.mjs",
+    "typecheck": "tsc --noEmit",
+    "formato": "prettier --write \"src/**/*.{ts,tsx,css}\""
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@zxing/browser": "^0.1.5",
+    "@zxing/library": "^0.21.3",
+    "lucide-react": "^1.65.0",
+    "motion": "^12.43.0",
+    "next": "^15.5.28",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10",
+    "recharts": "^3.10.1",
+    "three": "^0.178.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.18",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.178.1",
+    "prettier": "^3.9.10",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^4.1.18",
+    "typescript": "^5.9.3"
+  }
+}

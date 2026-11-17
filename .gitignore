@@ -1,0 +1,16 @@
+# Dependencias y compilados
+node_modules/
+dist/
+out/
+.next/
+coverage/
+*.tsbuildinfo
+
+# Secretos y archivos locales
+.env
+.env.local
+uploads/
+
+# Material de la exposición (no es parte del sistema)
+presentacion/
+presentation-assets/

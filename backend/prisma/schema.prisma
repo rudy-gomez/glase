@@ -1,0 +1,292 @@
+// Modelo de datos de Sweetly (Sprint 01).
+// Cada tabla de negocio guarda negocioId: es la base del aislamiento multi-tenant.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Plataforma ───────────────────────────
+
+enum EstadoNegocio {
+  ACTIVO
+  SUSPENDIDO
+}
+
+enum TipoUbicacion {
+  TIENDA
+  ALMACEN
+}
+
+model Negocio {
+  id                String        @id @default(uuid()) @db.Uuid
+  nombre            String
+  estado            EstadoNegocio @default(ACTIVO)
+  limiteSucursales  Int           @default(3)
+  limiteUsuarios    Int           @default(20)
+  planId            String?       @db.Uuid
+  suscripcionInicio DateTime?     @db.Date
+  suscripcionVence  DateTime?     @db.Date
+  creadoEn          DateTime      @default(now())
+
+  plan        Plan?       @relation(fields: [planId], references: [id])
+  pagos       Pago[]
+  sucursales  Sucursal[]
+  ubicaciones Ubicacion[]
+  usuarios    Usuario[]
+  categorias  Categoria[]
+  productos   Producto[]
+}
+
+model Sucursal {
+  id        String   @id @default(uuid()) @db.Uuid
+  negocioId String   @db.Uuid
+  nombre    String
+  direccion String?
+  activa    Boolean  @default(true)
+  creadoEn  DateTime @default(now())
+
+  negocio   Negocio           @relation(fields: [negocioId], references: [id])
+  ubicacion Ubicacion?
+  usuarios  UsuarioSucursal[]
+  turnos    Turno[]
+
+  @@unique([negocioId, nombre])
+}
+
+model Ubicacion {
+  id         String        @id @default(uuid()) @db.Uuid
+  negocioId  String        @db.Uuid
+  sucursalId String?       @unique @db.Uuid
+  nombre     String
+  tipo       TipoUbicacion
+  creadoEn   DateTime      @default(now())
+
+  negocio     Negocio      @relation(fields: [negocioId], references: [id])
+  sucursal    Sucursal?    @relation(fields: [sucursalId], references: [id])
+  lotes       Lote[]
+  movimientos Movimiento[]
+
+  @@unique([negocioId, nombre])
+}
+
+// Suscripción SaaS: planes y pagos registrados por el superadministrador.
+// No hay cobro automático: cada pago se registra a mano y extiende la vigencia.
+
+enum MetodoPago {
+  EFECTIVO
+  TRANSFERENCIA
+  YAPE
+  PLIN
+  TARJETA
+  OTRO
+}
+
+model Plan {
+  id               String   @id @default(uuid()) @db.Uuid
+  nombre           String   @unique
+  descripcion      String?
+  precioMensual    Decimal  @db.Decimal(10, 2)
+  limiteSucursales Int
+  limiteUsuarios   Int
+  activo           Boolean  @default(true)
+  creadoEn         DateTime @default(now())
+
+  negocios Negocio[]
+  pagos    Pago[]
+}
+
+model Pago {
+  id              String     @id @default(uuid()) @db.Uuid
+  negocioId       String     @db.Uuid
+  planId          String     @db.Uuid
+  monto           Decimal    @db.Decimal(10, 2)
+  meses           Int
+  fechaPago       DateTime   @db.Date
+  periodoDesde    DateTime   @db.Date
+  periodoHasta    DateTime   @db.Date
+  metodo          MetodoPago
+  referencia      String?
+  nota            String?
+  registradoPorId String     @db.Uuid
+  creadoEn        DateTime   @default(now())
+
+  negocio       Negocio @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  plan          Plan    @relation(fields: [planId], references: [id])
+  registradoPor Usuario @relation(fields: [registradoPorId], references: [id])
+
+  @@index([fechaPago])
+  @@index([negocioId, fechaPago])
+}
+
+// ───────────────────────────── Acceso ─────────────────────────────
+
+enum Rol {
+  SUPERADMIN
+  ADMIN
+  EMPLEADO
+}
+
+model Usuario {
+  id                  String   @id @default(uuid()) @db.Uuid
+  negocioId           String?  @db.Uuid
+  nombre              String
+  email               String   @unique
+  passwordHash        String
+  rol                 Rol
+  permisos            String[] @default([])
+  activo              Boolean  @default(true)
+  debeCambiarPassword Boolean  @default(false)
+  creadoEn            DateTime @default(now())
+
+  negocio     Negocio?          @relation(fields: [negocioId], references: [id])
+  sucursales  UsuarioSucursal[]
+  sesiones    Sesion[]
+  turnos      Turno[]
+  movimientos Movimiento[]
+  pagos       Pago[]
+
+  @@index([negocioId])
+}
+
+model UsuarioSucursal {
+  usuarioId  String @db.Uuid
+  sucursalId String @db.Uuid
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id])
+
+  @@id([usuarioId, sucursalId])
+}
+
+model Sesion {
+  id         String    @id @default(uuid()) @db.Uuid
+  usuarioId  String    @db.Uuid
+  tokenHash  String    @unique
+  expiraEn   DateTime
+  revocadaEn DateTime?
+  creadaEn   DateTime  @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+}
+
+model IntentoAcceso {
+  id       String   @id @default(uuid()) @db.Uuid
+  email    String
+  exitoso  Boolean
+  creadoEn DateTime @default(now())
+
+  @@index([email, creadoEn])
+}
+
+model Turno {
+  id         String   @id @default(uuid()) @db.Uuid
+  negocioId  String   @db.Uuid
+  usuarioId  String   @db.Uuid
+  sucursalId String   @db.Uuid
+  inicio     DateTime
+  fin        DateTime
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id])
+
+  @@index([negocioId, inicio])
+}
+
+// ──────────────────────────── Catálogo ────────────────────────────
+
+enum Unidad {
+  UNIDAD
+  PORCION
+  KG
+}
+
+model Categoria {
+  id        String @id @default(uuid()) @db.Uuid
+  negocioId String @db.Uuid
+  nombre    String
+
+  negocio   Negocio    @relation(fields: [negocioId], references: [id])
+  productos Producto[]
+
+  @@unique([negocioId, nombre])
+}
+
+model Producto {
+  id             String   @id @default(uuid()) @db.Uuid
+  negocioId      String   @db.Uuid
+  categoriaId    String   @db.Uuid
+  nombre         String
+  nombreBusqueda String
+  descripcion    String?
+  precio         Decimal  @db.Decimal(10, 2)
+  unidad         Unidad   @default(UNIDAD)
+  codigoBarras   String?
+  perecible      Boolean  @default(true)
+  stockMinimo    Int      @default(0)
+  fotoKey        String?
+  activo         Boolean  @default(true)
+  creadoEn       DateTime @default(now())
+
+  negocio     Negocio      @relation(fields: [negocioId], references: [id])
+  categoria   Categoria    @relation(fields: [categoriaId], references: [id])
+  lotes       Lote[]
+  movimientos Movimiento[]
+
+  @@unique([negocioId, codigoBarras])
+  @@index([negocioId, nombreBusqueda])
+}
+
+// ─────────────────────────── Inventario ───────────────────────────
+
+enum TipoMovimiento {
+  INGRESO
+  MERMA
+  AJUSTE
+  BAJA_VENCIMIENTO
+}
+
+model Lote {
+  id              String    @id @default(uuid()) @db.Uuid
+  negocioId       String    @db.Uuid
+  productoId      String    @db.Uuid
+  ubicacionId     String    @db.Uuid
+  codigo          String?
+  vencimiento     DateTime? @db.Date
+  cantidadInicial Int
+  cantidad        Int
+  creadoEn        DateTime  @default(now())
+
+  producto    Producto     @relation(fields: [productoId], references: [id])
+  ubicacion   Ubicacion    @relation(fields: [ubicacionId], references: [id])
+  movimientos Movimiento[]
+
+  @@index([negocioId, ubicacionId, productoId])
+}
+
+model Movimiento {
+  id          String         @id @default(uuid()) @db.Uuid
+  negocioId   String         @db.Uuid
+  operacionId String         @db.Uuid
+  tipo        TipoMovimiento
+  productoId  String         @db.Uuid
+  ubicacionId String         @db.Uuid
+  loteId      String         @db.Uuid
+  cantidad    Int
+  motivo      String?
+  usuarioId   String         @db.Uuid
+  creadoEn    DateTime       @default(now())
+
+  producto  Producto  @relation(fields: [productoId], references: [id])
+  ubicacion Ubicacion @relation(fields: [ubicacionId], references: [id])
+  lote      Lote      @relation(fields: [loteId], references: [id])
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id])
+
+  @@index([negocioId, creadoEn])
+}

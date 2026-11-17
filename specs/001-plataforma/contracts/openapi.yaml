@@ -1,0 +1,479 @@
+# Contrato del módulo Plataforma (RF01, RF02).
+# Los esquemas comunes (Error, Paginacion) se definen en backend/openapi/base.yaml.
+tags:
+  - name: Plataforma
+    description: Negocios, sucursales y ubicaciones.
+
+paths:
+  /plataforma/resumen:
+    get:
+      tags: [Plataforma]
+      summary: Indicadores de la plataforma (superadministrador)
+      responses:
+        "200":
+          description: Negocios por estado de suscripción, ingresos y negocios que requieren atención.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResumenPlataforma" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+
+  /plataforma/negocios:
+    get:
+      tags: [Plataforma]
+      summary: Listar negocios con su suscripción
+      parameters:
+        - { $ref: "#/components/parameters/Buscar" }
+        - name: estado
+          in: query
+          schema: { $ref: "#/components/schemas/EstadoSuscripcion" }
+        - { name: planId, in: query, schema: { type: string, format: uuid } }
+        - name: orden
+          in: query
+          schema: { type: string, enum: [vencimiento, nombre, reciente], default: vencimiento }
+      responses:
+        "200":
+          description: Negocios registrados.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Negocio" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    post:
+      tags: [Plataforma]
+      summary: Registrar negocio con plan y administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevoNegocio" }
+      responses:
+        "201":
+          description: Negocio creado. La credencial temporal se muestra una sola vez.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  negocio: { $ref: "#/components/schemas/Negocio" }
+                  administrador:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      email: { type: string, format: email }
+                      credencialTemporal: { type: string, example: "Dulce-4821-Kq" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409":
+          description: El correo ya está en uso.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /plataforma/negocios/{id}:
+    get:
+      tags: [Plataforma]
+      summary: Detalle de un negocio con su historial de pagos
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Negocio y pagos registrados.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Negocio" }
+                  - type: object
+                    properties:
+                      pagos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Pago" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    patch:
+      tags: [Plataforma]
+      summary: Cambiar estado, plan o límites de un negocio
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                estado: { type: string, enum: [ACTIVO, SUSPENDIDO] }
+                planId: { type: string, format: uuid, description: "Aplica los límites del plan" }
+                limiteSucursales: { type: integer, minimum: 1, maximum: 50 }
+                limiteUsuarios: { type: integer, minimum: 1, maximum: 500 }
+      responses:
+        "200":
+          description: Negocio actualizado.
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422":
+          description: El plan o el límite queda por debajo de lo ya registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /plataforma/negocios/{id}/pagos:
+    post:
+      tags: [Plataforma]
+      summary: Registrar un pago recibido (extiende la vigencia)
+      description: No realiza cobros; registra un pago recibido por otro medio.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [meses, metodo]
+              properties:
+                meses: { type: integer, minimum: 1, maximum: 24, example: 1 }
+                monto: { type: number, minimum: 0, description: "Por defecto, precio del plan × meses" }
+                fechaPago: { type: string, format: date, description: "Por defecto, hoy; no puede ser futura" }
+                metodo: { $ref: "#/components/schemas/MetodoPago" }
+                referencia: { type: string, maxLength: 60, example: "OP-58213" }
+                nota: { type: string, maxLength: 200 }
+      responses:
+        "201":
+          description: Pago registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pago" }
+        "422":
+          description: Negocio sin plan, meses o fecha no válidos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /plataforma/pagos:
+    get:
+      tags: [Plataforma]
+      summary: Historial de pagos de todos los negocios
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: negocioId, in: query, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Pagos paginados y monto total del filtro.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      montoTotal: { type: number, example: 1310 }
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Pago" }
+
+  /plataforma/planes:
+    get:
+      tags: [Plataforma]
+      summary: Listar planes del servicio
+      responses:
+        "200":
+          description: Planes con la cantidad de negocios en cada uno.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Plan" }
+    post:
+      tags: [Plataforma]
+      summary: Crear plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosPlan" }
+      responses:
+        "201":
+          description: Plan creado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "409":
+          description: Nombre repetido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /plataforma/planes/{id}:
+    patch:
+      tags: [Plataforma]
+      summary: Editar plan
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosPlan" }
+      responses:
+        "200":
+          description: Plan actualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /sucursales:
+    get:
+      tags: [Plataforma]
+      summary: Listar sucursales del negocio
+      description: El empleado solo ve las sucursales que tiene asignadas.
+      responses:
+        "200":
+          description: Sucursales.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Sucursal" }
+    post:
+      tags: [Plataforma]
+      summary: Registrar sucursal (crea su ubicación de tienda)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaSucursal" }
+      responses:
+        "201":
+          description: Sucursal creada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "409":
+          description: Nombre repetido en el negocio.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Se alcanzó el límite de sucursales.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /sucursales/{id}:
+    patch:
+      tags: [Plataforma]
+      summary: Editar o desactivar sucursal
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string, minLength: 2, maxLength: 60 }
+                direccion: { type: string, maxLength: 120 }
+                activa: { type: boolean }
+      responses:
+        "200":
+          description: Sucursal actualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sucursal" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /ubicaciones:
+    get:
+      tags: [Plataforma]
+      summary: Listar ubicaciones (tiendas y almacenes)
+      responses:
+        "200":
+          description: Ubicaciones.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Ubicacion" }
+    post:
+      tags: [Plataforma]
+      summary: Registrar almacén o taller del negocio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, minLength: 2, maxLength: 60, example: "Taller central" }
+      responses:
+        "201":
+          description: Ubicación creada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ubicacion" }
+
+components:
+  schemas:
+    EstadoSuscripcion:
+      type: string
+      enum: [ACTIVA, POR_VENCER, VENCIDA, SUSPENDIDA, SIN_PLAN]
+    MetodoPago:
+      type: string
+      enum: [EFECTIVO, TRANSFERENCIA, YAPE, PLIN, TARJETA, OTRO]
+    Negocio:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, example: "Pastelería Dulce Ayacucho" }
+        estado: { type: string, enum: [ACTIVO, SUSPENDIDO] }
+        estadoSuscripcion: { $ref: "#/components/schemas/EstadoSuscripcion" }
+        diasRestantes: { type: integer, nullable: true, example: 12 }
+        plan:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string, example: "Crece" }
+            precioMensual: { type: number, example: 119 }
+        suscripcionInicio: { type: string, format: date }
+        suscripcionVence: { type: string, format: date }
+        limiteSucursales: { type: integer, example: 3 }
+        limiteUsuarios: { type: integer, example: 20 }
+        sucursales: { type: integer, example: 2 }
+        usuarios: { type: integer, example: 4 }
+        administrador:
+          type: object
+          nullable: true
+          properties:
+            nombre: { type: string }
+            email: { type: string }
+        ultimoPago:
+          type: object
+          nullable: true
+          properties:
+            fechaPago: { type: string, format: date }
+            monto: { type: number }
+    NuevoNegocio:
+      type: object
+      required: [nombre, planId, administrador]
+      properties:
+        nombre: { type: string, minLength: 2, maxLength: 80 }
+        planId: { type: string, format: uuid }
+        diasPrueba: { type: integer, minimum: 0, maximum: 60, default: 14 }
+        administrador:
+          type: object
+          required: [nombre, email]
+          properties:
+            nombre: { type: string, example: "María Quispe" }
+            email: { type: string, format: email, example: "maria@dulce.pe" }
+    Plan:
+      allOf:
+        - { $ref: "#/components/schemas/DatosPlan" }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            negocios: { type: integer, example: 3 }
+    DatosPlan:
+      type: object
+      required: [nombre, precioMensual, limiteSucursales, limiteUsuarios]
+      properties:
+        nombre: { type: string, example: "Crece" }
+        descripcion: { type: string, nullable: true }
+        precioMensual: { type: number, example: 119 }
+        limiteSucursales: { type: integer, example: 3 }
+        limiteUsuarios: { type: integer, example: 20 }
+        activo: { type: boolean }
+    Pago:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        negocio:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+        plan: { type: string, example: "Crece" }
+        monto: { type: number, example: 119 }
+        meses: { type: integer, example: 1 }
+        fechaPago: { type: string, format: date }
+        periodoDesde: { type: string, format: date }
+        periodoHasta: { type: string, format: date }
+        metodo: { $ref: "#/components/schemas/MetodoPago" }
+        referencia: { type: string, nullable: true }
+        nota: { type: string, nullable: true }
+        registradoPor: { type: string }
+    ResumenPlataforma:
+      type: object
+      properties:
+        negocios:
+          type: object
+          properties:
+            total: { type: integer }
+            activas: { type: integer }
+            porVencer: { type: integer }
+            vencidas: { type: integer }
+            suspendidas: { type: integer }
+            sinPlan: { type: integer }
+        ingresos:
+          type: object
+          properties:
+            mesActual: { type: number }
+            mesAnterior: { type: number }
+            recurrenteMensual: { type: number, description: "Precio mensual de los planes de los negocios al día" }
+            porMes:
+              type: array
+              items:
+                type: object
+                properties:
+                  mes: { type: string, example: "2026-10" }
+                  total: { type: number }
+        planes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+              negocios: { type: integer }
+        atencion:
+          type: array
+          items: { $ref: "#/components/schemas/Negocio" }
+    Sucursal:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, example: "Sucursal Centro" }
+        direccion: { type: string, nullable: true, example: "Jr. 28 de Julio 145" }
+        activa: { type: boolean }
+        ubicacionId: { type: string, format: uuid, description: "Ubicación de tienda de la sucursal" }
+    NuevaSucursal:
+      type: object
+      required: [nombre]
+      properties:
+        nombre: { type: string, minLength: 2, maxLength: 60 }
+        direccion: { type: string, maxLength: 120 }
+    Ubicacion:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        tipo: { type: string, enum: [TIENDA, ALMACEN] }
+        sucursalId: { type: string, format: uuid, nullable: true }

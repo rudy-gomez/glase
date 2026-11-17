@@ -1,0 +1,215 @@
+# Contrato del módulo Catálogo (RF04, búsqueda de RF09).
+tags:
+  - name: Catálogo
+    description: Categorías y productos.
+
+paths:
+  /categorias:
+    get:
+      tags: [Catálogo]
+      summary: Listar categorías
+      responses:
+        "200":
+          description: Categorías del negocio con su cantidad de productos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Categoria" }
+    post:
+      tags: [Catálogo]
+      summary: Registrar categoría
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, minLength: 2, maxLength: 40, example: "Tortas" }
+      responses:
+        "201":
+          description: Categoría creada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Categoria" }
+        "409":
+          description: Ya existe una categoría con ese nombre.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /productos:
+    get:
+      tags: [Catálogo]
+      summary: Buscar productos
+      parameters:
+        - { $ref: "#/components/parameters/Buscar" }
+        - { name: categoriaId, in: query, schema: { type: string, format: uuid } }
+        - { name: incluirInactivos, in: query, schema: { type: boolean, default: false } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Productos paginados.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Producto" }
+    post:
+      tags: [Catálogo]
+      summary: Registrar producto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosProducto" }
+      responses:
+        "201":
+          description: Producto creado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "409":
+          description: Código de barras en uso dentro del negocio.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /productos/codigo/{codigo}:
+    get:
+      tags: [Catálogo]
+      summary: Buscar producto por código de barras (escaneo)
+      parameters:
+        - { name: codigo, in: path, required: true, schema: { type: string, example: "7750182000017" } }
+      responses:
+        "200":
+          description: Producto encontrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /productos/{id}:
+    get:
+      tags: [Catálogo]
+      summary: Obtener producto
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Producto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    patch:
+      tags: [Catálogo]
+      summary: Editar o desactivar producto
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/DatosProducto" }
+                - type: object
+                  properties:
+                    activo: { type: boolean }
+      responses:
+        "200":
+          description: Producto actualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /productos/{id}/foto:
+    put:
+      tags: [Catálogo]
+      summary: Subir o reemplazar fotografía
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                foto: { type: string, format: binary, description: "JPEG, PNG o WebP de hasta 5 MB" }
+      responses:
+        "200":
+          description: Foto guardada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Producto" }
+        "422":
+          description: Formato o tamaño no permitido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [Catálogo]
+      summary: Ver fotografía
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Imagen.
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+components:
+  schemas:
+    Categoria:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, example: "Tortas" }
+        productos: { type: integer, example: 12 }
+    DatosProducto:
+      type: object
+      required: [nombre, categoriaId, precio]
+      properties:
+        nombre: { type: string, minLength: 2, maxLength: 80, example: "Torta de chocolate" }
+        descripcion: { type: string, maxLength: 240 }
+        categoriaId: { type: string, format: uuid }
+        precio: { type: number, minimum: 0.01, example: 65.5 }
+        unidad: { type: string, enum: [UNIDAD, PORCION, KG], default: UNIDAD }
+        codigoBarras: { type: string, nullable: true, description: "Opcional, 8 a 14 dígitos" }
+        perecible: { type: boolean, default: true }
+        stockMinimo: { type: integer, minimum: 0, default: 0 }
+    Producto:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        descripcion: { type: string, nullable: true }
+        categoria:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+        precio: { type: number, example: 65.5 }
+        unidad: { type: string, enum: [UNIDAD, PORCION, KG] }
+        codigoBarras: { type: string, nullable: true }
+        perecible: { type: boolean }
+        stockMinimo: { type: integer }
+        tieneFoto: { type: boolean }
+        activo: { type: boolean }

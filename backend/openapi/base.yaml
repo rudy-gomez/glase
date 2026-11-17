@@ -1,0 +1,98 @@
+# Documento base de la API. Los contratos de cada módulo se escriben en
+# specs/<modulo>/contracts/openapi.yaml y se unen a este al iniciar la API.
+openapi: 3.0.3
+info:
+  title: Sweetly API
+  version: 0.1.0
+  description: |
+    API REST de Sweetly, plataforma de gestión interna para pastelerías.
+
+    **Cómo probar:** ejecuta `POST /auth/login` con un usuario de demostración;
+    la cookie de sesión queda guardada y las demás rutas ya responden.
+
+    Todas las listas se paginan y todos los errores tienen el formato
+    `{ "error": { "codigo", "mensaje" } }`.
+servers:
+  - url: /api/v1
+    description: Esta instancia
+security:
+  - cookieSesion: []
+
+paths: {}
+
+components:
+  securitySchemes:
+    cookieSesion:
+      type: apiKey
+      in: cookie
+      name: sweetly_sid
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Buscar:
+      name: buscar
+      in: query
+      description: Texto a buscar.
+      schema: { type: string, maxLength: 80 }
+    Pagina:
+      name: pagina
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PorPagina:
+      name: porPagina
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    Validacion:
+      description: Datos inválidos.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NoAutenticado:
+      description: Sin sesión o sesión vencida.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: "NO_AUTENTICADO", mensaje: "Tu sesión terminó. Vuelve a iniciar sesión." }
+    SinPermiso:
+      description: El usuario no tiene el rol o permiso necesario.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: "SIN_PERMISO", mensaje: "Operación no permitida." }
+    NoEncontrado:
+      description: No existe o pertenece a otro negocio.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            codigo: { type: string, example: "CODIGO_DE_ERROR" }
+            mensaje: { type: string, example: "Descripción del error." }
+            detalles:
+              type: array
+              items:
+                type: object
+                properties:
+                  campo: { type: string }
+                  mensaje: { type: string }
+    Paginacion:
+      type: object
+      properties:
+        pagina: { type: integer, example: 1 }
+        porPagina: { type: integer, example: 20 }
+        total: { type: integer, example: 57 }
+        totalPaginas: { type: integer, example: 3 }

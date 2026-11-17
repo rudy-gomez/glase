@@ -1,0 +1,32 @@
+import { crearApp } from "./app";
+import { ImagenesLocal, ImagenesR2 } from "./modules/catalogo";
+import { env } from "./shared/config/env";
+import { prisma } from "./shared/prisma";
+
+// El adaptador de fotos se elige solo con configuración (patrón Adapter).
+const almacenImagenes =
+  env.imagenes.driver === "r2"
+    ? new ImagenesR2(env.imagenes.r2)
+    : new ImagenesLocal(env.imagenes.carpetaLocal);
+
+const app = crearApp(prisma, {
+  produccion: env.produccion,
+  corsOrigins: env.corsOrigins,
+  corsRedLocal: env.corsRedLocal,
+  almacenImagenes,
+});
+
+const servidor = app.listen(env.puerto, () => {
+  console.log(`Sweetly API en http://localhost:${env.puerto}  ·  documentación: /api/docs`);
+});
+
+// Cierre ordenado: Azure Container Apps envía SIGTERM antes de detener una réplica.
+function cerrar() {
+  servidor.close(async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", cerrar);
+process.on("SIGINT", cerrar);

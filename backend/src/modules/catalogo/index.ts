@@ -1,0 +1,42 @@
+/**
+ * Contrato público del módulo Catálogo.
+ * Inventario lo usa para validar productos sin conocer sus tablas.
+ */
+import type { PrismaClient } from "@prisma/client";
+import type { Seguridad } from "../acceso";
+import { BuscarProductos } from "./aplicacion/buscar-productos";
+import { EditarProducto } from "./aplicacion/editar-producto";
+import type { AlmacenImagenes, Producto } from "./aplicacion/puertos";
+import { RegistrarCategoria, RegistrarProducto } from "./aplicacion/registrar-producto";
+import { ObtenerFoto, SubirFoto } from "./aplicacion/subir-foto";
+import { CategoriaRepositoryPrisma, ProductoRepositoryPrisma } from "./infraestructura/catalogo-prisma";
+import { crearRutasCatalogo } from "./presentacion/catalogo.routes";
+
+export type { Producto };
+export { ImagenesLocal } from "./infraestructura/imagenes-local";
+export { ImagenesR2 } from "./infraestructura/imagenes-r2";
+
+export function crearModuloCatalogo(prisma: PrismaClient, almacen: AlmacenImagenes) {
+  const productos = new ProductoRepositoryPrisma(prisma);
+  const categorias = new CategoriaRepositoryPrisma(prisma);
+
+  return {
+    /** Producto del negocio, o null si no existe o es de otro negocio. */
+    buscarProducto: (negocioId: string, id: string) => productos.buscar(negocioId, id),
+
+    crearRouter(seguridad: Seguridad) {
+      return crearRutasCatalogo(
+        {
+          registrarProducto: new RegistrarProducto(productos, categorias),
+          editarProducto: new EditarProducto(productos, categorias),
+          buscarProductos: new BuscarProductos(productos),
+          registrarCategoria: new RegistrarCategoria(categorias),
+          subirFoto: new SubirFoto(productos, almacen),
+          obtenerFoto: new ObtenerFoto(productos, almacen),
+          categorias,
+        },
+        seguridad,
+      );
+    },
+  };
+}

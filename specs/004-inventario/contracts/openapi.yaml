@@ -1,0 +1,312 @@
+# Contrato del módulo Inventario (RF05, RF06, RF18).
+tags:
+  - name: Inventario
+    description: Existencias, lotes, vencimientos y movimientos.
+
+paths:
+  /inventario/resumen:
+    get:
+      tags: [Inventario]
+      summary: Alertas de una ubicación
+      parameters:
+        - { $ref: "#/components/parameters/UbicacionId" }
+      responses:
+        "200":
+          description: Conteos para el panel de inicio.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  productos: { type: integer, example: 42 }
+                  normales: { type: integer, example: 37 }
+                  bajoMinimo: { type: integer, example: 3 }
+                  agotados: { type: integer, example: 1 }
+                  porVencer: { type: integer, description: "Lotes que vencen en los próximos 3 días", example: 4 }
+                  vencidos: { type: integer, example: 1 }
+
+  /inventario/existencias:
+    get:
+      tags: [Inventario]
+      summary: Existencias por ubicación
+      parameters:
+        - { $ref: "#/components/parameters/UbicacionId" }
+        - { $ref: "#/components/parameters/Buscar" }
+        - name: estado
+          in: query
+          schema: { type: string, enum: [NORMAL, BAJO_MINIMO, AGOTADO] }
+        - name: orden
+          in: query
+          schema: { type: string, enum: [nombre, disponible, vencimiento], default: nombre }
+        - name: direccion
+          in: query
+          schema: { type: string, enum: [asc, desc], default: asc }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Existencias paginadas.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Existencia" }
+
+  /inventario/lotes:
+    get:
+      tags: [Inventario]
+      summary: Lotes con saldo, filtrados por vencimiento
+      parameters:
+        - { $ref: "#/components/parameters/UbicacionId" }
+        - { name: productoId, in: query, schema: { type: string, format: uuid } }
+        - name: vencimiento
+          in: query
+          description: "`POR_VENCER` usa `dias` (por defecto 3)."
+          schema: { type: string, enum: [POR_VENCER, VENCIDOS] }
+        - { name: dias, in: query, schema: { type: integer, minimum: 1, maximum: 30, default: 3 } }
+      responses:
+        "200":
+          description: Lotes ordenados por vencimiento.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Lote" }
+
+  /inventario/movimientos:
+    get:
+      tags: [Inventario]
+      summary: Historial de movimientos
+      parameters:
+        - { name: ubicacionId, in: query, schema: { type: string, format: uuid } }
+        - { name: productoId, in: query, schema: { type: string, format: uuid } }
+        - name: tipo
+          in: query
+          schema: { type: string, enum: [INGRESO, MERMA, AJUSTE, BAJA_VENCIMIENTO] }
+        - { name: usuarioId, in: query, schema: { type: string, format: uuid } }
+        - { name: buscar, in: query, description: "Nombre del producto", schema: { type: string } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Movimientos del más reciente al más antiguo.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/Movimiento" }
+
+  /inventario/movimientos/responsables:
+    get:
+      tags: [Inventario]
+      summary: Personas que aparecen en el historial
+      parameters:
+        - { name: ubicacionId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Responsables para el filtro del historial.
+
+  /inventario/tendencia:
+    get:
+      tags: [Inventario]
+      summary: Entradas y salidas por día
+      parameters:
+        - { $ref: "#/components/parameters/UbicacionId" }
+        - { name: dias, in: query, schema: { type: integer, minimum: 7, maximum: 60, default: 14 } }
+      responses:
+        "200":
+          description: Un registro por día, incluidos los días sin movimientos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        fecha: { type: string, format: date }
+                        ingresos: { type: integer }
+                        mermas: { type: integer }
+                        ajustesPositivos: { type: integer }
+                        ajustesNegativos: { type: integer }
+                        bajas: { type: integer }
+
+  /inventario/ingresos:
+    post:
+      tags: [Inventario]
+      summary: Registrar ingreso (crea un lote)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ubicacionId, productoId, cantidad]
+              properties:
+                ubicacionId: { type: string, format: uuid }
+                productoId: { type: string, format: uuid }
+                cantidad: { type: integer, minimum: 1, example: 10 }
+                vencimiento: { type: string, format: date, description: "Obligatoria si el producto es perecible" }
+                codigoLote: { type: string, maxLength: 30 }
+                motivo: { type: string, maxLength: 120, example: "Producción del día" }
+      responses:
+        "201": { $ref: "#/components/responses/OperacionInventario" }
+        "422":
+          description: Falta vencimiento o el producto está inactivo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /inventario/mermas:
+    post:
+      tags: [Inventario]
+      summary: Registrar merma (descuenta por FEFO)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ubicacionId, productoId, cantidad, motivo]
+              properties:
+                ubicacionId: { type: string, format: uuid }
+                productoId: { type: string, format: uuid }
+                cantidad: { type: integer, minimum: 1 }
+                motivo: { type: string, minLength: 3, maxLength: 120, example: "Caída en vitrina" }
+      responses:
+        "201": { $ref: "#/components/responses/OperacionInventario" }
+        "422":
+          description: Stock insuficiente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /inventario/ajustes:
+    post:
+      tags: [Inventario]
+      summary: Registrar ajuste por conteo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ubicacionId, productoId, cantidad, motivo]
+              properties:
+                ubicacionId: { type: string, format: uuid }
+                productoId: { type: string, format: uuid }
+                cantidad: { type: integer, description: "Positiva o negativa, distinta de 0", example: 2 }
+                vencimiento: { type: string, format: date, description: "Para ajustes positivos de perecibles" }
+                motivo: { type: string, minLength: 3, maxLength: 120, example: "Conteo de cierre" }
+      responses:
+        "201": { $ref: "#/components/responses/OperacionInventario" }
+        "422":
+          description: Ajuste inválido o stock insuficiente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /inventario/lotes/{id}/baja:
+    post:
+      tags: [Inventario]
+      summary: Dar de baja un lote vencido
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 3, maxLength: 120, example: "Vencido" }
+      responses:
+        "201": { $ref: "#/components/responses/OperacionInventario" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "422":
+          description: El lote no tiene saldo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+components:
+  parameters:
+    UbicacionId:
+      name: ubicacionId
+      in: query
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    OperacionInventario:
+      description: Operación registrada con sus movimientos.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              operacionId: { type: string, format: uuid }
+              movimientos:
+                type: array
+                items: { $ref: "#/components/schemas/Movimiento" }
+
+  schemas:
+    Existencia:
+      type: object
+      properties:
+        producto:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+            categoria: { type: string }
+            unidad: { type: string }
+            codigoBarras: { type: string, nullable: true }
+            tieneFoto: { type: boolean }
+        stockMinimo: { type: integer }
+        existencia: { type: integer, example: 8 }
+        disponible: { type: integer, example: 6 }
+        vencido: { type: integer, example: 2 }
+        proximoVencimiento: { type: string, format: date, nullable: true }
+        estado: { type: string, enum: [NORMAL, BAJO_MINIMO, AGOTADO] }
+    Lote:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        producto: { type: string }
+        productoId: { type: string, format: uuid }
+        codigo: { type: string, nullable: true }
+        vencimiento: { type: string, format: date, nullable: true }
+        cantidad: { type: integer }
+        estado: { type: string, enum: [VIGENTE, POR_VENCER, VENCIDO, SIN_VENCIMIENTO] }
+        diasParaVencer: { type: integer, nullable: true }
+    Movimiento:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        operacionId: { type: string, format: uuid }
+        tipo: { type: string, enum: [INGRESO, MERMA, AJUSTE, BAJA_VENCIMIENTO] }
+        producto: { type: string }
+        ubicacion: { type: string }
+        cantidad: { type: integer, example: -2 }
+        motivo: { type: string, nullable: true }
+        responsable: { type: string }
+        creadoEn: { type: string, format: date-time }

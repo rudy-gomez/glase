@@ -1,0 +1,124 @@
+"use client";
+
+import { X } from "lucide-react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { useEsMovil } from "../hooks/useEsMovil";
+import { Portal } from "./Portal";
+
+interface PropsPanel {
+  abierto: boolean;
+  alCerrar: () => void;
+  titulo: string;
+  subtitulo?: ReactNode;
+  children: ReactNode;
+  /** Botones fijos al pie (guardar, cancelar). */
+  pie?: ReactNode;
+  /** Escritorio: ancho del cajón lateral. */
+  ancho?: "md" | "lg";
+}
+
+/**
+ * Formulario o detalle sobre la pantalla actual.
+ * En el celular es una hoja que sube desde abajo y se cierra deslizándola;
+ * en escritorio es un cajón lateral a la derecha.
+ */
+export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, ancho = "md" }: PropsPanel) {
+  const esMovil = useEsMovil();
+  // Se arrastra solo desde la cabecera, para no pelear con el desplazamiento del contenido.
+  const arrastre = useDragControls();
+  const contenedor = useRef<HTMLElement>(null);
+
+  // Mientras está abierto: el fondo no se desplaza, Escape cierra y el foco entra al panel.
+  useEffect(() => {
+    if (!abierto) return;
+
+    const anterior = document.body.style.overflow;
+    const enfocadoAntes = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = "hidden";
+    requestAnimationFrame(() => contenedor.current?.focus());
+
+    const conEscape = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
+    window.addEventListener("keydown", conEscape);
+
+    return () => {
+      document.body.style.overflow = anterior;
+      window.removeEventListener("keydown", conEscape);
+      enfocadoAntes?.focus?.();
+    };
+  }, [abierto, alCerrar]);
+
+  const movimiento = esMovil
+    ? { initial: { y: "100%" }, animate: { y: 0 }, exit: { y: "100%" } }
+    : { initial: { x: "100%" }, animate: { x: 0 }, exit: { x: "100%" } };
+
+  return (
+    <Portal>
+      <AnimatePresence>
+        {abierto && (
+          <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={titulo}>
+            <motion.div
+              className="absolute inset-0 bg-chocolate-950/40"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={alCerrar}
+            />
+
+            <motion.section
+              ref={contenedor}
+              tabIndex={-1}
+              {...movimiento}
+              transition={{ duration: 0.34, ease: [0.32, 0.72, 0, 1] }}
+              drag={esMovil ? "y" : false}
+              dragListener={false}
+              dragControls={arrastre}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 120 || info.velocity.y > 600) alCerrar();
+              }}
+              className={`flex flex-col bg-superficie outline-none ${
+                esMovil
+                  ? "absolute inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[24px] shadow-[0_-16px_40px_-16px_rgb(28_13_8/0.4)]"
+                  : `absolute inset-y-0 right-0 shadow-2xl ${ancho === "lg" ? "w-[580px]" : "w-[460px]"}`
+              }`}
+            >
+              <header
+                onPointerDown={(e) => esMovil && arrastre.start(e)}
+                className="flex touch-none flex-col border-b border-chocolate-100 px-5 pt-2.5 pb-4 lg:touch-auto lg:px-7 lg:pt-6"
+              >
+                {esMovil && (
+                  <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-chocolate-200" aria-hidden />
+                )}
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[22px] leading-tight font-semibold">{titulo}</h2>
+                    {subtitulo && <div className="mt-1 text-sm text-chocolate-500">{subtitulo}</div>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={alCerrar}
+                    aria-label="Cerrar"
+                    className="presionable -mr-1.5 grid size-10 place-items-center rounded-full text-chocolate-500 hover:bg-chocolate-100"
+                  >
+                    <X className="size-5" />
+                  </button>
+                </div>
+              </header>
+
+              <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 lg:px-7">{children}</div>
+
+              {pie && (
+                <footer className="zona-segura-abajo border-t border-chocolate-100 bg-superficie px-5 pt-3 pb-3 lg:px-7 lg:pb-6">
+                  <div className="flex gap-3">{pie}</div>
+                </footer>
+              )}
+            </motion.section>
+          </div>
+        )}
+      </AnimatePresence>
+    </Portal>
+  );
+}
