@@ -16,6 +16,7 @@
     "pretest": "npm run contratos",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
+    "test:cobertura": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "formato": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"prisma/*.ts\" \"scripts/*.ts\""
   },
