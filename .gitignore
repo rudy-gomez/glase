@@ -12,5 +12,5 @@ coverage/
 uploads/
 
 # Material de la exposición (no es parte del sistema)
-presentacion/
-presentation-assets/
+/presentacion/
+/presentation-assets/
