@@ -1,4 +1,4 @@
-// Modelo de datos de Sweetly (Sprint 01).
+// Modelo de datos de Glasé (Sprint 01).
 // Cada tabla de negocio guarda negocioId: es la base del aislamiento multi-tenant.
 
 generator client {

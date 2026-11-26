@@ -16,7 +16,7 @@ export const prisma = new PrismaClient();
 export const app = crearApp(prisma, {
   produccion: false,
   corsOrigins: ["http://localhost:3000"],
-  almacenImagenes: new ImagenesLocal(mkdtempSync(join(tmpdir(), "sweetly-fotos-"))),
+  almacenImagenes: new ImagenesLocal(mkdtempSync(join(tmpdir(), "glase-fotos-"))),
 });
 
 export const PASSWORD = "Prueba2026";

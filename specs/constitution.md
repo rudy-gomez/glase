@@ -1,4 +1,4 @@
-# Constitución de Sweetly
+# Constitución de Glasé
 
 Principios que toda especificación, plan y línea de código debe respetar. Si una spec contradice este documento, se corrige la spec.
 

@@ -1,8 +1,8 @@
-// Service worker de Sweetly.
+// Service worker de Glasé.
 // Guarda la interfaz para que abra rápido como app; los datos siempre vienen de la API
 // (RC05: confirmar operaciones requiere conexión).
 
-const CACHE = "sweetly-v2";
+const CACHE = "glase-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 

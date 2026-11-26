@@ -35,7 +35,7 @@ export class IniciarSesion {
 
     const usuario = await this.usuarios.buscarPorEmail(email);
 
-    this.hashSenuelo ??= this.hasher.hash("senuelo-sweetly-0");
+    this.hashSenuelo ??= this.hasher.hash("senuelo-glase-0");
     const hash = usuario?.passwordHash ?? (await this.hashSenuelo);
     const coincide = await this.hasher.verificar(hash, entrada.password);
 

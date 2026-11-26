@@ -42,7 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="app-marco min-h-dvh lg:pl-[264px]">
       {/* ─────────────── Barra lateral (escritorio) ─────────────── */}
       <aside className="app-lateral fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col px-4 pt-6 pb-4 lg:flex">
-        <Link href="/" className="px-2" aria-label="Sweetly, ir al inicio">
+        <Link href="/" className="px-2" aria-label="Glasé, ir al inicio">
           <Logo />
         </Link>
 
@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {usuario.negocio ? (
               <SelectorUbicacion variante="compacto" />
             ) : (
-              <span className="font-display text-lg font-bold">Sweetly</span>
+              <span className="font-display text-lg font-bold">Glasé</span>
             )}
           </div>
           <Link href={ENLACE_CUENTA.ruta} aria-label="Mi cuenta">

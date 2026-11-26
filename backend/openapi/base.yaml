@@ -2,10 +2,10 @@
 # specs/<modulo>/contracts/openapi.yaml y se unen a este al iniciar la API.
 openapi: 3.0.3
 info:
-  title: Sweetly API
+  title: Glasé API
   version: 0.1.0
   description: |
-    API REST de Sweetly, plataforma de gestión interna para pastelerías.
+    API REST de Glasé, plataforma de gestión interna para pastelerías.
 
     **Cómo probar:** ejecuta `POST /auth/login` con un usuario de demostración;
     la cookie de sesión queda guardada y las demás rutas ya responden.
@@ -25,7 +25,7 @@ components:
     cookieSesion:
       type: apiKey
       in: cookie
-      name: sweetly_sid
+      name: glase_sid
 
   parameters:
     Id:

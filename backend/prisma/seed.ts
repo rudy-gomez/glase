@@ -1,7 +1,7 @@
 /**
  * Datos de demostración para desarrollo. Borra todo y vuelve a crear:
  *
- *   Superadministrador    admin@sweetly.pe   Sweetly2026
+ *   Superadministrador    admin@glase.pe   Glase2026
  *   Administradora        maria@dulce.pe     Dulce2026     (Pastelería Dulce Ayacucho)
  *   Empleado / cajero     luis@dulce.pe      Cajero2026    (Sucursal Centro)
  *   Otro negocio          rosa@espiga.pe     Espiga2026    (para probar el aislamiento)
@@ -154,9 +154,9 @@ async function main() {
   // ── Superadministrador ──
   const superadmin = await prisma.usuario.create({
     data: {
-      nombre: "Equipo Sweetly",
-      email: "admin@sweetly.pe",
-      passwordHash: await hasher.hash("Sweetly2026"),
+      nombre: "Equipo Glasé",
+      email: "admin@glase.pe",
+      passwordHash: await hasher.hash("Glase2026"),
       rol: "SUPERADMIN",
     },
   });

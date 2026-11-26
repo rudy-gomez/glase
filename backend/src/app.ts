@@ -79,7 +79,7 @@ export function crearApp(prisma: PrismaClient, opciones: OpcionesApp) {
     "/api/docs",
     swaggerUi.serve,
     swaggerUi.setup(documento, {
-      customSiteTitle: "Sweetly API",
+      customSiteTitle: "Glasé API",
       swaggerOptions: { withCredentials: true, persistAuthorization: true },
     }),
   );

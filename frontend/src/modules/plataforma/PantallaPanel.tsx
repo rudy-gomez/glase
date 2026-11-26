@@ -17,7 +17,7 @@ import { InsigniaSuscripcion, textoRenovacion } from "./Suscripcion";
 const mesLargo = new Intl.DateTimeFormat("es-PE", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /**
- * Panel del superadministrador: la salud del servicio Sweetly.
+ * Panel del superadministrador: la salud del servicio Glasé.
  * Quién está al día, quién debe renovar, cuánto ingresó y qué negocios requieren una acción.
  */
 export function PantallaPanel() {
@@ -49,7 +49,7 @@ export function PantallaPanel() {
       <section className="inicio-cabecera -mx-4 -mt-5 sm:-mx-6 lg:-mx-10 lg:-mt-9">
         <div className="px-4 pt-8 pb-8 sm:px-6 lg:px-10 lg:pt-11 lg:pb-9">
           <div className="mx-auto max-w-[1320px]">
-            <p className="text-sm text-chocolate-700">Servicio Sweetly · {mesLargo.format(new Date())}</p>
+            <p className="text-sm text-chocolate-700">Servicio Glasé · {mesLargo.format(new Date())}</p>
             <h1 className="mt-1 font-display text-[34px] leading-tight font-semibold tracking-[-0.04em] lg:text-[50px]">
               {saludo()}, {usuario?.nombre.split(" ")[0]}
             </h1>

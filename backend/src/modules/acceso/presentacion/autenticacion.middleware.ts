@@ -7,7 +7,7 @@ import { DURACION_SESION_MS } from "../aplicacion/iniciar-sesion";
 import { cambioPasswordRequerido } from "../dominio/errores";
 import { type Permiso, tienePermiso } from "../dominio/permisos";
 
-export const COOKIE_SESION = "sweetly_sid";
+export const COOKIE_SESION = "glase_sid";
 
 export function opcionesCookie(produccion: boolean): CookieOptions {
   return {
