@@ -1,6 +1,6 @@
 # Spec 006 · Ventas
 
-**Módulo:** Ventas · **Sprint:** 02 · **Estado:** especificado
+**Módulo:** Ventas · **Sprint:** 02 · **Estado:** implementado y probado
 
 ## Trazabilidad
 

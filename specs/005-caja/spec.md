@@ -1,6 +1,6 @@
 # Spec 005 · Caja
 
-**Módulo:** Caja · **Sprint:** 02 · **Estado:** especificado
+**Módulo:** Caja · **Sprint:** 02 · **Estado:** implementado y probado
 
 ## Trazabilidad
 
