@@ -9,7 +9,9 @@
  * El historial (ingresos y mermas de los últimos días, pagos de suscripción y negocios
  * adicionales del panel del superadministrador) es ficticio y solo sirve para la demostración.
  *
- * Son credenciales de prueba: nunca se usan en producción.
+ * Son credenciales de prueba. En producción se reemplazan con variables de entorno
+ * (SEED_SUPERADMIN_EMAIL, SEED_SUPERADMIN_NOMBRE, SEED_CLAVE_SUPERADMIN, SEED_CLAVE_ADMIN,
+ * SEED_CLAVE_CAJERO y SEED_CLAVE_OTROS), porque este archivo es público en el repositorio.
  */
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
@@ -20,6 +22,9 @@ import { normalizarBusqueda } from "../src/shared/dominio/texto";
 
 const prisma = new PrismaClient();
 const hasher = new HasherArgon2();
+
+/** Contraseña desde el entorno si existe; si no, la de demostración. */
+const clave = (variable: string, demostracion: string) => process.env[variable] || demostracion;
 
 interface ProductoDemo {
   nombre: string;
@@ -155,9 +160,9 @@ async function main() {
   // ── Superadministrador ──
   const superadmin = await prisma.usuario.create({
     data: {
-      nombre: "Equipo Glasé",
-      email: "admin@glase.pe",
-      passwordHash: await hasher.hash("Glase2026"),
+      nombre: process.env.SEED_SUPERADMIN_NOMBRE || "Equipo Glasé",
+      email: process.env.SEED_SUPERADMIN_EMAIL || "admin@glase.pe",
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_SUPERADMIN", "Glase2026")),
       rol: "SUPERADMIN",
     },
   });
@@ -231,7 +236,7 @@ async function main() {
       negocioId: negocio.id,
       nombre: "María Quispe",
       email: "maria@dulce.pe",
-      passwordHash: await hasher.hash("Dulce2026"),
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_ADMIN", "Dulce2026")),
       rol: "ADMIN",
     },
   });
@@ -241,7 +246,7 @@ async function main() {
       negocioId: negocio.id,
       nombre: "Luis Huamán",
       email: "luis@dulce.pe",
-      passwordHash: await hasher.hash("Cajero2026"),
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_CAJERO", "Cajero2026")),
       rol: "EMPLEADO",
       permisos: [
         "inventario.consultar",
@@ -467,7 +472,7 @@ async function crearNegocioDemo(demo: NegocioDemo): Promise<string> {
       negocioId: negocio.id,
       nombre: demo.admin.nombre,
       email: demo.admin.email,
-      passwordHash: await hasher.hash(demo.admin.password),
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_OTROS", demo.admin.password)),
       rol: "ADMIN",
     },
   });
