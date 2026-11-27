@@ -14,3 +14,6 @@ uploads/
 # Material de la exposición (no es parte del sistema)
 /presentacion/
 /presentation-assets/
+
+# Credenciales de producción (solo en esta PC)
+/.secretos/
