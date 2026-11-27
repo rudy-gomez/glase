@@ -15,7 +15,10 @@ export class ErrorApi extends Error {
   }
 }
 
-/** Sin variable de entorno, usa el mismo equipo en el puerto 4000 (sirve en el celular por la red local). */
+/**
+ * - En producción vale "/": la API se sirve en el mismo sitio que la interfaz (proxy de nginx).
+ * - Sin variable, usa el mismo equipo en el puerto 4000 (sirve en el celular por la red local).
+ */
 function urlBase(): string {
   const configurada = process.env.NEXT_PUBLIC_API_URL;
   if (configurada) return configurada.replace(/\/$/, "");
