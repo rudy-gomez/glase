@@ -9,6 +9,7 @@ import { crearModuloCatalogo } from "./modules/catalogo";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
 import { crearModuloInventario } from "./modules/inventario";
 import { crearModuloPlataforma } from "./modules/plataforma";
+import { crearModuloVentas } from "./modules/ventas";
 
 export interface OpcionesComposicion {
   produccion: boolean;
@@ -58,6 +59,16 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     turnos: { tieneTurnoVigente: acceso.tieneTurnoVigente },
   });
 
+  // Ventas une venta, stock y cobro en una sola transacción usando los contratos de cada módulo.
+  const ventas = crearModuloVentas(prisma, {
+    catalogo: { buscarProducto: catalogo.buscarProducto },
+    ubicaciones: { tiendasDeSucursales: plataforma.tiendasDeSucursales },
+    sesiones: { sesionAbiertaDe: caja.sesionAbiertaDe },
+    inventario: { productosParaVenta: inventario.productosParaVenta },
+    stockEn: inventario.paraVentas,
+    cajaEn: caja.paraVentas,
+  });
+
   return {
     routers: [
       acceso.router,
@@ -65,6 +76,7 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
       catalogo.crearRouter(acceso.seguridad),
       inventario.crearRouter(acceso.seguridad),
       caja.crearRouter(acceso.seguridad),
+      ventas.crearRouter(acceso.seguridad),
     ],
   };
 }

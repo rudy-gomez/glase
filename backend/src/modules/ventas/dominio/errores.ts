@@ -30,3 +30,6 @@ export const ventaDuplicada = () => conflicto("VENTA_DUPLICADA", "La venta ya fu
 
 export const sinTiendaEnSucursal = () =>
   reglaIncumplida("SUCURSAL_SIN_TIENDA", "La sucursal de la caja no tiene una tienda donde vender.");
+
+/** Sin una sesión de caja abierta no se puede cobrar ni devolver (CA-06.16). */
+export const sesionNoAbierta = () => conflicto("SESION_NO_ABIERTA", "Abre tu caja antes de vender o anular.");
