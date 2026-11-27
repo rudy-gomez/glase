@@ -113,6 +113,17 @@ export class ContextoInventarioPrisma implements ContextoInventario {
     await this.tx.lote.update({ where: { id: loteId }, data: { cantidad: { decrement: cantidad } } });
   }
 
+  async reponer(loteId: string, cantidad: number) {
+    await this.tx.lote.update({ where: { id: loteId }, data: { cantidad: { increment: cantidad } } });
+  }
+
+  movimientosDeOperacion(negocioId: string, operacionId: string, tipo: MovimientoNuevo["tipo"]) {
+    return this.tx.movimiento.findMany({
+      where: { negocioId, operacionId, tipo },
+      select: { loteId: true, productoId: true, ubicacionId: true, cantidad: true },
+    });
+  }
+
   async registrarMovimientos(
     negocioId: string,
     operacionId: string,
@@ -226,6 +237,54 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
         vencido: fila.vencido,
         proximoVencimiento: aFecha(fila.proximo),
       })),
+    };
+  }
+
+  async paraVenta(
+    negocioId: string,
+    ubicacionId: string,
+    hoy: string,
+    filtro: { buscar?: string; categoriaId?: string },
+    paginacion: Paginacion,
+  ) {
+    const porTexto = filtro.buscar
+      ? Prisma.sql`AND (p."nombreBusqueda" LIKE ${`%${filtro.buscar}%`} OR p."codigoBarras" LIKE ${`${filtro.buscar}%`})`
+      : Prisma.empty;
+    const porCategoria = filtro.categoriaId
+      ? Prisma.sql`AND p."categoriaId" = ${filtro.categoriaId}::uuid`
+      : Prisma.empty;
+    const { skip, take } = rango(paginacion);
+
+    const filas = await this.db.$queryRaw<
+      {
+        id: string;
+        nombre: string;
+        categoria: string;
+        precio: Prisma.Decimal;
+        codigoBarras: string | null;
+        tieneFoto: boolean;
+        disponible: number;
+        total: bigint;
+      }[]
+    >`
+      WITH saldo AS (${this.saldos(negocioId, ubicacionId, hoy)})
+      SELECT p.id, p.nombre, c.nombre AS categoria, p.precio, p."codigoBarras",
+             (p."fotoKey" IS NOT NULL) AS "tieneFoto",
+             (COALESCE(s.existencia, 0) - COALESCE(s.vencido, 0))::int AS disponible,
+             COUNT(*) OVER () AS total
+      FROM "Producto" p
+      JOIN "Categoria" c ON c.id = p."categoriaId"
+      LEFT JOIN saldo s ON s."productoId" = p.id
+      WHERE p."negocioId" = ${negocioId}::uuid AND p.activo
+      ${porTexto}
+      ${porCategoria}
+      ORDER BY (COALESCE(s.existencia, 0) - COALESCE(s.vencido, 0)) > 0 DESC, p.nombre ASC
+      LIMIT ${take} OFFSET ${skip}
+    `;
+
+    return {
+      total: Number(filas[0]?.total ?? 0),
+      datos: filas.map(({ total: _total, precio, ...fila }) => ({ ...fila, precio: Number(precio) })),
     };
   }
 
