@@ -4,6 +4,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { crearModuloAcceso } from "./modules/acceso";
+import { crearModuloCaja } from "./modules/caja";
 import { crearModuloCatalogo } from "./modules/catalogo";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
 import { crearModuloInventario } from "./modules/inventario";
@@ -51,12 +52,19 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     },
   });
 
+  // Caja conoce sucursales y turnos solo por los contratos de Plataforma y Acceso.
+  const caja = crearModuloCaja(prisma, {
+    sucursales: { sucursalesActivas: plataforma.sucursalesActivas },
+    turnos: { tieneTurnoVigente: acceso.tieneTurnoVigente },
+  });
+
   return {
     routers: [
       acceso.router,
       plataformaRouter,
       catalogo.crearRouter(acceso.seguridad),
       inventario.crearRouter(acceso.seguridad),
+      caja.crearRouter(acceso.seguridad),
     ],
   };
 }
