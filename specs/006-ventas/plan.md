@@ -61,7 +61,7 @@ El correlativo se pide **al final** de la transacción para retener el menor tie
 | Los movimientos de stock de la venta usan `operacionId = venta.id`. | La anulación encuentra exactamente qué lotes se descontaron para devolverlos (CA-10.1, AC07). |
 | Correlativo por negocio con `INSERT … ON CONFLICT … RETURNING`. | Números consecutivos por negocio sin carreras. |
 | Las líneas guardan nombre y precio del momento. | Si el producto cambia de precio, la venta histórica no cambia. |
-| Ventas no lee tablas de Inventario ni de Caja. | Usa sus contratos públicos (constitución, principio I). |
+| Ventas no escribe en tablas de Inventario ni de Caja. | Descuenta stock y registra cobros por sus contratos públicos (constitución, principio I). Las consultas de solo lectura unen nombres para mostrar (sucursal, cajero, caja), igual que el historial de Inventario. |
 
 ## Pruebas
 

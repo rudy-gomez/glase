@@ -39,7 +39,7 @@ let hashPrueba: string | undefined;
 /** Borra todo y crea: superadmin, negocio A (admin + empleado), negocio B (admin). */
 export async function prepararEscenario(): Promise<Escenario> {
   await prisma.$executeRawUnsafe(`
-    TRUNCATE "Pago", "Plan", "Movimiento", "Lote", "Producto", "Categoria", "Turno", "Sesion", "IntentoAcceso",
+    TRUNCATE "MovimientoCaja", "PagoVenta", "LineaVenta", "Venta", "ContadorVenta", "SesionCaja", "Caja", "Pago", "Plan", "Movimiento", "Lote", "Producto", "Categoria", "Turno", "Sesion", "IntentoAcceso",
              "UsuarioSucursal", "Usuario", "Ubicacion", "Sucursal", "Negocio" CASCADE
   `);
 
@@ -90,6 +90,19 @@ export async function prepararEscenario(): Promise<Escenario> {
       passwordHash,
       rol: "EMPLEADO",
       permisos: ["inventario.consultar", "inventario.ingresar", "inventario.merma"],
+      sucursales: { create: [{ sucursalId: a.sucursal.id }] },
+    },
+  });
+
+  // Cajero de Centro: vende y opera caja, pero no retira efectivo ni anula ventas.
+  await prisma.usuario.create({
+    data: {
+      negocioId: a.negocio.id,
+      nombre: "Cajero A",
+      email: "cajero@a.pe",
+      passwordHash,
+      rol: "EMPLEADO",
+      permisos: ["caja.operar", "ventas.registrar"],
       sucursales: { create: [{ sucursalId: a.sucursal.id }] },
     },
   });
