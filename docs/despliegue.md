@@ -6,13 +6,18 @@ Procedimiento seguido para publicar Glasé en producción (Sprint 3). Cada paso 
 
 ```text
 Usuario (navegador o celular)
-        │ HTTPS
+        │ HTTPS · un solo sitio
         ▼
- glase-api (Azure Container Apps) ──── imagen Docker en glaseacr (Azure Container Registry)
+ glase-web (Container Apps · nginx) ── páginas de la interfaz
+        │ /api/* y /health se reenvían por HTTPS
+        ▼
+ glase-api (Container Apps · Node.js) ── imágenes Docker en glaseacr (Container Registry)
         │ SQL con TLS, usuario limitado glase_app
         ▼
  glase-db (Azure Database for PostgreSQL, servidor flexible)
 ```
+
+**Por qué un solo sitio:** la sesión usa una cookie `HttpOnly` con `SameSite=Lax`. Si la interfaz y la API estuvieran en dominios distintos, el navegador no enviaría la cookie y el inicio de sesión no funcionaría (Safari la bloquea siempre). nginx actúa como **proxy inverso**: el navegador solo habla con `glase-web` y este reenvía las llamadas a la API.
 
 | Recurso | Servicio de Azure | Para qué sirve |
 |---|---|---|
@@ -20,7 +25,8 @@ Usuario (navegador o celular)
 | `glase-db` | PostgreSQL servidor flexible (Burstable B1ms, 32 GB) | Base de datos con copias automáticas de 7 días y recuperación a un punto en el tiempo. |
 | `glaseacr` | Container Registry (Basic) | Almacena las imágenes Docker de la API. |
 | `glase-env` | Entorno de Container Apps | Red y registros compartidos por los contenedores. |
-| `glase-api` | Container Apps | Ejecuta la API: mínimo 1 réplica (disponibilidad), máximo 3 (escala con la carga). |
+| `glase-web` | Container Apps (0.25 vCPU) | Sirve la interfaz (exportación estática de Next.js) y reenvía `/api` a la API. |
+| `glase-api` | Container Apps (0.5 vCPU) | Ejecuta la API: mínimo 1 réplica (disponibilidad), máximo 3 (escala con la carga). |
 
 **Región:** Chile Central. La suscripción Azure for Students solo permite cinco regiones; Chile Central es la más cercana a Perú y ofrece Container Apps y PostgreSQL.
 
@@ -142,6 +148,23 @@ curl https://<fqdn-de-glase-api>/health
 
 `/api/docs` muestra la documentación Swagger de la API publicada.
 
+## Paso 9 · Interfaz
+
+La imagen de la interfaz compila Next.js con `NEXT_PUBLIC_API_URL=/` (llamadas relativas al mismo sitio) y la sirve con nginx ([frontend/Dockerfile](../frontend/Dockerfile), [frontend/nginx/default.conf.template](../frontend/nginx/default.conf.template)).
+
+```bash
+cd frontend
+docker build -t glaseacr.azurecr.io/glase-web:<commit> .
+docker push glaseacr.azurecr.io/glase-web:<commit>
+
+az containerapp create -g rg-glase -n glase-web --environment glase-env   --image glaseacr.azurecr.io/glase-web:<commit>   --registry-server glaseacr.azurecr.io --registry-username glaseacr --registry-password <clave-acr>   --target-port 80 --ingress external --cpu 0.25 --memory 0.5Gi --min-replicas 1 --max-replicas 2   --env-vars API_UPSTREAM=https://<fqdn-de-glase-api>
+
+# La API acepta solicitudes que modifican datos solo desde el origen de la interfaz.
+az containerapp update -g rg-glase -n glase-api --set-env-vars CORS_ORIGINS=https://<fqdn-de-glase-web>
+```
+
+Verificación: `https://<fqdn-de-glase-web>/health` responde a través del proxy y `/api/docs` muestra Swagger.
+
 ## Incidencias y soluciones
 
 | Incidencia | Causa | Solución |
@@ -150,7 +173,9 @@ curl https://<fqdn-de-glase-api>/health
 | `MissingSubscriptionRegistration` | Servicio no registrado en una suscripción nueva. | Paso 3. |
 | `az acr build` no disponible en Chile Central | ACR Tasks no existe en esa región. | Construir con Docker y publicar con `docker push`. |
 | La API inició sin `DATABASE_URL` | Un `&` en la cadena de conexión cortó el comando en PowerShell. | Guardar la cadena sin `&` con `az containerapp secret set` y volver a asignar las variables. |
+| nginx no arrancaba: `host not found in upstream` | nginx resuelve el nombre de la API al iniciar. | Resolver en cada petición (`resolver` + variable `$api`). |
+| `/api` respondía 404 con la API en modo interno | Desde el proxy, el nombre de la API llegaba al balanceador público. | API con acceso externo por HTTPS; sigue protegida por sesión, permisos y verificación de origen. |
 
 ## Costo
 
-Se cubre con el crédito de Azure for Students (sin tarjeta; al agotarse, los servicios se detienen y no hay cobro). Estimado mensual: PostgreSQL B1ms ≈ US$16, Container Registry Basic ≈ US$5, Container Apps ≈ US$0–3 dentro de la cuota gratuita.
+Se cubre con el crédito de Azure for Students (sin tarjeta; al agotarse, los servicios se detienen y no hay cobro). Estimado mensual: PostgreSQL B1ms ≈ US$16, Container Registry Basic ≈ US$5, Container Apps (API e interfaz) ≈ US$3–6 según la cuota gratuita mensual.
