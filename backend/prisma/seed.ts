@@ -129,7 +129,8 @@ const PRODUCTOS: ProductoDemo[] = [
 
 async function limpiar() {
   await prisma.$executeRawUnsafe(`
-    TRUNCATE "Pago", "Plan", "Movimiento", "Lote", "Producto", "Categoria", "Turno", "Sesion",
+    TRUNCATE "MovimientoCaja", "PagoVenta", "LineaVenta", "Venta", "ContadorVenta", "SesionCaja", "Caja",
+             "Pago", "Plan", "Movimiento", "Lote", "Producto", "Categoria", "Turno", "Sesion",
              "IntentoAcceso", "UsuarioSucursal", "Usuario", "Ubicacion", "Sucursal", "Negocio" CASCADE
   `);
 }
@@ -212,7 +213,7 @@ async function main() {
     include: { ubicacion: true },
   });
 
-  await prisma.sucursal.create({
+  const sanJuan = await prisma.sucursal.create({
     data: {
       negocioId: negocio.id,
       nombre: "San Juan Bautista",
@@ -242,12 +243,27 @@ async function main() {
       email: "luis@dulce.pe",
       passwordHash: await hasher.hash("Cajero2026"),
       rol: "EMPLEADO",
-      permisos: ["inventario.consultar", "inventario.ingresar", "inventario.merma"],
+      permisos: [
+        "inventario.consultar",
+        "inventario.ingresar",
+        "inventario.merma",
+        "caja.operar",
+        "ventas.registrar",
+      ],
       sucursales: { create: [{ sucursalId: centro.id }] },
     },
   });
 
-  // ── Turnos de Luis: de hoy a 5 días, de 7:00 a 15:00 (hora de Lima, UTC-5) ──
+  // ── Cajas: dos en Centro y una en San Juan Bautista (spec 005) ──
+  await prisma.caja.createMany({
+    data: [
+      { negocioId: negocio.id, sucursalId: centro.id, nombre: "Caja 1" },
+      { negocioId: negocio.id, sucursalId: centro.id, nombre: "Caja 2" },
+      { negocioId: negocio.id, sucursalId: sanJuan.id, nombre: "Caja 1" },
+    ],
+  });
+
+  // ── Turnos de Luis: de hoy a 5 días, de 6:00 a 23:00 (hora de Lima, UTC-5), para poder demostrar a cualquier hora ──
   const hoy = fechaEnLima(new Date());
   for (let dia = 0; dia < 6; dia++) {
     const fecha = sumarDias(hoy, dia);
@@ -256,8 +272,8 @@ async function main() {
         negocioId: negocio.id,
         usuarioId: luis.id,
         sucursalId: centro.id,
-        inicio: new Date(`${fecha}T07:00:00-05:00`),
-        fin: new Date(`${fecha}T15:00:00-05:00`),
+        inicio: new Date(`${fecha}T06:00:00-05:00`),
+        fin: new Date(`${fecha}T23:00:00-05:00`),
       },
     });
   }
