@@ -4,9 +4,12 @@ import {
   House,
   Layers,
   LayoutDashboard,
+  Landmark,
   type LucideIcon,
   Package,
   Receipt,
+  ReceiptText,
+  ShoppingBasket,
   Store,
   UserRound,
   UsersRound,
@@ -35,6 +38,13 @@ export const ENLACES: EnlaceNavegacion[] = [
 
   { ruta: "/inicio/", texto: "Inicio", icono: House, roles: ["ADMIN", "EMPLEADO"] },
   {
+    ruta: "/vender/",
+    texto: "Vender",
+    icono: ShoppingBasket,
+    roles: ["ADMIN", "EMPLEADO"],
+    permiso: "ventas.registrar",
+  },
+  {
     ruta: "/inventario/",
     texto: "Inventario",
     icono: Package,
@@ -42,6 +52,14 @@ export const ENLACES: EnlaceNavegacion[] = [
     permiso: "inventario.consultar",
   },
   { ruta: "/catalogo/", texto: "Catálogo", icono: CakeSlice, roles: ["ADMIN", "EMPLEADO"] },
+  { ruta: "/caja/", texto: "Caja", icono: Landmark, roles: ["ADMIN", "EMPLEADO"], permiso: "caja.operar" },
+  {
+    ruta: "/ventas/",
+    texto: "Ventas",
+    icono: ReceiptText,
+    roles: ["ADMIN", "EMPLEADO"],
+    permiso: "ventas.registrar",
+  },
   { ruta: "/personal/", texto: "Equipo", icono: UsersRound, roles: ["ADMIN"] },
   { ruta: "/sucursales/", texto: "Sucursales", icono: Store, roles: ["ADMIN"] },
 ];

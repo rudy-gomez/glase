@@ -51,7 +51,12 @@ export const alPerderSesion = (oyente: () => void) => {
   };
 };
 
-async function solicitar<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+async function solicitar<T>(
+  metodo: string,
+  ruta: string,
+  cuerpo?: unknown,
+  cabeceras: Record<string, string> = {},
+): Promise<T> {
   const esFormulario = cuerpo instanceof FormData;
 
   let respuesta: Response;
@@ -59,7 +64,7 @@ async function solicitar<T>(metodo: string, ruta: string, cuerpo?: unknown): Pro
     respuesta = await fetch(urlApi(ruta), {
       method: metodo,
       credentials: "include",
-      headers: cuerpo && !esFormulario ? { "Content-Type": "application/json" } : undefined,
+      headers: cuerpo !== undefined && !esFormulario ? { "Content-Type": "application/json", ...cabeceras } : cabeceras,
       body: cuerpo === undefined ? undefined : esFormulario ? cuerpo : JSON.stringify(cuerpo),
     });
   } catch {
@@ -90,7 +95,8 @@ async function solicitar<T>(metodo: string, ruta: string, cuerpo?: unknown): Pro
 
 export const api = {
   get: <T>(ruta: string, consulta?: Consulta) => solicitar<T>("GET", conConsulta(ruta, consulta)),
-  post: <T>(ruta: string, cuerpo?: unknown) => solicitar<T>("POST", ruta, cuerpo ?? {}),
+  post: <T>(ruta: string, cuerpo?: unknown, cabeceras?: Record<string, string>) =>
+    solicitar<T>("POST", ruta, cuerpo ?? {}, cabeceras),
   patch: <T>(ruta: string, cuerpo: unknown) => solicitar<T>("PATCH", ruta, cuerpo),
   put: <T>(ruta: string, cuerpo: unknown) => solicitar<T>("PUT", ruta, cuerpo),
   delete: <T>(ruta: string) => solicitar<T>("DELETE", ruta),
