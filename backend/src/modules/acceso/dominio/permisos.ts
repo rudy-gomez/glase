@@ -7,6 +7,10 @@ export const PERMISOS = [
   "inventario.ingresar",
   "inventario.merma",
   "inventario.ajustar",
+  "caja.operar",
+  "caja.retirar",
+  "ventas.registrar",
+  "ventas.anular",
 ] as const;
 
 export type Permiso = (typeof PERMISOS)[number];

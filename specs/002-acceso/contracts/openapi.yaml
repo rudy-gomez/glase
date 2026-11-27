@@ -257,6 +257,10 @@ components:
         - inventario.ingresar
         - inventario.merma
         - inventario.ajustar
+        - caja.operar
+        - caja.retirar
+        - ventas.registrar
+        - ventas.anular
     UsuarioSesion:
       type: object
       properties:
