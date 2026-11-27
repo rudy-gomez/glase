@@ -4,7 +4,7 @@ import type { EstadoExistencia } from "../dominio/existencia";
 import type { LoteConSaldo } from "../dominio/fefo";
 import type { EstadoLote } from "../dominio/lote";
 
-export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO";
+export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO" | "VENTA" | "ANULACION_VENTA";
 
 // ───────────────────── Puertos hacia otros módulos ─────────────────────
 

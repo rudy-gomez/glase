@@ -36,7 +36,7 @@ export const esquemaLotes = z.object({
 export const esquemaMovimientos = esquemaPaginacion.extend({
   ubicacionId: uuid.optional(),
   productoId: uuid.optional(),
-  tipo: z.enum(["INGRESO", "MERMA", "AJUSTE", "BAJA_VENCIMIENTO"]).optional(),
+  tipo: z.enum(["INGRESO", "MERMA", "AJUSTE", "BAJA_VENCIMIENTO", "VENTA", "ANULACION_VENTA"]).optional(),
   usuarioId: uuid.optional(),
   buscar: z.string().trim().max(80).optional(),
   desde: fecha.optional(),
