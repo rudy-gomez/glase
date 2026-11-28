@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Building2,
   CakeSlice,
   House,
@@ -60,6 +61,7 @@ export const ENLACES: EnlaceNavegacion[] = [
     roles: ["ADMIN", "EMPLEADO"],
     permiso: "ventas.registrar",
   },
+  { ruta: "/reportes/", texto: "Reportes", icono: BarChart3, roles: ["ADMIN"] },
   { ruta: "/personal/", texto: "Equipo", icono: UsersRound, roles: ["ADMIN"] },
   { ruta: "/sucursales/", texto: "Sucursales", icono: Store, roles: ["ADMIN"] },
 ];
