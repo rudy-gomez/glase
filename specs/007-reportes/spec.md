@@ -1,6 +1,6 @@
 # Spec 007 · Reportes
 
-**Módulo:** Reportes · **Sprint:** 02 · **Estado:** especificado
+**Módulo:** Reportes · **Sprint:** 02 · **Estado:** implementado y probado
 
 ## Trazabilidad
 
