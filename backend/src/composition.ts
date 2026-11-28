@@ -9,6 +9,7 @@ import { crearModuloCatalogo } from "./modules/catalogo";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
 import { crearModuloInventario } from "./modules/inventario";
 import { crearModuloPlataforma } from "./modules/plataforma";
+import { crearModuloReportes } from "./modules/reportes";
 import { crearModuloVentas } from "./modules/ventas";
 
 export interface OpcionesComposicion {
@@ -77,6 +78,7 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
       inventario.crearRouter(acceso.seguridad),
       caja.crearRouter(acceso.seguridad),
       ventas.crearRouter(acceso.seguridad),
+      crearModuloReportes(prisma).crearRouter(acceso.seguridad),
     ],
   };
 }
