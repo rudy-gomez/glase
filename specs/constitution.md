@@ -72,5 +72,6 @@ El orden sigue las dependencias: sin negocio no hay usuarios; sin usuarios no ha
 |---|---|---|---|
 | 5 | Caja | [005-caja](005-caja/spec.md) | RF08, RF11, RF12 |
 | 6 | Ventas | [006-ventas](006-ventas/spec.md) | RF09, RF10, RF15, RF18 |
+| 7 | Reportes | [007-reportes](007-reportes/spec.md) | RF13 |
 
 Caja va antes que Ventas: sin una sesión de caja abierta no se puede cobrar.

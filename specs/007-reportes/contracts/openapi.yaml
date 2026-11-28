@@ -1,0 +1,104 @@
+# Contrato del módulo Reportes (RF13).
+tags:
+  - name: Reportes
+    description: Ventas, cobros y mermas por periodo y sucursal; exportación a Excel.
+
+paths:
+  /reportes/resumen:
+    get:
+      tags: [Reportes]
+      summary: Reporte del periodo (solo administrador)
+      parameters:
+        - { $ref: "#/components/parameters/Desde" }
+        - { $ref: "#/components/parameters/Hasta" }
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Indicadores, ventas por día, métodos de pago, productos y mermas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reporte" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "422":
+          description: "`PERIODO_INVALIDO`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /reportes/excel:
+    get:
+      tags: [Reportes]
+      summary: Exportar el reporte del periodo a Excel (solo administrador)
+      parameters:
+        - { $ref: "#/components/parameters/Desde" }
+        - { $ref: "#/components/parameters/Hasta" }
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Libro con las hojas Resumen, Ventas, Productos y Mermas.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+
+components:
+  parameters:
+    Desde:
+      name: desde
+      in: query
+      required: true
+      schema: { type: string, format: date, example: "2026-11-01" }
+    Hasta:
+      name: hasta
+      in: query
+      required: true
+      schema: { type: string, format: date, example: "2026-11-30" }
+
+  schemas:
+    Reporte:
+      type: object
+      properties:
+        periodo: { type: object, properties: { desde: { type: string }, hasta: { type: string } } }
+        ventas:
+          type: object
+          properties:
+            cantidad: { type: integer, example: 3 }
+            total: { type: number, example: 150 }
+            ticketPromedio: { type: number, example: 50 }
+            anuladas: { type: integer, example: 1 }
+            totalAnulado: { type: number, example: 20 }
+        porDia:
+          type: array
+          items:
+            type: object
+            properties:
+              fecha: { type: string, example: "2026-11-27" }
+              cantidad: { type: integer }
+              total: { type: number }
+        porMetodo:
+          type: array
+          items:
+            type: object
+            properties:
+              metodo: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] }
+              total: { type: number }
+        productos:
+          type: array
+          items:
+            type: object
+            properties:
+              productoId: { type: string, format: uuid }
+              nombre: { type: string }
+              unidades: { type: integer }
+              total: { type: number }
+        mermas:
+          type: object
+          properties:
+            unidades: { type: integer }
+            porProducto:
+              type: array
+              items:
+                type: object
+                properties:
+                  nombre: { type: string }
+                  unidades: { type: integer }
