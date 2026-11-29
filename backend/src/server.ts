@@ -14,6 +14,7 @@ const app = crearApp(prisma, {
   corsOrigins: env.corsOrigins,
   corsRedLocal: env.corsRedLocal,
   almacenImagenes,
+  cacheCatalogoMs: env.cacheCatalogoMs,
 });
 
 const servidor = app.listen(env.puerto, () => {

@@ -16,6 +16,8 @@ export interface OpcionesComposicion {
   produccion: boolean;
   /** Disco en desarrollo y pruebas; Cloudflare R2 en producción. */
   almacenImagenes: AlmacenImagenes;
+  /** Vencimiento de la caché del catálogo; 0 la desactiva. */
+  cacheCatalogoMs?: number;
 }
 
 export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposicion) {
@@ -43,7 +45,7 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     revocarSesionesDelNegocio: acceso.revocarSesionesDelNegocio,
   });
 
-  const catalogo = crearModuloCatalogo(prisma, opciones.almacenImagenes);
+  const catalogo = crearModuloCatalogo(prisma, opciones.almacenImagenes, opciones.cacheCatalogoMs ?? 30_000);
 
   // Inventario conoce productos y ubicaciones solo por sus contratos públicos.
   const inventario = crearModuloInventario(prisma, {

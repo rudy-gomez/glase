@@ -16,6 +16,8 @@ export interface OpcionesApp {
   corsOrigins: readonly string[];
   corsRedLocal?: boolean;
   almacenImagenes: AlmacenImagenes;
+  /** Vencimiento de la caché del catálogo; 0 la desactiva (pruebas). */
+  cacheCatalogoMs?: number;
 }
 
 /**

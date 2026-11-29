@@ -17,6 +17,8 @@ export const app = crearApp(prisma, {
   produccion: false,
   corsOrigins: ["http://localhost:3000"],
   almacenImagenes: new ImagenesLocal(mkdtempSync(join(tmpdir(), "glase-fotos-"))),
+  // Las pruebas cambian datos directamente en la base: sin caché ven siempre lo último.
+  cacheCatalogoMs: 0,
 });
 
 export const PASSWORD = "Prueba2026";
