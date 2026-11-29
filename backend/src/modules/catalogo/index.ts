@@ -9,6 +9,8 @@ import { EditarProducto } from "./aplicacion/editar-producto";
 import type { AlmacenImagenes, Producto } from "./aplicacion/puertos";
 import { RegistrarCategoria, RegistrarProducto } from "./aplicacion/registrar-producto";
 import { ObtenerFoto, SubirFoto } from "./aplicacion/subir-foto";
+import { CacheMemoria } from "../../shared/cache/cache-memoria";
+import { CategoriaRepositoryConCache, ProductoRepositoryConCache } from "./infraestructura/catalogo-con-cache";
 import { CategoriaRepositoryPrisma, ProductoRepositoryPrisma } from "./infraestructura/catalogo-prisma";
 import { crearRutasCatalogo } from "./presentacion/catalogo.routes";
 
@@ -16,9 +18,11 @@ export type { Producto };
 export { ImagenesLocal } from "./infraestructura/imagenes-local";
 export { ImagenesR2 } from "./infraestructura/imagenes-r2";
 
-export function crearModuloCatalogo(prisma: PrismaClient, almacen: AlmacenImagenes) {
-  const productos = new ProductoRepositoryPrisma(prisma);
-  const categorias = new CategoriaRepositoryPrisma(prisma);
+export function crearModuloCatalogo(prisma: PrismaClient, almacen: AlmacenImagenes, cacheMs: number) {
+  // Estrategia de caché (EQ-01): los repositorios se decoran sin que los casos de uso lo noten.
+  const cache = new CacheMemoria(cacheMs);
+  const productos = new ProductoRepositoryConCache(new ProductoRepositoryPrisma(prisma), cache);
+  const categorias = new CategoriaRepositoryConCache(new CategoriaRepositoryPrisma(prisma), cache);
 
   return {
     /** Producto del negocio, o null si no existe o es de otro negocio. */

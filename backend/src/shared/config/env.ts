@@ -24,6 +24,8 @@ export const env = {
     .filter(Boolean),
   /** En desarrollo se acepta la interfaz abierta desde la red local (pruebas en el celular). */
   corsRedLocal: process.env.NODE_ENV !== "production",
+  /** Caché de búsqueda del catálogo por réplica (30 s por defecto; 0 la desactiva). */
+  cacheCatalogoMs: Number(process.env.CACHE_CATALOGO_MS ?? 30_000),
   imagenes: {
     driver: process.env.IMAGENES_DRIVER === "r2" ? "r2" : "local",
     carpetaLocal: process.env.IMAGENES_CARPETA ?? "uploads",
