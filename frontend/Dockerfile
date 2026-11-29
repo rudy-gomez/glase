@@ -11,10 +11,11 @@ ENV NEXT_PUBLIC_API_URL=/
 RUN npm run build
 
 FROM nginx:1.27-alpine
-# Dirección HTTPS de la API (se define al desplegar).
-ENV API_UPSTREAM=http://localhost:4000
+# Nombre de host de la API (se define al desplegar).
+ENV API_HOST=localhost
 # Que la imagen de nginx exponga los DNS del contenedor en NGINX_LOCAL_RESOLVERS.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=construccion /app/out /usr/share/nginx/html
 EXPOSE 80
