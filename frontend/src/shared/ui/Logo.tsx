@@ -1,5 +1,5 @@
 /**
- * Isotipo de Sweetly: la "S" de merengue sobre chocolate, con su cereza.
+ * Isotipo de Glasé: la "G" de glaseado sobre chocolate, con su cereza.
  * Toma los colores del logo de la marca.
  */
 export function Isotipo({ className = "size-9" }: { className?: string }) {
@@ -7,11 +7,12 @@ export function Isotipo({ className = "size-9" }: { className?: string }) {
     <svg viewBox="0 0 48 48" className={className} aria-hidden>
       <rect width="48" height="48" rx="14" fill="#3b1d13" />
       <path
-        d="M31.5 15.5c-2-2.6-5.2-3.6-8.6-3-3.6.7-5.9 3.3-5.5 6.3.5 3.3 4 4.4 7.1 5.3 3.4 1 6.6 2.2 6.9 5.6.3 3.6-2.9 6.5-7.2 6.6-3.4.1-6.2-1.3-7.9-3.8"
+        d="M31.2 16.6A11 11 0 1 0 34 26H25"
         fill="none"
         stroke="#f7e6cf"
         strokeWidth="5"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
       <circle cx="35.5" cy="11" r="4" fill="#cf2148" />
       <path
@@ -32,7 +33,7 @@ export function Logo({ claro = false, className = "" }: { claro?: boolean; class
       <span
         className={`font-sans text-[22px] font-bold tracking-[-0.04em] ${claro ? "text-crema" : "text-chocolate-900"}`}
       >
-        Sweetly
+        Glasé
       </span>
     </span>
   );

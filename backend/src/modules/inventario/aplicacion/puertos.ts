@@ -4,7 +4,7 @@ import type { EstadoExistencia } from "../dominio/existencia";
 import type { LoteConSaldo } from "../dominio/fefo";
 import type { EstadoLote } from "../dominio/lote";
 
-export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO";
+export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO" | "VENTA" | "ANULACION_VENTA";
 
 // ───────────────────── Puertos hacia otros módulos ─────────────────────
 
@@ -74,6 +74,14 @@ export interface ContextoInventario {
     },
   ): Promise<string>;
   descontar(loteId: string, cantidad: number): Promise<void>;
+  /** Devuelve unidades a un lote existente (anulación de venta). */
+  reponer(loteId: string, cantidad: number): Promise<void>;
+  /** Movimientos de un tipo registrados en una operación (por ejemplo, los de una venta). */
+  movimientosDeOperacion(
+    negocioId: string,
+    operacionId: string,
+    tipo: TipoMovimiento,
+  ): Promise<{ loteId: string; productoId: string; ubicacionId: string; cantidad: number }[]>;
   registrarMovimientos(
     negocioId: string,
     operacionId: string,
@@ -154,7 +162,25 @@ export interface TendenciaDia {
   bajas: number;
 }
 
+/** Producto con su precio y unidades vendibles (sin vencidas) en una tienda. */
+export interface ProductoParaVenta {
+  id: string;
+  nombre: string;
+  categoria: string;
+  precio: number;
+  codigoBarras: string | null;
+  tieneFoto: boolean;
+  disponible: number;
+}
+
 export interface ConsultasInventario {
+  paraVenta(
+    negocioId: string,
+    ubicacionId: string,
+    hoy: string,
+    filtro: { buscar?: string; categoriaId?: string },
+    paginacion: Paginacion,
+  ): Promise<{ datos: ProductoParaVenta[]; total: number }>;
   existencias(
     negocioId: string,
     ubicacionId: string,

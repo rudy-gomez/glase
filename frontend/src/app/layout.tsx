@@ -4,15 +4,15 @@ import { Proveedores } from "./proveedores";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Sweetly", template: "%s · Sweetly" },
+  title: { default: "Glasé", template: "%s · Glasé" },
   description: "Gestión para pastelerías: catálogo, inventario, equipo y sucursales.",
-  applicationName: "Sweetly",
+  applicationName: "Glasé",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [{ url: "/iconos/icono.svg", type: "image/svg+xml" }],
     apple: "/iconos/apple-touch-icon.png",
   },
-  appleWebApp: { capable: true, title: "Sweetly", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Glasé", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 

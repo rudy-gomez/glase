@@ -50,11 +50,11 @@ export function GraficoMovimientos({ datos }: { datos: TendenciaDia[] }) {
         <ResponsiveContainer>
           <AreaChart data={filas} margin={{ top: 10, right: 8, bottom: 0, left: 2 }}>
             <defs>
-              <linearGradient id="sweetly-entradas" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="glase-entradas" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={COLOR.pistacho} stopOpacity={0.27} />
                 <stop offset="95%" stopColor={COLOR.pistacho} stopOpacity={0.01} />
               </linearGradient>
-              <linearGradient id="sweetly-salidas" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="glase-salidas" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={COLOR.cereza} stopOpacity={0.17} />
                 <stop offset="95%" stopColor={COLOR.cereza} stopOpacity={0.01} />
               </linearGradient>
@@ -92,7 +92,7 @@ export function GraficoMovimientos({ datos }: { datos: TendenciaDia[] }) {
               dataKey="entradas"
               stroke={COLOR.pistacho}
               strokeWidth={3}
-              fill="url(#sweetly-entradas)"
+              fill="url(#glase-entradas)"
               dot={{ r: 2.5, fill: COLOR.pistacho, stroke: "white", strokeWidth: 1.5 }}
               activeDot={{ r: 5, stroke: "white", strokeWidth: 2 }}
               isAnimationActive={!reducirMovimiento}
@@ -104,7 +104,7 @@ export function GraficoMovimientos({ datos }: { datos: TendenciaDia[] }) {
               dataKey="salidas"
               stroke={COLOR.cereza}
               strokeWidth={2.5}
-              fill="url(#sweetly-salidas)"
+              fill="url(#glase-salidas)"
               dot={{ r: 2.5, fill: COLOR.cereza, stroke: "white", strokeWidth: 1.5 }}
               activeDot={{ r: 5, stroke: "white", strokeWidth: 2 }}
               isAnimationActive={!reducirMovimiento}

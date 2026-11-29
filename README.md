@@ -1,4 +1,4 @@
-# Sweetly
+# Glasé
 
 Plataforma SaaS de gestión para pastelerías con varias sucursales. La documentación de análisis, arquitectura y diseño está en el repositorio [Pasteleria-arquitSoft-02-Rudy](https://github.com/rudy-gomez/Pasteleria-arquitSoft-02-Rudy).
 

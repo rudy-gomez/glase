@@ -4,10 +4,13 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { crearModuloAcceso } from "./modules/acceso";
+import { crearModuloCaja } from "./modules/caja";
 import { crearModuloCatalogo } from "./modules/catalogo";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
 import { crearModuloInventario } from "./modules/inventario";
 import { crearModuloPlataforma } from "./modules/plataforma";
+import { crearModuloReportes } from "./modules/reportes";
+import { crearModuloVentas } from "./modules/ventas";
 
 export interface OpcionesComposicion {
   produccion: boolean;
@@ -51,12 +54,31 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     },
   });
 
+  // Caja conoce sucursales y turnos solo por los contratos de Plataforma y Acceso.
+  const caja = crearModuloCaja(prisma, {
+    sucursales: { sucursalesActivas: plataforma.sucursalesActivas },
+    turnos: { tieneTurnoVigente: acceso.tieneTurnoVigente },
+  });
+
+  // Ventas une venta, stock y cobro en una sola transacción usando los contratos de cada módulo.
+  const ventas = crearModuloVentas(prisma, {
+    catalogo: { buscarProducto: catalogo.buscarProducto },
+    ubicaciones: { tiendasDeSucursales: plataforma.tiendasDeSucursales },
+    sesiones: { sesionAbiertaDe: caja.sesionAbiertaDe },
+    inventario: { productosParaVenta: inventario.productosParaVenta },
+    stockEn: inventario.paraVentas,
+    cajaEn: caja.paraVentas,
+  });
+
   return {
     routers: [
       acceso.router,
       plataformaRouter,
       catalogo.crearRouter(acceso.seguridad),
       inventario.crearRouter(acceso.seguridad),
+      caja.crearRouter(acceso.seguridad),
+      ventas.crearRouter(acceso.seguridad),
+      crearModuloReportes(prisma).crearRouter(acceso.seguridad),
     ],
   };
 }

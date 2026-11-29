@@ -24,6 +24,10 @@
 | `inventario.ingresar` | Registrar ingresos de productos. |
 | `inventario.merma` | Registrar mermas y bajas por vencimiento. |
 | `inventario.ajustar` | Registrar ajustes de conteo. |
+| `caja.operar` | Abrir y cerrar su sesión de caja (spec 005). |
+| `caja.retirar` | Registrar retiros y entregas de efectivo (spec 005). |
+| `ventas.registrar` | Confirmar y consultar ventas (spec 006). |
+| `ventas.anular` | Anular ventas (spec 006). |
 
 ## Historias y criterios de aceptación
 

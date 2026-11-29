@@ -1,13 +1,35 @@
-# Integración continua: compila y prueba el backend y el frontend en cada cambio.
-name: CI
+# Integración y despliegue continuos.
+#
+# En cada push y pull request: pruebas del backend con cobertura, compilación de la interfaz
+# y construcción de las imágenes Docker.
+# Solo cuando el cambio llega a main: publica las imágenes, aplica las migraciones y actualiza
+# la API y la interfaz en Azure Container Apps.
+#
+# Secretos del repositorio: AZURE_CREDENTIALS (entidad de servicio limitada a rg-glase)
+# y DATABASE_URL_ADMIN (cadena de conexión del administrador de la base de datos).
+name: CI/CD
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Dos despliegues no corren a la vez; el segundo espera al primero.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRO: glaseacr.azurecr.io
+  GRUPO: rg-glase
+  URL_PUBLICA: https://glase-web.yellowbeach-f5becf0a.chilecentral.azurecontainerapps.io
+  ES_PRODUCCION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
   backend:
+    name: Backend · pruebas y cobertura
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -17,18 +39,18 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: sweetly
-          POSTGRES_PASSWORD: sweetly_local
-          POSTGRES_DB: sweetly_test
+          POSTGRES_USER: glase
+          POSTGRES_PASSWORD: glase_local
+          POSTGRES_DB: glase_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U sweetly"
+          --health-cmd "pg_isready -U glase"
           --health-interval 5s
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://sweetly:sweetly_local@localhost:5432/sweetly_test
-      TEST_DATABASE_URL: postgresql://sweetly:sweetly_local@localhost:5432/sweetly_test
+      DATABASE_URL: postgresql://glase:glase_local@localhost:5432/glase_test
+      TEST_DATABASE_URL: postgresql://glase:glase_local@localhost:5432/glase_test
 
     steps:
       - uses: actions/checkout@v4
@@ -38,11 +60,19 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      - run: npx prisma migrate deploy
       - run: npm run typecheck
-      - run: npm test
+      - name: Pruebas unitarias y de API con cobertura
+        run: npm run test:cobertura
+      - name: Guardar el reporte de cobertura (HTML)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: backend/coverage/
+          retention-days: 30
 
   frontend:
+    name: Interfaz · compilación
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -56,3 +86,92 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  imagenes:
+    name: Imágenes Docker
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Copiar los contratos OpenAPI a la imagen
+        working-directory: backend
+        run: npm ci && npm run contratos
+
+      - name: Iniciar sesión en Azure
+        if: env.ES_PRODUCCION == 'true'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Iniciar sesión en el registro de imágenes
+        if: env.ES_PRODUCCION == 'true'
+        run: az acr login --name glaseacr
+
+      - name: Construir las imágenes (etiquetadas con el commit)
+        run: |
+          docker build -t $REGISTRO/glase-api:${{ github.sha }} backend
+          docker build -t $REGISTRO/glase-web:${{ github.sha }} frontend
+
+      - name: Publicar las imágenes
+        if: env.ES_PRODUCCION == 'true'
+        run: |
+          docker push $REGISTRO/glase-api:${{ github.sha }}
+          docker push $REGISTRO/glase-web:${{ github.sha }}
+
+  desplegar:
+    name: Despliegue en Azure
+    needs: imagenes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # La base de datos solo acepta conexiones de Azure: se abre unos segundos para este
+      # servidor de GitHub, se aplican las migraciones con el usuario administrador y se cierra.
+      - name: Abrir el acceso temporal a la base de datos
+        run: |
+          IP=$(curl -fsS https://api.ipify.org)
+          az postgres flexible-server firewall-rule create -g $GRUPO --server-name glase-db \
+            --name github-${{ github.run_id }} --start-ip-address $IP --end-ip-address $IP -o none
+
+      - name: Aplicar las migraciones
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_ADMIN }}
+        run: npm ci && npx prisma migrate deploy
+
+      - name: Cerrar el acceso temporal
+        if: always()
+        run: |
+          az postgres flexible-server firewall-rule delete -g $GRUPO --server-name glase-db \
+            --name github-${{ github.run_id }} --yes -o none || true
+
+      - name: Actualizar la API
+        run: az containerapp update -g $GRUPO -n glase-api --image $REGISTRO/glase-api:${{ github.sha }} -o none
+
+      - name: Actualizar la interfaz
+        run: az containerapp update -g $GRUPO -n glase-web --image $REGISTRO/glase-web:${{ github.sha }} -o none
+
+      - name: Verificar que el sistema responde
+        run: |
+          for intento in $(seq 1 20); do
+            if curl -fsS "$URL_PUBLICA/health" | grep -q '"baseDeDatos":"ok"'; then
+              echo "Sistema en línea: $URL_PUBLICA"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

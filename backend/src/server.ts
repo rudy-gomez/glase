@@ -17,7 +17,7 @@ const app = crearApp(prisma, {
 });
 
 const servidor = app.listen(env.puerto, () => {
-  console.log(`Sweetly API en http://localhost:${env.puerto}  ·  documentación: /api/docs`);
+  console.log(`Glasé API en http://localhost:${env.puerto}  ·  documentación: /api/docs`);
 });
 
 // Cierre ordenado: Azure Container Apps envía SIGTERM antes de detener una réplica.

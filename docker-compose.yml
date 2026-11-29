@@ -3,22 +3,22 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: sweetly-postgres
+    container_name: glase-postgres
     environment:
-      POSTGRES_USER: sweetly
-      POSTGRES_PASSWORD: sweetly_local
-      POSTGRES_DB: sweetly_dev
+      POSTGRES_USER: glase
+      POSTGRES_PASSWORD: glase_local
+      POSTGRES_DB: glase_dev
       TZ: America/Lima
     ports:
       - "5434:5432"
     volumes:
-      - sweetly-data:/var/lib/postgresql/data
+      - glase-data:/var/lib/postgresql/data
       - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sweetly -d sweetly_dev"]
+      test: ["CMD-SHELL", "pg_isready -U glase -d glase_dev"]
       interval: 5s
       timeout: 3s
       retries: 10
 
 volumes:
-  sweetly-data:
+  glase-data:

@@ -110,6 +110,8 @@ export interface FiltroTurnos {
 
 export interface TurnoRepository {
   delEmpleadoEntre(usuarioId: string, inicio: Date, fin: Date): Promise<{ inicio: Date; fin: Date }[]>;
+  /** Si el empleado tiene un turno en curso en la sucursal en ese instante. */
+  vigente(usuarioId: string, sucursalId: string, instante: Date): Promise<boolean>;
   crear(datos: {
     negocioId: string;
     usuarioId: string;

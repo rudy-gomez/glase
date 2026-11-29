@@ -17,11 +17,11 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: { type: string, format: email, example: "admin@sweetly.pe" }
-                password: { type: string, example: "Sweetly2026" }
+                email: { type: string, format: email, example: "admin@glase.pe" }
+                password: { type: string, example: "Glase2026" }
       responses:
         "200":
-          description: Sesión iniciada. Se envía la cookie `sweetly_sid`.
+          description: Sesión iniciada. Se envía la cookie `glase_sid`.
           headers:
             Set-Cookie:
               schema: { type: string }
@@ -257,6 +257,10 @@ components:
         - inventario.ingresar
         - inventario.merma
         - inventario.ajustar
+        - caja.operar
+        - caja.retirar
+        - ventas.registrar
+        - ventas.anular
     UsuarioSesion:
       type: object
       properties:

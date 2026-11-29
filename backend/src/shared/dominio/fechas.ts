@@ -43,3 +43,9 @@ export function sumarMeses(fecha: string, meses: number): string {
 export const aTextoFecha = (valor: Date | null): string | null =>
   valor ? valor.toISOString().slice(0, 10) : null;
 export const aFechaDb = (fecha: string): Date => new Date(`${fecha}T00:00:00Z`);
+
+/** Primer instante de un día de Lima (UTC−5, sin horario de verano). */
+export const inicioDelDia = (fecha: string): Date => new Date(`${fecha}T00:00:00-05:00`);
+
+/** Primer instante del día siguiente: sirve como límite exclusivo de un rango "hasta". */
+export const inicioDelDiaSiguiente = (fecha: string): Date => inicioDelDia(sumarDias(fecha, 1));

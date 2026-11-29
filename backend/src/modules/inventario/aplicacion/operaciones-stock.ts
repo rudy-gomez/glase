@@ -88,16 +88,22 @@ export async function aplicarEntrada(
 
 /**
  * Bloquea los lotes, reparte la salida por FEFO y registra un movimiento por lote.
- * Debe ejecutarse dentro de la Unidad de Trabajo.
+ * Debe ejecutarse dentro de la Unidad de Trabajo. Una venta pasa su propio id como
+ * `operacionId` para que su anulación encuentre los lotes descontados.
  */
 export async function aplicarSalida(
   tx: ContextoInventario,
   actor: ActorDeNegocio,
-  datos: { tipo: TipoMovimiento; productoId: string; ubicacionId: string; cantidad: number; motivo: string },
+  datos: {
+    tipo: TipoMovimiento;
+    productoId: string;
+    ubicacionId: string;
+    cantidad: number;
+    motivo: string | null;
+  },
   ahora: Date,
+  operacionId: string = randomUUID(),
 ): Promise<ResultadoOperacion> {
-  const operacionId = randomUUID();
-
   const lotes = await tx.bloquearLotes(actor.negocioId, datos.productoId, datos.ubicacionId);
   const descuentos = repartirFefo(lotes, datos.cantidad, fechaEnLima(ahora));
 

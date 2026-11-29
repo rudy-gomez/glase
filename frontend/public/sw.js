@@ -1,8 +1,8 @@
-// Service worker de Sweetly.
+// Service worker de Glasé.
 // Guarda la interfaz para que abra rápido como app; los datos siempre vienen de la API
 // (RC05: confirmar operaciones requiere conexión).
 
-const CACHE = "sweetly-v2";
+const CACHE = "glase-v3";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -21,6 +21,9 @@ self.addEventListener("fetch", (evento) => {
 
   // Solo la interfaz propia; nunca la API ni otros dominios.
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  // En producción la API comparte el sitio con la interfaz: sus respuestas nunca se guardan.
+  if (url.pathname.startsWith("/api/") || url.pathname === "/health") return;
 
   // Next.js reutiliza nombres de archivos durante el desarrollo: no guardar versiones viejas.
   if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return;

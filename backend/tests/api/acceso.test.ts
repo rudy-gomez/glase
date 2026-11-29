@@ -17,7 +17,7 @@ describe("API · Acceso · sesión", () => {
       .send({ email: "admin@a.pe", password: PASSWORD });
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.headers["set-cookie"]?.[0]).toMatch(/sweetly_sid=.+HttpOnly/);
+    expect(respuesta.headers["set-cookie"]?.[0]).toMatch(/glase_sid=.+HttpOnly/);
     expect(respuesta.body).not.toHaveProperty("passwordHash");
     expect(respuesta.body.sucursales).toHaveLength(2);
   });
@@ -84,7 +84,7 @@ describe("API · Acceso · sesión", () => {
       .send({ email: "admin@a.pe", password: PASSWORD });
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.headers["set-cookie"]?.[0]).toContain("sweetly_sid=");
+    expect(respuesta.headers["set-cookie"]?.[0]).toContain("glase_sid=");
   });
 });
 

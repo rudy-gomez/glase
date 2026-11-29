@@ -252,6 +252,13 @@ export class TurnoRepositoryPrisma implements TurnoRepository {
     });
   }
 
+  async vigente(usuarioId: string, sucursalId: string, instante: Date) {
+    const total = await this.db.turno.count({
+      where: { usuarioId, sucursalId, inicio: { lte: instante }, fin: { gt: instante } },
+    });
+    return total > 0;
+  }
+
   async crear(datos: Parameters<TurnoRepository["crear"]>[0]) {
     return aTurno(await this.db.turno.create({ data: datos, include: conNombres }));
   }

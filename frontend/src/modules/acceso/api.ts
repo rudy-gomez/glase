@@ -7,7 +7,11 @@ export type Permiso =
   | "inventario.consultar"
   | "inventario.ingresar"
   | "inventario.merma"
-  | "inventario.ajustar";
+  | "inventario.ajustar"
+  | "caja.operar"
+  | "caja.retirar"
+  | "ventas.registrar"
+  | "ventas.anular";
 
 /** Textos de cada permiso, en el orden en que se muestran. */
 export const PERMISOS: { clave: Permiso; titulo: string; detalle: string }[] = [
@@ -16,6 +20,10 @@ export const PERMISOS: { clave: Permiso; titulo: string; detalle: string }[] = [
   { clave: "inventario.merma", titulo: "Registrar mermas", detalle: "Pérdidas y bajas por vencimiento" },
   { clave: "inventario.ajustar", titulo: "Ajustar conteos", detalle: "Corregir el stock tras contar" },
   { clave: "catalogo.gestionar", titulo: "Editar catálogo", detalle: "Productos, precios y fotos" },
+  { clave: "ventas.registrar", titulo: "Vender", detalle: "Cobrar ventas y ver las de su sucursal" },
+  { clave: "ventas.anular", titulo: "Anular ventas", detalle: "Con motivo y devolución del cobro" },
+  { clave: "caja.operar", titulo: "Operar caja", detalle: "Abrir y cerrar su caja con arqueo" },
+  { clave: "caja.retirar", titulo: "Retirar efectivo", detalle: "Retiros y entregas de la caja" },
 ];
 
 export interface SucursalResumen {

@@ -31,7 +31,7 @@ export const env = {
       accountId: process.env.R2_ACCOUNT_ID ?? "",
       accessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
       secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
-      bucket: process.env.R2_BUCKET ?? "sweetly-fotos",
+      bucket: process.env.R2_BUCKET ?? "glase-fotos",
     },
   },
 } as const;

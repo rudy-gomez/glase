@@ -53,7 +53,7 @@ export function PantallaPagos() {
     <>
       <Encabezado
         titulo="Pagos"
-        subtitulo="Pagos de suscripción que registraste. Sweetly no cobra automáticamente: cada pago se registra al recibirlo."
+        subtitulo="Pagos de suscripción que registraste. Glasé no cobra automáticamente: cada pago se registra al recibirlo."
       />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">

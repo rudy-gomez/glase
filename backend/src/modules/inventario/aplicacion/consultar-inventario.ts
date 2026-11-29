@@ -37,6 +37,28 @@ export class ConsultarInventario {
     return this.consultas.resumen(actor.negocioId, ubicacionId, hoy, sumarDias(hoy, DIAS_AVISO));
   }
 
+  /** CA-06.10 (Ventas): productos activos con precio y unidades vendibles en la tienda. */
+  async paraVenta(
+    actor: ActorDeNegocio,
+    ubicacionId: string,
+    filtro: { buscar?: string; categoriaId?: string },
+    paginacion: Paginacion,
+    ahora = new Date(),
+  ) {
+    await verificarUbicacion(this.ubicaciones, actor, ubicacionId);
+
+    const buscar = filtro.buscar ? normalizarBusqueda(filtro.buscar) : undefined;
+    const { datos, total } = await this.consultas.paraVenta(
+      actor.negocioId,
+      ubicacionId,
+      fechaEnLima(ahora),
+      { ...filtro, buscar },
+      paginacion,
+    );
+
+    return paginar(datos, total, paginacion);
+  }
+
   async existencias(
     actor: ActorDeNegocio,
     ubicacionId: string,

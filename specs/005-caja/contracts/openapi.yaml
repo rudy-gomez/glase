@@ -1,0 +1,259 @@
+# Contrato del módulo Caja (RF08, RF11, RF12).
+tags:
+  - name: Caja
+    description: Cajas, sesiones de caja, retiros y cierre con arqueo.
+
+paths:
+  /cajas:
+    get:
+      tags: [Caja]
+      summary: Cajas de las sucursales del usuario, con su estado
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Cajas con la sesión abierta, si la hay.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: "#/components/schemas/Caja" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    post:
+      tags: [Caja]
+      summary: Registrar una caja (solo administrador)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sucursalId, nombre]
+              properties:
+                sucursalId: { type: string, format: uuid }
+                nombre: { type: string, minLength: 2, maxLength: 40, example: "Caja 1" }
+      responses:
+        "201":
+          description: Caja registrada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Caja" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoCaja" }
+
+  /caja/sesion-actual:
+    get:
+      tags: [Caja]
+      summary: Sesión abierta del usuario con su resumen de efectivo
+      responses:
+        "200":
+          description: Sesión abierta o `null` si no tiene ninguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sesion:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/SesionCaja" }]
+
+  /caja/sesiones:
+    get:
+      tags: [Caja]
+      summary: Historial de sesiones (el empleado solo ve las suyas)
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+        - { name: usuarioId, in: query, schema: { type: string, format: uuid } }
+        - { name: estado, in: query, schema: { type: string, enum: [ABIERTA, CERRADA] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Sesiones paginadas, de la más reciente a la más antigua.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/SesionCaja" }
+    post:
+      tags: [Caja]
+      summary: Abrir una sesión de caja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cajaId, fondoInicial]
+              properties:
+                cajaId: { type: string, format: uuid }
+                fondoInicial: { type: number, minimum: 0, multipleOf: 0.01, example: 100 }
+      responses:
+        "201":
+          description: Sesión abierta.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SesionCaja" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoCaja" }
+        "422": { $ref: "#/components/responses/ReglaCaja" }
+
+  /caja/sesiones/{id}:
+    get:
+      tags: [Caja]
+      summary: Detalle de una sesión con sus movimientos
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Sesión y movimientos.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/SesionCaja" }
+                  - type: object
+                    properties:
+                      movimientos:
+                        type: array
+                        items: { $ref: "#/components/schemas/MovimientoCaja" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /caja/sesiones/{id}/cierre:
+    post:
+      tags: [Caja]
+      summary: Cerrar la sesión con el efectivo contado
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [efectivoContado]
+              properties:
+                efectivoContado: { type: number, minimum: 0, multipleOf: 0.01, example: 148 }
+      responses:
+        "200":
+          description: Sesión cerrada con esperado, contado y diferencia.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SesionCaja" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoCaja" }
+
+  /caja/sesiones/{id}/retiros:
+    post:
+      tags: [Caja]
+      summary: Registrar un retiro o entrega de efectivo
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, importe, receptor, motivo]
+              properties:
+                tipo: { type: string, enum: [RETIRO, ENTREGA] }
+                importe: { type: number, exclusiveMinimum: true, minimum: 0, multipleOf: 0.01, example: 200 }
+                receptor: { type: string, minLength: 3, maxLength: 80, example: "María Quispe" }
+                motivo: { type: string, minLength: 3, maxLength: 120, example: "Depósito al banco" }
+      responses:
+        "201":
+          description: Movimiento registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovimientoCaja" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoCaja" }
+        "422": { $ref: "#/components/responses/ReglaCaja" }
+
+components:
+  responses:
+    ConflictoCaja:
+      description: "`CAJA_DUPLICADA`, `CAJA_OCUPADA`, `SESION_YA_ABIERTA` o `SESION_NO_ABIERTA`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: "CAJA_OCUPADA", mensaje: "La caja ya está abierta por otra persona." }
+    ReglaCaja:
+      description: "`FUERA_DE_TURNO`, `SUCURSAL_INACTIVA`, `CAJA_INACTIVA` o `EFECTIVO_INSUFICIENTE`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: "FUERA_DE_TURNO", mensaje: "Solo puedes abrir caja durante tu turno." }
+
+  schemas:
+    Caja:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, example: "Caja 1" }
+        sucursal: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        activa: { type: boolean }
+        sesionAbierta:
+          nullable: true
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            responsable: { type: string, example: "Ana Torres" }
+            abiertaEn: { type: string, format: date-time }
+
+    TotalPorMetodo:
+      type: object
+      properties:
+        metodo: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] }
+        cobros: { type: number, example: 250 }
+        devoluciones: { type: number, example: 0 }
+
+    SesionCaja:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        caja: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        sucursal: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        responsable: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        estado: { type: string, enum: [ABIERTA, CERRADA] }
+        fondoInicial: { type: number, example: 100 }
+        abiertaEn: { type: string, format: date-time }
+        cerradaEn: { type: string, format: date-time, nullable: true }
+        ventas: { type: integer, description: "Cantidad de ventas cobradas en la sesión", example: 12 }
+        porMetodo:
+          type: array
+          items: { $ref: "#/components/schemas/TotalPorMetodo" }
+        vuelto: { type: number, example: 10 }
+        retiros: { type: number, description: "Retiros y entregas", example: 200 }
+        efectivoEsperado: { type: number, example: 150 }
+        efectivoContado: { type: number, nullable: true, example: 148 }
+        diferencia: { type: number, nullable: true, example: -2 }
+
+    MovimientoCaja:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [COBRO, VUELTO, RETIRO, ENTREGA, DEVOLUCION] }
+        metodo: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] }
+        importe: { type: number, description: "Positivo entra; negativo sale.", example: -200 }
+        ventaId: { type: string, format: uuid, nullable: true }
+        receptor: { type: string, nullable: true }
+        motivo: { type: string, nullable: true }
+        responsable: { type: string }
+        creadoEn: { type: string, format: date-time }

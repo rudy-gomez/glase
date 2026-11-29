@@ -1,0 +1,225 @@
+# Contrato del módulo Ventas (RF09, RF10, RF15, RF18).
+tags:
+  - name: Ventas
+    description: Venta atómica con cobro y descuento de stock, idempotencia y anulación.
+
+paths:
+  /ventas/productos:
+    get:
+      tags: [Ventas]
+      summary: Productos para vender en la tienda de la caja abierta
+      description: Precio y unidades disponibles (sin vencidas) en la tienda de la sucursal de la sesión de caja del usuario.
+      parameters:
+        - { $ref: "#/components/parameters/Buscar" }
+        - { name: categoriaId, in: query, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Productos paginados.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/ProductoVenta" }
+        "409": { $ref: "#/components/responses/ConflictoVenta" }
+
+  /ventas:
+    get:
+      tags: [Ventas]
+      summary: Ventas de las sucursales del usuario
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+        - { name: usuarioId, in: query, schema: { type: string, format: uuid } }
+        - { name: estado, in: query, schema: { type: string, enum: [CONFIRMADA, ANULADA] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/Pagina" }
+        - { $ref: "#/components/parameters/PorPagina" }
+      responses:
+        "200":
+          description: Ventas paginadas, de la más reciente a la más antigua.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Paginacion" }
+                  - type: object
+                    properties:
+                      datos:
+                        type: array
+                        items: { $ref: "#/components/schemas/VentaResumen" }
+    post:
+      tags: [Ventas]
+      summary: Confirmar una venta (cobro y descuento de stock en una sola transacción)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Identificador único del intento (UUID). Repetirlo devuelve la venta original.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lineas, pagos]
+              properties:
+                lineas:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [productoId, cantidad]
+                    properties:
+                      productoId: { type: string, format: uuid }
+                      cantidad: { type: integer, minimum: 1, example: 2 }
+                pagos:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [metodo, importe]
+                    properties:
+                      metodo: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] }
+                      importe: { type: number, exclusiveMinimum: true, minimum: 0, multipleOf: 0.01, example: 100 }
+      responses:
+        "201":
+          description: Venta confirmada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Venta" }
+        "200":
+          description: La misma `Idempotency-Key` ya se usó; se devuelve la venta original sin registrar otra.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Venta" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoVenta" }
+        "422": { $ref: "#/components/responses/ReglaVenta" }
+
+  /ventas/{id}:
+    get:
+      tags: [Ventas]
+      summary: Detalle de una venta
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Venta con líneas, pagos y anulación.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Venta" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /ventas/{id}/anulacion:
+    post:
+      tags: [Ventas]
+      summary: Anular una venta completa
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo, destino]
+              properties:
+                motivo: { type: string, minLength: 3, maxLength: 120, example: "Cliente desistió" }
+                destino:
+                  type: string
+                  enum: [REINGRESO, MERMA]
+                  description: "`REINGRESO` devuelve las unidades a sus lotes; `MERMA` las da por perdidas."
+      responses:
+        "200":
+          description: Venta anulada y cobro devuelto en la sesión de quien anula.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Venta" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoVenta" }
+
+components:
+  responses:
+    ConflictoVenta:
+      description: "`SESION_NO_ABIERTA` o `VENTA_YA_ANULADA`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: "SESION_NO_ABIERTA", mensaje: "Abre tu caja antes de vender." }
+    ReglaVenta:
+      description: "`STOCK_INSUFICIENTE`, `PRODUCTO_INACTIVO`, `PAGO_INSUFICIENTE`, `PAGO_EXCEDIDO` o `PRODUCTO_REPETIDO`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: "STOCK_INSUFICIENTE", mensaje: "Solo hay 2 disponibles de Torta de chocolate." }
+
+  schemas:
+    ProductoVenta:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, example: "Torta de chocolate" }
+        categoria: { type: string, example: "Tortas" }
+        precio: { type: number, example: 45 }
+        codigoBarras: { type: string, nullable: true }
+        tieneFoto: { type: boolean }
+        disponible: { type: integer, example: 5 }
+
+    LineaVenta:
+      type: object
+      properties:
+        productoId: { type: string, format: uuid }
+        nombre: { type: string }
+        cantidad: { type: integer }
+        precioUnitario: { type: number }
+        subtotal: { type: number }
+
+    PagoVenta:
+      type: object
+      properties:
+        metodo: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] }
+        importe: { type: number }
+
+    VentaResumen:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: integer, example: 1532 }
+        creadaEn: { type: string, format: date-time }
+        sucursal: { type: string }
+        cajero: { type: string }
+        total: { type: number, example: 90 }
+        metodos: { type: array, items: { type: string } }
+        estado: { type: string, enum: [CONFIRMADA, ANULADA] }
+
+    Venta:
+      allOf:
+        - { $ref: "#/components/schemas/VentaResumen" }
+        - type: object
+          properties:
+            caja: { type: string, example: "Caja 1" }
+            lineas: { type: array, items: { $ref: "#/components/schemas/LineaVenta" } }
+            pagos: { type: array, items: { $ref: "#/components/schemas/PagoVenta" } }
+            vuelto: { type: number, example: 10 }
+            anulacion:
+              nullable: true
+              type: object
+              properties:
+                por: { type: string }
+                en: { type: string, format: date-time }
+                motivo: { type: string }
+                destino: { type: string, enum: [REINGRESO, MERMA] }

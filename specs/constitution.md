@@ -1,4 +1,4 @@
-# Constitución de Sweetly
+# Constitución de Glasé
 
 Principios que toda especificación, plan y línea de código debe respetar. Si una spec contradice este documento, se corrige la spec.
 
@@ -65,3 +65,13 @@ Cada carpeta corresponde a un módulo; dentro se citan los HU y RF de `docs/01-a
 | 4 | Inventario | [004-inventario](004-inventario/spec.md) | RF05, RF06, RF18 |
 
 El orden sigue las dependencias: sin negocio no hay usuarios; sin usuarios no hay sesión; sin productos no hay inventario.
+
+## Sprint 02
+
+| Orden | Módulo | Carpeta | RF |
+|---|---|---|---|
+| 5 | Caja | [005-caja](005-caja/spec.md) | RF08, RF11, RF12 |
+| 6 | Ventas | [006-ventas](006-ventas/spec.md) | RF09, RF10, RF15, RF18 |
+| 7 | Reportes | [007-reportes](007-reportes/spec.md) | RF13 |
+
+Caja va antes que Ventas: sin una sesión de caja abierta no se puede cobrar.

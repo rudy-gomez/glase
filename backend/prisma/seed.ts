@@ -1,7 +1,7 @@
 /**
  * Datos de demostración para desarrollo. Borra todo y vuelve a crear:
  *
- *   Superadministrador    admin@sweetly.pe   Sweetly2026
+ *   Superadministrador    admin@glase.pe   Glase2026
  *   Administradora        maria@dulce.pe     Dulce2026     (Pastelería Dulce Ayacucho)
  *   Empleado / cajero     luis@dulce.pe      Cajero2026    (Sucursal Centro)
  *   Otro negocio          rosa@espiga.pe     Espiga2026    (para probar el aislamiento)
@@ -9,7 +9,9 @@
  * El historial (ingresos y mermas de los últimos días, pagos de suscripción y negocios
  * adicionales del panel del superadministrador) es ficticio y solo sirve para la demostración.
  *
- * Son credenciales de prueba: nunca se usan en producción.
+ * Son credenciales de prueba. En producción se reemplazan con variables de entorno
+ * (SEED_SUPERADMIN_EMAIL, SEED_SUPERADMIN_NOMBRE, SEED_CLAVE_SUPERADMIN, SEED_CLAVE_ADMIN,
+ * SEED_CLAVE_CAJERO y SEED_CLAVE_OTROS), porque este archivo es público en el repositorio.
  */
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
@@ -20,6 +22,9 @@ import { normalizarBusqueda } from "../src/shared/dominio/texto";
 
 const prisma = new PrismaClient();
 const hasher = new HasherArgon2();
+
+/** Contraseña desde el entorno si existe; si no, la de demostración. */
+const clave = (variable: string, demostracion: string) => process.env[variable] || demostracion;
 
 interface ProductoDemo {
   nombre: string;
@@ -129,7 +134,8 @@ const PRODUCTOS: ProductoDemo[] = [
 
 async function limpiar() {
   await prisma.$executeRawUnsafe(`
-    TRUNCATE "Pago", "Plan", "Movimiento", "Lote", "Producto", "Categoria", "Turno", "Sesion",
+    TRUNCATE "MovimientoCaja", "PagoVenta", "LineaVenta", "Venta", "ContadorVenta", "SesionCaja", "Caja",
+             "Pago", "Plan", "Movimiento", "Lote", "Producto", "Categoria", "Turno", "Sesion",
              "IntentoAcceso", "UsuarioSucursal", "Usuario", "Ubicacion", "Sucursal", "Negocio" CASCADE
   `);
 }
@@ -154,9 +160,9 @@ async function main() {
   // ── Superadministrador ──
   const superadmin = await prisma.usuario.create({
     data: {
-      nombre: "Equipo Sweetly",
-      email: "admin@sweetly.pe",
-      passwordHash: await hasher.hash("Sweetly2026"),
+      nombre: process.env.SEED_SUPERADMIN_NOMBRE || "Equipo Glasé",
+      email: process.env.SEED_SUPERADMIN_EMAIL || "admin@glase.pe",
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_SUPERADMIN", "Glase2026")),
       rol: "SUPERADMIN",
     },
   });
@@ -212,7 +218,7 @@ async function main() {
     include: { ubicacion: true },
   });
 
-  await prisma.sucursal.create({
+  const sanJuan = await prisma.sucursal.create({
     data: {
       negocioId: negocio.id,
       nombre: "San Juan Bautista",
@@ -230,7 +236,7 @@ async function main() {
       negocioId: negocio.id,
       nombre: "María Quispe",
       email: "maria@dulce.pe",
-      passwordHash: await hasher.hash("Dulce2026"),
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_ADMIN", "Dulce2026")),
       rol: "ADMIN",
     },
   });
@@ -240,14 +246,29 @@ async function main() {
       negocioId: negocio.id,
       nombre: "Luis Huamán",
       email: "luis@dulce.pe",
-      passwordHash: await hasher.hash("Cajero2026"),
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_CAJERO", "Cajero2026")),
       rol: "EMPLEADO",
-      permisos: ["inventario.consultar", "inventario.ingresar", "inventario.merma"],
+      permisos: [
+        "inventario.consultar",
+        "inventario.ingresar",
+        "inventario.merma",
+        "caja.operar",
+        "ventas.registrar",
+      ],
       sucursales: { create: [{ sucursalId: centro.id }] },
     },
   });
 
-  // ── Turnos de Luis: de hoy a 5 días, de 7:00 a 15:00 (hora de Lima, UTC-5) ──
+  // ── Cajas: dos en Centro y una en San Juan Bautista (spec 005) ──
+  await prisma.caja.createMany({
+    data: [
+      { negocioId: negocio.id, sucursalId: centro.id, nombre: "Caja 1" },
+      { negocioId: negocio.id, sucursalId: centro.id, nombre: "Caja 2" },
+      { negocioId: negocio.id, sucursalId: sanJuan.id, nombre: "Caja 1" },
+    ],
+  });
+
+  // ── Turnos de Luis: de hoy a 5 días, de 6:00 a 23:00 (hora de Lima, UTC-5), para poder demostrar a cualquier hora ──
   const hoy = fechaEnLima(new Date());
   for (let dia = 0; dia < 6; dia++) {
     const fecha = sumarDias(hoy, dia);
@@ -256,8 +277,8 @@ async function main() {
         negocioId: negocio.id,
         usuarioId: luis.id,
         sucursalId: centro.id,
-        inicio: new Date(`${fecha}T07:00:00-05:00`),
-        fin: new Date(`${fecha}T15:00:00-05:00`),
+        inicio: new Date(`${fecha}T06:00:00-05:00`),
+        fin: new Date(`${fecha}T23:00:00-05:00`),
       },
     });
   }
@@ -451,7 +472,7 @@ async function crearNegocioDemo(demo: NegocioDemo): Promise<string> {
       negocioId: negocio.id,
       nombre: demo.admin.nombre,
       email: demo.admin.email,
-      passwordHash: await hasher.hash(demo.admin.password),
+      passwordHash: await hasher.hash(clave("SEED_CLAVE_OTROS", demo.admin.password)),
       rol: "ADMIN",
     },
   });

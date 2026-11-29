@@ -20,7 +20,7 @@ interface ContextoSesion {
 }
 
 const Contexto = createContext<ContextoSesion | null>(null);
-const CLAVE_UBICACION = "sweetly.ubicacion";
+const CLAVE_UBICACION = "glase.ubicacion";
 
 const RUTAS_PUBLICAS = ["/ingresar/"];
 

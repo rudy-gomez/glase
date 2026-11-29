@@ -131,7 +131,7 @@ export function PantallaNegocios() {
             <EstadoVacio
               icono={<Building2 />}
               titulo="Aún no hay negocios"
-              texto="Registra la primera pastelería que usará Sweetly."
+              texto="Registra la primera pastelería que usará Glasé."
               accion={<Boton onClick={() => setNuevo(true)}>Registrar negocio</Boton>}
             />
           )

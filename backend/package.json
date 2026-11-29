@@ -1,8 +1,8 @@
 {
-  "name": "sweetly-backend",
+  "name": "glase-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "API REST de Sweetly",
+  "description": "API REST de Glasé",
   "scripts": {
     "contratos": "tsx scripts/copiar-contratos.ts",
     "predev": "npm run contratos",
@@ -13,10 +13,11 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:setup": "prisma migrate deploy && npm run db:seed",
-    "pretest": "npm run contratos",
+    "pretest": "npm run contratos && npm run db:pruebas",
+    "db:pruebas": "tsx scripts/preparar-bd-pruebas.ts",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "test:cobertura": "vitest run --coverage",
+    "test:cobertura": "npm test -- --coverage",
     "typecheck": "tsc --noEmit",
     "formato": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"prisma/*.ts\" \"scripts/*.ts\""
   },
@@ -30,6 +31,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
+    "exceljs": "^4.4.0",
     "express": "^4.22.3",
     "helmet": "^8.3.0",
     "multer": "^2.5.0",

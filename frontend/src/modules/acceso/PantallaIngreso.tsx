@@ -19,7 +19,7 @@ const DEMOS =
     : [
         { rol: "Administradora", email: "maria@dulce.pe", password: "Dulce2026" },
         { rol: "Cajero", email: "luis@dulce.pe", password: "Cajero2026" },
-        { rol: "Superadmin", email: "admin@sweetly.pe", password: "Sweetly2026" },
+        { rol: "Superadmin", email: "admin@glase.pe", password: "Glase2026" },
       ];
 
 const entrada = (retraso: number) => ({
@@ -138,7 +138,7 @@ export function PantallaIngreso() {
               de nuevo <span className="font-sans text-cereza-600">♡</span>
             </h2>
             <p className="mt-3 text-[15px] text-chocolate-500">
-              Ingresa para continuar con la magia de Sweetly.
+              Ingresa para continuar con la magia de Glasé.
             </p>
 
             <form onSubmit={ingresar} className="mt-7 flex flex-col gap-4" noValidate>

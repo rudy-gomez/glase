@@ -1,4 +1,4 @@
-// Modelo de datos de Sweetly (Sprint 01).
+// Modelo de datos de Glasé (Sprint 01).
 // Cada tabla de negocio guarda negocioId: es la base del aislamiento multi-tenant.
 
 generator client {
@@ -54,6 +54,8 @@ model Sucursal {
   ubicacion Ubicacion?
   usuarios  UsuarioSucursal[]
   turnos    Turno[]
+  cajas     Caja[]
+  ventas    Venta[]
 
   @@unique([negocioId, nombre])
 }
@@ -150,6 +152,12 @@ model Usuario {
   movimientos Movimiento[]
   pagos       Pago[]
 
+  sesionesCaja     SesionCaja[]     @relation("ResponsableCaja")
+  sesionesCerradas SesionCaja[]     @relation("CierreCaja")
+  movimientosCaja  MovimientoCaja[]
+  ventas           Venta[]          @relation("Cajero")
+  ventasAnuladas   Venta[]          @relation("Anulacion")
+
   @@index([negocioId])
 }
 
@@ -238,6 +246,7 @@ model Producto {
   categoria   Categoria    @relation(fields: [categoriaId], references: [id])
   lotes       Lote[]
   movimientos Movimiento[]
+  lineasVenta LineaVenta[]
 
   @@unique([negocioId, codigoBarras])
   @@index([negocioId, nombreBusqueda])
@@ -250,6 +259,8 @@ enum TipoMovimiento {
   MERMA
   AJUSTE
   BAJA_VENCIMIENTO
+  VENTA
+  ANULACION_VENTA
 }
 
 model Lote {
@@ -289,4 +300,146 @@ model Movimiento {
   usuario   Usuario   @relation(fields: [usuarioId], references: [id])
 
   @@index([negocioId, creadoEn])
+}
+
+// ─────────────────────────────── Caja (spec 005) ───────────────────────────────
+
+enum TipoMovimientoCaja {
+  COBRO
+  VUELTO
+  RETIRO
+  ENTREGA
+  DEVOLUCION
+}
+
+model Caja {
+  id         String   @id @default(uuid()) @db.Uuid
+  negocioId  String   @db.Uuid
+  sucursalId String   @db.Uuid
+  nombre     String
+  activa     Boolean  @default(true)
+  creadoEn   DateTime @default(now())
+
+  sucursal Sucursal     @relation(fields: [sucursalId], references: [id])
+  sesiones SesionCaja[]
+
+  @@unique([negocioId, sucursalId, nombre])
+}
+
+/// Una sesión abierta por caja y por usuario: índices únicos parciales en la migración.
+model SesionCaja {
+  id               String    @id @default(uuid()) @db.Uuid
+  negocioId        String    @db.Uuid
+  cajaId           String    @db.Uuid
+  usuarioId        String    @db.Uuid
+  fondoInicial     Decimal   @db.Decimal(10, 2)
+  abiertaEn        DateTime  @default(now())
+  cerradaEn        DateTime?
+  cerradaPorId     String?   @db.Uuid
+  efectivoEsperado Decimal?  @db.Decimal(10, 2)
+  efectivoContado  Decimal?  @db.Decimal(10, 2)
+  diferencia       Decimal?  @db.Decimal(10, 2)
+
+  caja        Caja             @relation(fields: [cajaId], references: [id])
+  usuario     Usuario          @relation("ResponsableCaja", fields: [usuarioId], references: [id])
+  cerradaPor  Usuario?         @relation("CierreCaja", fields: [cerradaPorId], references: [id])
+  movimientos MovimientoCaja[]
+  ventas      Venta[]
+
+  @@index([negocioId, abiertaEn])
+}
+
+model MovimientoCaja {
+  id        String             @id @default(uuid()) @db.Uuid
+  negocioId String             @db.Uuid
+  sesionId  String             @db.Uuid
+  tipo      TipoMovimientoCaja
+  metodo    MetodoPago
+  /// Con signo: positivo entra a la caja, negativo sale.
+  importe   Decimal            @db.Decimal(10, 2)
+  ventaId   String?            @db.Uuid
+  receptor  String?
+  motivo    String?
+  usuarioId String             @db.Uuid
+  creadoEn  DateTime           @default(now())
+
+  sesion  SesionCaja @relation(fields: [sesionId], references: [id])
+  usuario Usuario    @relation(fields: [usuarioId], references: [id])
+
+  @@index([sesionId])
+}
+
+// ────────────────────────────── Ventas (spec 006) ──────────────────────────────
+
+enum EstadoVenta {
+  CONFIRMADA
+  ANULADA
+}
+
+enum DestinoAnulacion {
+  REINGRESO
+  MERMA
+}
+
+model Venta {
+  id                String            @id @default(uuid()) @db.Uuid
+  negocioId         String            @db.Uuid
+  numero            Int
+  sucursalId        String            @db.Uuid
+  ubicacionId       String            @db.Uuid
+  sesionCajaId      String            @db.Uuid
+  usuarioId         String            @db.Uuid
+  total             Decimal           @db.Decimal(10, 2)
+  vuelto            Decimal           @db.Decimal(10, 2)
+  estado            EstadoVenta       @default(CONFIRMADA)
+  claveIdempotencia String
+  creadaEn          DateTime          @default(now())
+  anuladaEn         DateTime?
+  anuladaPorId      String?           @db.Uuid
+  motivoAnulacion   String?
+  destinoAnulacion  DestinoAnulacion?
+
+  sucursal   Sucursal     @relation(fields: [sucursalId], references: [id])
+  sesionCaja SesionCaja   @relation(fields: [sesionCajaId], references: [id])
+  usuario    Usuario      @relation("Cajero", fields: [usuarioId], references: [id])
+  anuladaPor Usuario?     @relation("Anulacion", fields: [anuladaPorId], references: [id])
+  lineas     LineaVenta[]
+  pagos      PagoVenta[]
+
+  @@unique([negocioId, numero])
+  @@unique([negocioId, claveIdempotencia])
+  @@index([negocioId, creadaEn])
+  @@index([negocioId, sucursalId, creadaEn])
+}
+
+model LineaVenta {
+  id             String  @id @default(uuid()) @db.Uuid
+  ventaId        String  @db.Uuid
+  productoId     String  @db.Uuid
+  nombre         String
+  cantidad       Int
+  precioUnitario Decimal @db.Decimal(10, 2)
+  subtotal       Decimal @db.Decimal(10, 2)
+
+  venta    Venta    @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id])
+
+  @@index([ventaId])
+}
+
+model PagoVenta {
+  id      String     @id @default(uuid()) @db.Uuid
+  ventaId String     @db.Uuid
+  metodo  MetodoPago
+  importe Decimal    @db.Decimal(10, 2)
+
+  venta Venta @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+
+  @@index([ventaId])
+}
+
+/// Correlativo de ventas por negocio (INSERT … ON CONFLICT … RETURNING).
+model ContadorVenta {
+  negocioId String @id @db.Uuid
+  ultimo    Int
 }
