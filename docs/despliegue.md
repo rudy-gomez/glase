@@ -157,13 +157,68 @@ cd frontend
 docker build -t glaseacr.azurecr.io/glase-web:<commit> .
 docker push glaseacr.azurecr.io/glase-web:<commit>
 
-az containerapp create -g rg-glase -n glase-web --environment glase-env   --image glaseacr.azurecr.io/glase-web:<commit>   --registry-server glaseacr.azurecr.io --registry-username glaseacr --registry-password <clave-acr>   --target-port 80 --ingress external --cpu 0.25 --memory 0.5Gi --min-replicas 1 --max-replicas 2   --env-vars API_UPSTREAM=https://<fqdn-de-glase-api>
+az containerapp create -g rg-glase -n glase-web --environment glase-env   --image glaseacr.azurecr.io/glase-web:<commit>   --registry-server glaseacr.azurecr.io --registry-username glaseacr --registry-password <clave-acr>   --target-port 80 --ingress external --cpu 0.25 --memory 0.5Gi --min-replicas 1 --max-replicas 2   --env-vars API_HOST=<fqdn-de-glase-api>
 
 # La API acepta solicitudes que modifican datos solo desde el origen de la interfaz.
 az containerapp update -g rg-glase -n glase-api --set-env-vars CORS_ORIGINS=https://<fqdn-de-glase-web>
 ```
 
 Verificación: `https://<fqdn-de-glase-web>/health` responde a través del proxy y `/api/docs` muestra Swagger.
+
+## Paso 10 · Despliegue continuo con GitHub Actions
+
+Después de la primera publicación manual (pasos 1 a 9), **ningún despliegue se hace a mano**. El archivo [.github/workflows/ci.yml](../.github/workflows/ci.yml) lo automatiza:
+
+```text
+push a develop o PR a main ─► Backend: tipos + 198 pruebas + cobertura (mín. 90 %)
+                            ─► Interfaz: compilación
+                            ─► Imágenes Docker: construir API e interfaz + validar nginx (nginx -t)
+
+merge a main (producción)   ─► todo lo anterior y además:
+                               1. Publicar las imágenes en glaseacr con la etiqueta del commit
+                               2. Abrir el firewall de la base solo para la IP del servidor de GitHub
+                               3. prisma migrate deploy (usuario administrador)
+                               4. Cerrar el firewall (siempre, aunque algo falle)
+                               5. az containerapp update de glase-api y glase-web (nueva revisión)
+                               6. Verificar /health en la URL pública (hasta 20 intentos)
+```
+
+**Flujo de ramas:** se trabaja en `develop`. A `main` solo se llega con un *pull request* cuyas comprobaciones estén en verde; al fusionarlo se despliega solo. Si algo falla, producción sigue con la versión anterior.
+
+**Secretos del repositorio** (GitHub → *Settings* → *Secrets and variables* → *Actions*):
+
+| Secreto | Contenido | Cómo se crea |
+|---|---|---|
+| `AZURE_CREDENTIALS` | Entidad de servicio con permiso **solo** sobre `rg-glase` | `az ad sp create-for-rbac --name github-glase --role contributor --scopes /subscriptions/<id>/resourceGroups/rg-glase --sdk-auth` |
+| `DATABASE_URL_ADMIN` | Cadena de conexión del administrador de la base | Usuario y contraseña del paso 4 |
+
+**Volver a una versión anterior:** cada imagen lleva el commit como etiqueta, así que basta con:
+
+```powershell
+az containerapp update -g rg-glase -n glase-api --image glaseacr.azurecr.io/glase-api:<commit-anterior>
+```
+
+## Paso 11 · Ajustes para 2 000 usuarios
+
+Resultado de las pruebas de carga ([evidencias](evidencias/README.md#ac01-y-ac03--rendimiento-y-escalabilidad-k6)):
+
+- **nginx** ([frontend/nginx](../frontend/nginx)): `worker_connections 8192` y un `upstream` con `keepalive 128`, para reutilizar las conexiones HTTPS hacia la API en vez de abrir una por solicitud. La dirección de la API llega por la variable `API_HOST`.
+- **Escalado:** interfaz de 1 a 3 réplicas y API de 1 a 5, por número de solicitudes simultáneas:
+
+  ```powershell
+  az containerapp update -g rg-glase -n glase-web --cpu 0.5 --memory 1Gi --min-replicas 1 --max-replicas 3
+  az containerapp update -g rg-glase -n glase-api --min-replicas 1 --max-replicas 5
+  ```
+
+- **Caché del catálogo** en la API (30 s, variable `CACHE_CATALOGO_MS`): ver [base de datos y caché](base-de-datos-y-cache.md).
+
+## Monitoreo
+
+UptimeRobot consulta `https://<glase-web>/health` cada 5 minutos y envía un correo si el sistema o la base de datos dejan de responder. Los registros de cada contenedor se ven en Azure con:
+
+```powershell
+az containerapp logs show -g rg-glase -n glase-api --tail 50
+```
 
 ## Incidencias y soluciones
 
