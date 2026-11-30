@@ -10,7 +10,7 @@ Cada atributo de calidad definido en el Sprint 1 ([atributos](https://github.com
 | AC02 | Disponibilidad | 99 % mensual; RPO ≤ 15 min; RTO ≤ 4 h | Monitor externo activo cada 5 min; copias con recuperación a un punto en el tiempo | ⏳ En medición |
 | AC03 | Escalabilidad | Mantener la meta al aumentar la carga | De 100 a 2 000 usuarios: 416 solicitudes/s; la API escala de 1 a 5 réplicas | ✅ Cumple |
 | AC04 | Seguridad | 100 % de accesos indebidos rechazados | Todas las pruebas de aislamiento aprobadas en los 7 módulos | ✅ Cumple |
-| AC05 | Mantenibilidad | Dominio sin Express ni Prisma; regresión aprobada | 0 de 20 archivos de dominio importan tecnología; 170 pruebas aprobadas | ✅ Cumple |
+| AC05 | Mantenibilidad | Dominio sin Express ni Prisma; regresión aprobada | 0 de 20 archivos de dominio importan tecnología; 198 pruebas aprobadas | ✅ Cumple |
 | AC06 | Integridad y concurrencia | Sin duplicados, stock negativo ni registros parciales | Ventas simultáneas, reintentos e idempotencia probados sobre PostgreSQL real | ✅ Cumple |
 | AC07 | Trazabilidad | 100 % de operaciones reconstruidas | Mermas, anulaciones y retiros guardan responsable, fecha, motivo y referencia | ✅ Cumple |
 
@@ -66,7 +66,7 @@ Cada módulo tiene pruebas de API en las que un usuario de **otro negocio** pide
   grep -rlE "from ['\"](express|@prisma/client|exceljs|multer|zod)['\"]" backend/src/modules/*/dominio backend/src/shared/dominio
   ```
 
-- **Regresión:** 170 pruebas automáticas (68 unitarias y 102 de API) se ejecutan en GitHub Actions en cada cambio. Un cambio no llega a `main` si alguna falla.
+- **Regresión:** 198 pruebas automáticas (86 unitarias y 112 de API) se ejecutan en GitHub Actions en cada cambio. Un cambio no llega a `main` si alguna falla.
 - **Ejemplos de cambio aislado:** la caché se agregó decorando repositorios sin tocar los casos de uso; Excel está detrás de un puerto (`GeneradorExcel`), y cambiarlo por CSV no afecta al caso de uso.
 
 ## AC06 · Integridad y concurrencia (EQ-06)
@@ -92,6 +92,14 @@ Pruebas sobre PostgreSQL real en [tests/api/ventas.test.ts](../../backend/tests/
 - Pruebas: CA-07.1 a CA-07.3 (caja), CA-10.1 a CA-10.4 (anulación) y CA-04.5 (merma por lote).
 
 ## Cobertura de código
+
+| Métrica | Cobertura |
+|---|---|
+| Líneas / sentencias | **95.36 %** (4 835 de 5 070) |
+| Funciones | 92.19 % |
+| Ramas | 86.98 % |
+
+No se cuentan los archivos que solo declaran tipos (`puertos.ts` e interfaces, sin código que ejecutar) ni el arranque del proceso (`server.ts`, `prisma.ts`), que se comprueba en cada despliegue con `/health`. El mínimo exigido en CI es 90 % de líneas: si baja, la ejecución falla.
 
 GitHub Actions ejecuta `npm run test:cobertura` y guarda el reporte HTML como artefacto **cobertura-backend** en cada ejecución de [CI/CD](https://github.com/rudy-gomez/sweetly/actions). Para generarlo localmente:
 
