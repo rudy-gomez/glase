@@ -42,7 +42,8 @@ Datos de las tres mediciones: [k6-eq01-comparacion.json](k6-eq01-comparacion.jso
 ## AC02 · Disponibilidad (UptimeRobot y PITR)
 
 - **Disponibilidad:** UptimeRobot consulta `https://<glase-web>/health` cada 5 minutos desde fuera de Azure. `/health` verifica la API **y** la base de datos: si PostgreSQL no responde, devuelve `503` y el monitor lo registra como caída y envía un correo. El porcentaje mensual se toma del panel de UptimeRobot.
-- **Recuperación:** Azure Database for PostgreSQL guarda copias automáticas con **recuperación a un punto en el tiempo** (PITR), con 7 días de retención (RPO ≤ 15 min). El procedimiento de restauración está en [despliegue.md](../despliegue.md).
+- **Recuperación:** Azure Database for PostgreSQL guarda copias automáticas con **recuperación a un punto en el tiempo** (PITR), con 7 días de retención (RPO ≤ 15 min). El procedimiento está en [despliegue.md · Recuperación ante desastres](../despliegue.md#recuperación-ante-desastres-pitr).
+- **Ensayo de restauración (29–30/11/2026):** se intentó tres veces restaurar la base en un servidor temporal. Azure respondió `RegionalAllocationFailed` (sin capacidad libre en Chile Central). Producción no se vio afectada y no hubo costo. El RTO real queda por medir cuando la región tenga capacidad.
 - **Autorreparación:** si un contenedor falla su comprobación de salud, Container Apps lo reinicia; la API mantiene al menos 1 réplica siempre activa.
 
 ## AC04 · Seguridad y aislamiento (Vitest + Supertest)

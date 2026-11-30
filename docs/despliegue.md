@@ -175,6 +175,26 @@ Verificación: `https://<fqdn-de-glase-web>/health` responde a través del proxy
 | La API inició sin `DATABASE_URL` | Un `&` en la cadena de conexión cortó el comando en PowerShell. | Guardar la cadena sin `&` con `az containerapp secret set` y volver a asignar las variables. |
 | nginx no arrancaba: `host not found in upstream` | nginx resuelve el nombre de la API al iniciar. | Resolver en cada petición (`resolver` + variable `$api`). |
 | `/api` respondía 404 con la API en modo interno | Desde el proxy, el nombre de la API llegaba al balanceador público. | API con acceso externo por HTTPS; sigue protegida por sesión, permisos y verificación de origen. |
+| Ensayo de restauración: `RegionalAllocationFailed` | Azure no tenía capacidad libre en Chile Central (B1ms en zona 1 y 2, y B2s). | No se creó ningún servidor ni hubo cobro. Reintentar más tarde o restaurar en otra región. |
+
+## Recuperación ante desastres (PITR)
+
+Azure guarda copias automáticas de `glase-db` y permite **restaurar la base a cualquier minuto** de los últimos 7 días en un **servidor nuevo**. El servidor original no se modifica.
+
+1. Elegir el instante en UTC, antes del error (por ejemplo, borrado accidental a las 15:10 → restaurar a las 15:05).
+2. Restaurar en un servidor nuevo:
+
+   ```powershell
+   az postgres flexible-server restore --resource-group rg-glase --name glase-db-restaurada --source-server glase-db --restore-time 2026-11-30T15:05:00Z
+   ```
+
+3. Comprobar los datos conectándose al servidor nuevo (`psql` o Azure Data Studio).
+4. Apuntar la API al servidor nuevo: actualizar el secreto `database-url` de `glase-api` con `az containerapp secret set` y crear una revisión nueva.
+5. Cuando todo funcione, eliminar el servidor dañado.
+
+**Metas:** RPO ≤ 15 min (se pierde como máximo lo ocurrido después del instante elegido) y RTO ≤ 4 h (restauración, comprobación y cambio de la API).
+
+**Ensayo del 29–30/11/2026:** se intentó tres veces (B1ms en las zonas 1 y 2, y B2s). Las tres veces Azure respondió `RegionalAllocationFailed`, por falta de capacidad temporal en la región. No se creó ningún recurso ni hubo costo. El ensayo queda pendiente de repetirse cuando haya capacidad.
 
 ## Costo
 
