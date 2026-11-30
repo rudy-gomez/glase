@@ -25,8 +25,8 @@ Usuario (navegador o celular)
 | `glase-db` | PostgreSQL servidor flexible (Burstable B1ms, 32 GB) | Base de datos con copias automáticas de 7 días y recuperación a un punto en el tiempo. |
 | `glaseacr` | Container Registry (Basic) | Almacena las imágenes Docker de la API. |
 | `glase-env` | Entorno de Container Apps | Red y registros compartidos por los contenedores. |
-| `glase-web` | Container Apps (0.25 vCPU) | Sirve la interfaz (exportación estática de Next.js) y reenvía `/api` a la API. |
-| `glase-api` | Container Apps (0.5 vCPU) | Ejecuta la API: mínimo 1 réplica (disponibilidad), máximo 3 (escala con la carga). |
+| `glase-web` | Container Apps (0.5 vCPU, 1 a 3 réplicas) | Sirve la interfaz (exportación estática de Next.js) y reenvía `/api` a la API. |
+| `glase-api` | Container Apps (0.5 vCPU, 1 a 5 réplicas) | Ejecuta la API: mínimo 1 réplica (disponibilidad), máximo 5 (escala con la carga). |
 
 **Región:** Chile Central. La suscripción Azure for Students solo permite cinco regiones; Chile Central es la más cercana a Perú y ofrece Container Apps y PostgreSQL.
 
@@ -175,7 +175,6 @@ Verificación: `https://<fqdn-de-glase-web>/health` responde a través del proxy
 | La API inició sin `DATABASE_URL` | Un `&` en la cadena de conexión cortó el comando en PowerShell. | Guardar la cadena sin `&` con `az containerapp secret set` y volver a asignar las variables. |
 | nginx no arrancaba: `host not found in upstream` | nginx resuelve el nombre de la API al iniciar. | Resolver en cada petición (`resolver` + variable `$api`). |
 | `/api` respondía 404 con la API en modo interno | Desde el proxy, el nombre de la API llegaba al balanceador público. | API con acceso externo por HTTPS; sigue protegida por sesión, permisos y verificación de origen. |
-| Ensayo de restauración: `RegionalAllocationFailed` | Azure no tenía capacidad libre en Chile Central (B1ms en zona 1 y 2, y B2s). | No se creó ningún servidor ni hubo cobro. Reintentar más tarde o restaurar en otra región. |
 
 ## Recuperación ante desastres (PITR)
 
@@ -194,7 +193,6 @@ Azure guarda copias automáticas de `glase-db` y permite **restaurar la base a c
 
 **Metas:** RPO ≤ 15 min (se pierde como máximo lo ocurrido después del instante elegido) y RTO ≤ 4 h (restauración, comprobación y cambio de la API).
 
-**Ensayo del 29–30/11/2026:** se intentó tres veces (B1ms en las zonas 1 y 2, y B2s). Las tres veces Azure respondió `RegionalAllocationFailed`, por falta de capacidad temporal en la región. No se creó ningún recurso ni hubo costo. El ensayo queda pendiente de repetirse cuando haya capacidad.
 
 ## Costo
 

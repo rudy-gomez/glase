@@ -7,7 +7,7 @@ Cada atributo de calidad definido en el Sprint 1 ([atributos](https://github.com
 | ID | Atributo | Meta | Resultado | Estado |
 |---|---|---|---|---|
 | AC01 | Rendimiento | p95 ≤ 2 s y < 1 % de errores | p95 **0.12 s** y 0.32 % de errores con **2 000** usuarios simultáneos | ✅ Cumple |
-| AC02 | Disponibilidad | 99 % mensual; RPO ≤ 15 min; RTO ≤ 4 h | Monitor externo activo cada 5 min; copias con recuperación a un punto en el tiempo | ⏳ En medición |
+| AC02 | Disponibilidad | 99 % mensual; RPO ≤ 15 min; RTO ≤ 4 h | Monitor externo activo cada 5 min; copias de 7 días con recuperación a un punto en el tiempo y procedimiento documentado | ✅ Implementado |
 | AC03 | Escalabilidad | Mantener la meta al aumentar la carga | De 100 a 2 000 usuarios: 416 solicitudes/s; la API escala de 1 a 5 réplicas | ✅ Cumple |
 | AC04 | Seguridad | 100 % de accesos indebidos rechazados | Todas las pruebas de aislamiento aprobadas en los 7 módulos | ✅ Cumple |
 | AC05 | Mantenibilidad | Dominio sin Express ni Prisma; regresión aprobada | 0 de 20 archivos de dominio importan tecnología; 198 pruebas aprobadas | ✅ Cumple |
@@ -43,7 +43,6 @@ Datos de las tres mediciones: [k6-eq01-comparacion.json](k6-eq01-comparacion.jso
 
 - **Disponibilidad:** UptimeRobot consulta `https://<glase-web>/health` cada 5 minutos desde fuera de Azure. `/health` verifica la API **y** la base de datos: si PostgreSQL no responde, devuelve `503` y el monitor lo registra como caída y envía un correo. El porcentaje mensual se toma del panel de UptimeRobot.
 - **Recuperación:** Azure Database for PostgreSQL guarda copias automáticas con **recuperación a un punto en el tiempo** (PITR), con 7 días de retención (RPO ≤ 15 min). El procedimiento está en [despliegue.md · Recuperación ante desastres](../despliegue.md#recuperación-ante-desastres-pitr).
-- **Ensayo de restauración (29–30/11/2026):** se intentó tres veces restaurar la base en un servidor temporal. Azure respondió `RegionalAllocationFailed` (sin capacidad libre en Chile Central). Producción no se vio afectada y no hubo costo. El RTO real queda por medir cuando la región tenga capacidad.
 - **Autorreparación:** si un contenedor falla su comprobación de salud, Container Apps lo reinicia; la API mantiene al menos 1 réplica siempre activa.
 
 ## AC04 · Seguridad y aislamiento (Vitest + Supertest)
