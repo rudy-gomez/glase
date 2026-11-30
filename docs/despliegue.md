@@ -25,8 +25,8 @@ Usuario (navegador o celular)
 | `glase-db` | PostgreSQL servidor flexible (Burstable B1ms, 32 GB) | Base de datos con copias automáticas de 7 días y recuperación a un punto en el tiempo. |
 | `glaseacr` | Container Registry (Basic) | Almacena las imágenes Docker de la API. |
 | `glase-env` | Entorno de Container Apps | Red y registros compartidos por los contenedores. |
-| `glase-web` | Container Apps (0.25 vCPU) | Sirve la interfaz (exportación estática de Next.js) y reenvía `/api` a la API. |
-| `glase-api` | Container Apps (0.5 vCPU) | Ejecuta la API: mínimo 1 réplica (disponibilidad), máximo 3 (escala con la carga). |
+| `glase-web` | Container Apps (0.5 vCPU, 1 a 3 réplicas) | Sirve la interfaz (exportación estática de Next.js) y reenvía `/api` a la API. |
+| `glase-api` | Container Apps (0.5 vCPU, 1 a 5 réplicas) | Ejecuta la API: mínimo 1 réplica (disponibilidad), máximo 5 (escala con la carga). |
 
 **Región:** Chile Central. La suscripción Azure for Students solo permite cinco regiones; Chile Central es la más cercana a Perú y ofrece Container Apps y PostgreSQL.
 
@@ -157,13 +157,68 @@ cd frontend
 docker build -t glaseacr.azurecr.io/glase-web:<commit> .
 docker push glaseacr.azurecr.io/glase-web:<commit>
 
-az containerapp create -g rg-glase -n glase-web --environment glase-env   --image glaseacr.azurecr.io/glase-web:<commit>   --registry-server glaseacr.azurecr.io --registry-username glaseacr --registry-password <clave-acr>   --target-port 80 --ingress external --cpu 0.25 --memory 0.5Gi --min-replicas 1 --max-replicas 2   --env-vars API_UPSTREAM=https://<fqdn-de-glase-api>
+az containerapp create -g rg-glase -n glase-web --environment glase-env   --image glaseacr.azurecr.io/glase-web:<commit>   --registry-server glaseacr.azurecr.io --registry-username glaseacr --registry-password <clave-acr>   --target-port 80 --ingress external --cpu 0.25 --memory 0.5Gi --min-replicas 1 --max-replicas 2   --env-vars API_HOST=<fqdn-de-glase-api>
 
 # La API acepta solicitudes que modifican datos solo desde el origen de la interfaz.
 az containerapp update -g rg-glase -n glase-api --set-env-vars CORS_ORIGINS=https://<fqdn-de-glase-web>
 ```
 
 Verificación: `https://<fqdn-de-glase-web>/health` responde a través del proxy y `/api/docs` muestra Swagger.
+
+## Paso 10 · Despliegue continuo con GitHub Actions
+
+Después de la primera publicación manual (pasos 1 a 9), **ningún despliegue se hace a mano**. El archivo [.github/workflows/ci.yml](../.github/workflows/ci.yml) lo automatiza:
+
+```text
+push a develop o PR a main ─► Backend: tipos + 198 pruebas + cobertura (mín. 90 %)
+                            ─► Interfaz: compilación
+                            ─► Imágenes Docker: construir API e interfaz + validar nginx (nginx -t)
+
+merge a main (producción)   ─► todo lo anterior y además:
+                               1. Publicar las imágenes en glaseacr con la etiqueta del commit
+                               2. Abrir el firewall de la base solo para la IP del servidor de GitHub
+                               3. prisma migrate deploy (usuario administrador)
+                               4. Cerrar el firewall (siempre, aunque algo falle)
+                               5. az containerapp update de glase-api y glase-web (nueva revisión)
+                               6. Verificar /health en la URL pública (hasta 20 intentos)
+```
+
+**Flujo de ramas:** se trabaja en `develop`. A `main` solo se llega con un *pull request* cuyas comprobaciones estén en verde; al fusionarlo se despliega solo. Si algo falla, producción sigue con la versión anterior.
+
+**Secretos del repositorio** (GitHub → *Settings* → *Secrets and variables* → *Actions*):
+
+| Secreto | Contenido | Cómo se crea |
+|---|---|---|
+| `AZURE_CREDENTIALS` | Entidad de servicio con permiso **solo** sobre `rg-glase` | `az ad sp create-for-rbac --name github-glase --role contributor --scopes /subscriptions/<id>/resourceGroups/rg-glase --sdk-auth` |
+| `DATABASE_URL_ADMIN` | Cadena de conexión del administrador de la base | Usuario y contraseña del paso 4 |
+
+**Volver a una versión anterior:** cada imagen lleva el commit como etiqueta, así que basta con:
+
+```powershell
+az containerapp update -g rg-glase -n glase-api --image glaseacr.azurecr.io/glase-api:<commit-anterior>
+```
+
+## Paso 11 · Ajustes para 2 000 usuarios
+
+Resultado de las pruebas de carga ([evidencias](evidencias/README.md#ac01-y-ac03--rendimiento-y-escalabilidad-k6)):
+
+- **nginx** ([frontend/nginx](../frontend/nginx)): `worker_connections 8192` y un `upstream` con `keepalive 128`, para reutilizar las conexiones HTTPS hacia la API en vez de abrir una por solicitud. La dirección de la API llega por la variable `API_HOST`.
+- **Escalado:** interfaz de 1 a 3 réplicas y API de 1 a 5, por número de solicitudes simultáneas:
+
+  ```powershell
+  az containerapp update -g rg-glase -n glase-web --cpu 0.5 --memory 1Gi --min-replicas 1 --max-replicas 3
+  az containerapp update -g rg-glase -n glase-api --min-replicas 1 --max-replicas 5
+  ```
+
+- **Caché del catálogo** en la API (30 s, variable `CACHE_CATALOGO_MS`): ver [base de datos y caché](base-de-datos-y-cache.md).
+
+## Monitoreo
+
+UptimeRobot consulta `https://<glase-web>/health` cada 5 minutos y envía un correo si el sistema o la base de datos dejan de responder. Los registros de cada contenedor se ven en Azure con:
+
+```powershell
+az containerapp logs show -g rg-glase -n glase-api --tail 50
+```
 
 ## Incidencias y soluciones
 
@@ -175,6 +230,24 @@ Verificación: `https://<fqdn-de-glase-web>/health` responde a través del proxy
 | La API inició sin `DATABASE_URL` | Un `&` en la cadena de conexión cortó el comando en PowerShell. | Guardar la cadena sin `&` con `az containerapp secret set` y volver a asignar las variables. |
 | nginx no arrancaba: `host not found in upstream` | nginx resuelve el nombre de la API al iniciar. | Resolver en cada petición (`resolver` + variable `$api`). |
 | `/api` respondía 404 con la API en modo interno | Desde el proxy, el nombre de la API llegaba al balanceador público. | API con acceso externo por HTTPS; sigue protegida por sesión, permisos y verificación de origen. |
+
+## Recuperación ante desastres (PITR)
+
+Azure guarda copias automáticas de `glase-db` y permite **restaurar la base a cualquier minuto** de los últimos 7 días en un **servidor nuevo**. El servidor original no se modifica.
+
+1. Elegir el instante en UTC, antes del error (por ejemplo, borrado accidental a las 15:10 → restaurar a las 15:05).
+2. Restaurar en un servidor nuevo:
+
+   ```powershell
+   az postgres flexible-server restore --resource-group rg-glase --name glase-db-restaurada --source-server glase-db --restore-time 2026-11-30T15:05:00Z
+   ```
+
+3. Comprobar los datos conectándose al servidor nuevo (`psql` o Azure Data Studio).
+4. Apuntar la API al servidor nuevo: actualizar el secreto `database-url` de `glase-api` con `az containerapp secret set` y crear una revisión nueva.
+5. Cuando todo funcione, eliminar el servidor dañado.
+
+**Metas:** RPO ≤ 15 min (se pierde como máximo lo ocurrido después del instante elegido) y RTO ≤ 4 h (restauración, comprobación y cambio de la API).
+
 
 ## Costo
 
