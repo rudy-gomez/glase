@@ -16,7 +16,7 @@ describe("Adaptador de fotos en la nube (S3/R2)", () => {
 
     await new ImagenesR2(config).guardar("negocio/foto.webp", Buffer.from("x"), "image/webp");
 
-    const comando = enviar.mock.calls[0][0] as { input: Record<string, unknown> };
+    const comando = enviar.mock.calls[0]?.[0] as unknown as { input: Record<string, unknown> };
     expect(comando.input).toMatchObject({ Bucket: "fotos", Key: "negocio/foto.webp", ContentType: "image/webp" });
   });
 
