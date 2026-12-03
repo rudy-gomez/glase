@@ -16,6 +16,7 @@ interface GoogleId {
     elemento: HTMLElement,
     opciones: { type: "standard"; theme: "outline"; size: "large"; text: "continue_with"; width: number; locale: string },
   ): void;
+  prompt(): void;
 }
 
 declare global {
@@ -52,8 +53,11 @@ export function IngresoGoogle({
   children,
   alCredencial,
 }: {
-  /** Recibe si Google está listo, para que el botón propio no avise de más. */
-  children: (listo: boolean) => ReactNode;
+  /**
+   * Recibe si Google está listo y cómo abrir su selector de cuentas, por si el
+   * clic llega al botón propio en lugar del botón oficial.
+   */
+  children: (listo: boolean, abrirGoogle: () => void) => ReactNode;
   alCredencial: (credencial: string) => void;
 }) {
   const capa = useRef<HTMLDivElement>(null);
@@ -100,7 +104,7 @@ export function IngresoGoogle({
 
   return (
     <div ref={contenedor} className="relative">
-      {children(listo)}
+      {children(listo, () => window.google?.accounts.id.prompt())}
       <div
         ref={capa}
         aria-hidden={!listo}
