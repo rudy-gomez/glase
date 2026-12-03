@@ -15,6 +15,7 @@ export interface Producto {
   categoria: { id: string; nombre: string };
   precio: number;
   unidad: Unidad;
+  unidadNombre: string | null;
   codigoBarras: string | null;
   perecible: boolean;
   stockMinimo: number;

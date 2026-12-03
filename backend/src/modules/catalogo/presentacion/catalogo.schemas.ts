@@ -9,6 +9,7 @@ const camposProducto = {
   categoriaId: z.string().uuid("Elige una categoría."),
   precio: z.number({ invalid_type_error: "El precio debe ser un número." }),
   unidad: z.enum(UNIDADES).optional(),
+  unidadNombre: z.string().trim().max(20).nullable().optional(),
   codigoBarras: z.string().max(20).nullable().optional(),
   perecible: z.boolean().optional(),
   stockMinimo: z.number().int().min(0).max(100_000).optional(),

@@ -55,3 +55,23 @@ describe("Catálogo · foto (CA-03.4)", () => {
     );
   });
 });
+
+describe("Catálogo · unidad personalizada (R6)", () => {
+  const base = { nombre: "Alfajores", categoriaId: "c1", precio: 12 };
+
+  it("con unidad OTRO guarda el nombre de la unidad, limpio y en minúsculas", () => {
+    const producto = prepararProducto({ ...base, unidad: "OTRO", unidadNombre: "  Docena " });
+    expect(producto.unidad).toBe("OTRO");
+    expect(producto.unidadNombre).toBe("docena");
+  });
+
+  it("con unidad OTRO exige el nombre de la unidad", () => {
+    expect(() => prepararProducto({ ...base, unidad: "OTRO", unidadNombre: " " })).toThrow(
+      expect.objectContaining({ codigo: "UNIDAD_INVALIDA" }),
+    );
+  });
+
+  it("con las unidades conocidas no guarda nombre", () => {
+    expect(prepararProducto({ ...base, unidad: "KG", unidadNombre: "docena" }).unidadNombre).toBeNull();
+  });
+});

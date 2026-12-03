@@ -191,7 +191,12 @@ components:
         descripcion: { type: string, maxLength: 240 }
         categoriaId: { type: string, format: uuid }
         precio: { type: number, minimum: 0.01, example: 65.5 }
-        unidad: { type: string, enum: [UNIDAD, PORCION, KG], default: UNIDAD }
+        unidad: { type: string, enum: [UNIDAD, PORCION, KG, OTRO], default: UNIDAD }
+        unidadNombre:
+          type: string
+          nullable: true
+          maxLength: 20
+          description: "Obligatorio si la unidad es OTRO (ej. docena, caja, molde)."
         codigoBarras: { type: string, nullable: true, description: "Opcional, 8 a 14 dígitos" }
         perecible: { type: boolean, default: true }
         stockMinimo: { type: integer, minimum: 0, default: 0 }
@@ -207,7 +212,8 @@ components:
             id: { type: string, format: uuid }
             nombre: { type: string }
         precio: { type: number, example: 65.5 }
-        unidad: { type: string, enum: [UNIDAD, PORCION, KG] }
+        unidad: { type: string, enum: [UNIDAD, PORCION, KG, OTRO] }
+        unidadNombre: { type: string, nullable: true }
         codigoBarras: { type: string, nullable: true }
         perecible: { type: boolean }
         stockMinimo: { type: integer }

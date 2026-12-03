@@ -24,6 +24,7 @@ export class EditarProducto {
       categoriaId: cambios.categoriaId ?? actual.categoria.id,
       precio: cambios.precio ?? actual.precio,
       unidad: cambios.unidad ?? actual.unidad,
+      unidadNombre: cambios.unidadNombre !== undefined ? cambios.unidadNombre : actual.unidadNombre,
       codigoBarras: cambios.codigoBarras !== undefined ? cambios.codigoBarras : actual.codigoBarras,
       perecible: cambios.perecible ?? actual.perecible,
       stockMinimo: cambios.stockMinimo ?? actual.stockMinimo,

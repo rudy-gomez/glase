@@ -14,7 +14,7 @@ const ESTILOS = [
   { claves: ["decor", "vela"], icono: PartyPopper, fondo: "bg-cereza-50", color: "text-cereza-500" },
 ];
 
-function estiloPara(categoria: string) {
+export function estiloPara(categoria: string) {
   const nombre = categoria.toLowerCase();
   return ESTILOS.find((estilo) => estilo.claves.some((clave) => nombre.includes(clave))) ?? ESTILOS[0]!;
 }

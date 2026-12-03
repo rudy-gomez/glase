@@ -213,6 +213,7 @@ enum Unidad {
   UNIDAD
   PORCION
   KG
+  OTRO
 }
 
 model Categoria {
@@ -235,6 +236,8 @@ model Producto {
   descripcion    String?
   precio         Decimal  @db.Decimal(10, 2)
   unidad         Unidad   @default(UNIDAD)
+  /// Nombre de la unidad cuando es OTRO (ej. docena, caja, molde).
+  unidadNombre   String?
   codigoBarras   String?
   perecible      Boolean  @default(true)
   stockMinimo    Int      @default(0)

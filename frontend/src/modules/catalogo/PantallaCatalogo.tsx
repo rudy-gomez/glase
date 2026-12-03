@@ -1,10 +1,24 @@
 "use client";
 
-import { Barcode, CakeSlice, LayoutGrid, Plus, Rows3, SearchX } from "lucide-react";
+import {
+  Barcode,
+  Cake,
+  CakeSlice,
+  Cookie,
+  Croissant,
+  CupSoda,
+  LayoutGrid,
+  Plus,
+  Rows3,
+  SearchX,
+  Sparkles,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useState } from "react";
 import { ErrorApi } from "@/shared/api/cliente";
-import { formatoSoles, UNIDAD_CORTA } from "@/shared/formato";
+import { formatoSoles, unidadCorta } from "@/shared/formato";
 import { useConsulta, useDiferido } from "@/shared/hooks/useConsulta";
 import { BotonFlotante } from "@/shared/layout/BotonFlotante";
 import { useSesion } from "@/shared/sesion/SesionProvider";
@@ -15,7 +29,6 @@ import { Casilla, SelectorCompacto } from "@/shared/ui/Campos";
 import {
   ColumnaOrdenable,
   type Direccion,
-  Encabezado,
   EstadoVacio,
   Filtros,
   Insignia,
@@ -30,6 +43,28 @@ import { FormularioProducto } from "./FormularioProducto";
 import { FotoProducto } from "./FotoProducto";
 
 type Estado = "activos" | "inactivos" | "todos";
+
+/** Ícono según el nombre de la categoría (las categorías las crea cada negocio). */
+function iconoCategoria(nombre: string): LucideIcon {
+  const n = nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (n.includes("bebida") || n.includes("jugo") || n.includes("cafe")) return CupSoda;
+  if (n.includes("bocadit") || n.includes("galleta") || n.includes("alfajor")) return Cookie;
+  if (n.includes("decora") || n.includes("vela")) return Sparkles;
+  if (n.includes("pan")) return Croissant;
+  if (n.includes("porci")) return CakeSlice;
+  if (n.includes("torta") || n.includes("pastel") || n.includes("postre")) return Cake;
+  return Tag;
+}
+
+function PastillaCategoria({ nombre }: { nombre: string }) {
+  const Icono = iconoCategoria(nombre);
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-cereza-50 px-3 py-1 text-[13px] font-medium text-chocolate-800 ring-1 ring-cereza-100 ring-inset">
+      <Icono className="size-3.5 text-cereza-600" />
+      {nombre}
+    </span>
+  );
+}
 
 /** RF04 · Productos del negocio, compartidos por todas las sucursales. */
 export function PantallaCatalogo() {
@@ -137,17 +172,34 @@ export function PantallaCatalogo() {
 
   return (
     <>
-      <Encabezado
-        titulo="Catálogo"
-        subtitulo="Productos, precios y fotos, compartidos por todas tus sucursales."
-        acciones={
-          gestiona && (
-            <Boton icono={<Plus className="size-[18px]" />} onClick={() => abrir(null)}>
+      {/* Banda superior con foto de fondo, como en Inicio e Inventario. */}
+      <section className="inicio-cabecera -mx-4 -mt-5 mb-6 sm:-mx-6 lg:-mx-10 lg:-mt-9">
+        <div className="mx-auto flex max-w-[1320px] flex-wrap items-start justify-between gap-4 px-4 pt-6 pb-7 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.04em] lg:text-[44px]">
+              Catálogo
+            </h1>
+            <p className="mt-1 text-sm text-chocolate-600 lg:text-[15px]">
+              Productos, precios y fotos, compartidos por todas tus sucursales.
+            </p>
+            <span className="mt-3 block h-[3px] w-14 rounded-full bg-cereza-500/80" />
+          </motion.div>
+          {gestiona && (
+            <Boton
+              className="hidden lg:inline-flex"
+              tamano="lg"
+              icono={<Plus className="size-[18px]" />}
+              onClick={() => abrir(null)}
+            >
               Nuevo producto
             </Boton>
-          )
-        }
-      />
+          )}
+        </div>
+      </section>
 
       {/* Barra de búsqueda y filtros */}
       <div className="mb-4 flex flex-col gap-3">
@@ -368,23 +420,27 @@ export function PantallaCatalogo() {
                               tieneFoto={producto.tieneFoto}
                               categoria={producto.categoria.nombre}
                               version={version}
-                              className="size-10"
+                              className="size-12 rounded-xl"
                             />
                             <div className="min-w-0">
-                              <p className="truncate font-medium">{producto.nombre}</p>
+                              <p className="truncate font-semibold">{producto.nombre}</p>
                               <p className="text-sm text-chocolate-500">
-                                Por {UNIDAD_CORTA[producto.unidad]} ·{" "}
+                                Por {unidadCorta(producto.unidad, producto.unidadNombre)} ·{" "}
                                 {producto.perecible ? "perecible" : "no perecible"}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="text-chocolate-700">{producto.categoria.nombre}</td>
+                        <td>
+                          <PastillaCategoria nombre={producto.categoria.nombre} />
+                        </td>
                         <td className="font-mono text-sm text-chocolate-500">
                           {producto.codigoBarras ?? "—"}
                         </td>
                         <td className="cifra text-right text-chocolate-600">{producto.stockMinimo}</td>
-                        <td className="cifra text-right font-semibold">{formatoSoles(producto.precio)}</td>
+                        <td className="cifra text-right font-display text-[17px] font-semibold">
+                          {formatoSoles(producto.precio)}
+                        </td>
                         <td className="text-right">
                           {producto.activo ? (
                             <Insignia tono="exito" punto>

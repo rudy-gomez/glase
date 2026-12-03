@@ -48,6 +48,10 @@ export function textoVencimiento(dias: number | null): string {
 
 export const UNIDAD_CORTA: Record<string, string> = { UNIDAD: "und.", PORCION: "porc.", KG: "kg" };
 
+/** Unidad abreviada; si es una unidad propia del negocio (ej. "docena"), su nombre. */
+export const unidadCorta = (unidad: string, nombre?: string | null) =>
+  nombre || UNIDAD_CORTA[unidad] || unidad.toLowerCase();
+
 export function iniciales(nombre: string): string {
   return nombre
     .split(" ")
