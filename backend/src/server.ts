@@ -1,4 +1,5 @@
 import { crearApp } from "./app";
+import { VerificadorGoogleJwt } from "./modules/acceso";
 import { ImagenesAzure, ImagenesLocal, ImagenesR2 } from "./modules/catalogo";
 import { env } from "./shared/config/env";
 import { prisma } from "./shared/prisma";
@@ -17,6 +18,7 @@ const app = crearApp(prisma, {
   corsRedLocal: env.corsRedLocal,
   almacenImagenes,
   cacheCatalogoMs: env.cacheCatalogoMs,
+  google: env.googleClientId ? new VerificadorGoogleJwt(env.googleClientId) : null,
 });
 
 const servidor = app.listen(env.puerto, () => {

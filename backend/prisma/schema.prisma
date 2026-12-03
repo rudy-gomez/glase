@@ -176,6 +176,8 @@ model Sesion {
   usuarioId  String    @db.Uuid
   tokenHash  String    @unique
   expiraEn   DateTime
+  /// Iniciada con Google: no exige cambiar la contraseña temporal.
+  conGoogle  Boolean   @default(false)
   revocadaEn DateTime?
   creadaEn   DateTime  @default(now())
 

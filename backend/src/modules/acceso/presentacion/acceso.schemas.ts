@@ -7,6 +7,10 @@ const nombre = z.string().trim().min(2, "Escribe al menos 2 caracteres.").max(80
 const permisos = z.array(z.enum(PERMISOS)).max(PERMISOS.length);
 const sucursalIds = z.array(z.string().uuid()).max(50);
 
+export const esquemaGoogle = z.object({
+  credencial: z.string().min(20, "Falta la credencial de Google.").max(4096),
+});
+
 export const esquemaLogin = z.object({
   email,
   password: z.string().min(1, "Escribe tu contraseña.").max(200),

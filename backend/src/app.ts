@@ -5,6 +5,7 @@ import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import type { PrismaClient } from "@prisma/client";
 import { componerModulos } from "./composition";
+import type { VerificadorGoogle } from "./modules/acceso";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
 import { sinPermiso } from "./shared/dominio/errores";
 import { manejadorDeErrores } from "./shared/http/manejador-errores";
@@ -18,6 +19,8 @@ export interface OpcionesApp {
   almacenImagenes: AlmacenImagenes;
   /** Vencimiento de la caché del catálogo; 0 la desactiva (pruebas). */
   cacheCatalogoMs?: number;
+  /** Ingreso con Google (opcional). */
+  google?: VerificadorGoogle | null;
 }
 
 /**

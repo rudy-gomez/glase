@@ -9,8 +9,9 @@ import { CerrarSesion } from "./aplicacion/cerrar-sesion";
 import { ConsultarPersonal } from "./aplicacion/consultar-personal";
 import { EditarEmpleado } from "./aplicacion/editar-empleado";
 import { IniciarSesion } from "./aplicacion/iniciar-sesion";
+import { IniciarSesionGoogle } from "./aplicacion/iniciar-sesion-google";
 import { ProgramarTurno } from "./aplicacion/programar-turno";
-import type { SucursalResumen } from "./aplicacion/puertos";
+import type { SucursalResumen, VerificadorGoogle } from "./aplicacion/puertos";
 import { RegistrarEmpleado } from "./aplicacion/registrar-empleado";
 import { ResolverSesion } from "./aplicacion/resolver-sesion";
 import { RestablecerAcceso } from "./aplicacion/restablecer-acceso";
@@ -21,6 +22,7 @@ import {
   UsuarioRepositoryPrisma,
 } from "./infraestructura/acceso-prisma";
 import { HasherArgon2 } from "./infraestructura/hasher-argon2";
+import { VerificadorGoogleJwt } from "./infraestructura/verificador-google";
 import { crearRutasAcceso } from "./presentacion/acceso.routes";
 import { crearSeguridad } from "./presentacion/autenticacion.middleware";
 
@@ -28,11 +30,15 @@ export type { Seguridad } from "./presentacion/autenticacion.middleware";
 export { actorDeNegocio } from "./presentacion/autenticacion.middleware";
 export { operaEnSucursal, tienePermiso, type Permiso } from "./dominio/permisos";
 export type { RegistrarEmpleado } from "./aplicacion/registrar-empleado";
+export type { VerificadorGoogle } from "./aplicacion/puertos";
+export { VerificadorGoogleJwt };
 
 interface OpcionesAcceso {
   produccion: boolean;
   /** Lo provee Plataforma: sucursales activas de un negocio. */
   sucursalesDelNegocio: (negocioId: string) => Promise<SucursalResumen[]>;
+  /** Ingreso con Google; sin él, el botón no aparece. */
+  google?: VerificadorGoogle | null;
 }
 
 export function crearModuloAcceso(prisma: PrismaClient, opciones: OpcionesAcceso) {
@@ -50,6 +56,8 @@ export function crearModuloAcceso(prisma: PrismaClient, opciones: OpcionesAcceso
   const router = crearRutasAcceso(
     {
       iniciarSesion: new IniciarSesion(usuarios, sesiones, intentos, hasher),
+      iniciarSesionGoogle: new IniciarSesionGoogle(opciones.google ?? null, usuarios, sesiones),
+      googleClientId: opciones.google?.clientId ?? null,
       cerrarSesion: new CerrarSesion(sesiones),
       cambiarPassword: new CambiarPassword(usuarios, sesiones, hasher),
       registrarEmpleado,

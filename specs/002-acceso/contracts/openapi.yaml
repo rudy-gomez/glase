@@ -43,6 +43,55 @@ paths:
               example:
                 error: { codigo: "DEMASIADOS_INTENTOS", mensaje: "Demasiados intentos fallidos. Espera 15 minutos e intenta nuevamente." }
 
+  /auth/google:
+    get:
+      tags: [Acceso]
+      summary: ID de cliente para el botón «Continuar con Google»
+      security: []
+      responses:
+        "200":
+          description: ID de cliente público de Google; null si el ingreso con Google no está habilitado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clientId: { type: string, nullable: true, example: "123-abc.apps.googleusercontent.com" }
+    post:
+      tags: [Acceso]
+      summary: Iniciar sesión con Google (CA-11.7)
+      description: >
+        Recibe el ID token de Google Identity Services. Solo ingresan usuarios ya
+        registrados con ese correo; no se crean cuentas. No exige cambiar la contraseña temporal.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credencial]
+              properties:
+                credencial: { type: string, description: ID token (JWT) entregado por Google. }
+      responses:
+        "200":
+          description: Sesión iniciada. Se envía la cookie `glase_sid`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsuarioSesion" }
+        "401":
+          description: Token inválido o correo no registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { codigo: "CUENTA_NO_REGISTRADA", mensaje: "Esa cuenta de Google no está registrada en Glasé. Pide a tu administrador que te agregue con ese correo." }
+        "404":
+          description: El ingreso con Google no está habilitado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /auth/logout:
     post:
       tags: [Acceso]

@@ -10,6 +10,16 @@ export const demasiadosIntentos = () =>
     "Demasiados intentos fallidos. Espera 15 minutos e intenta nuevamente.",
   );
 
+export const cuentaGoogleNoRegistrada = () =>
+  new ErrorDominio(
+    "NO_AUTENTICADO",
+    "CUENTA_NO_REGISTRADA",
+    "Esa cuenta de Google no está registrada en Glasé. Pide a tu administrador que te agregue con ese correo.",
+  );
+
+export const googleNoDisponible = () =>
+  new ErrorDominio("NO_ENCONTRADO", "GOOGLE_NO_DISPONIBLE", "El ingreso con Google no está habilitado.");
+
 export const noAutenticado = () =>
   new ErrorDominio("NO_AUTENTICADO", "NO_AUTENTICADO", "Tu sesión terminó. Vuelve a iniciar sesión.");
 

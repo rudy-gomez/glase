@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { type Escenario, PASSWORD, app, ingresar, prepararEscenario, prisma } from "./entorno";
+import { type Escenario, PASSWORD, TOKEN_GOOGLE, app, ingresar, prepararEscenario, prisma } from "./entorno";
 
 let escenario: Escenario;
 
@@ -63,6 +63,58 @@ describe("API · Acceso · sesión", () => {
 
     expect((await agente.post("/api/v1/auth/logout")).status).toBe(204);
     expect((await agente.get("/api/v1/auth/me")).status).toBe(401);
+  });
+
+  it("la sesión dura un año (R3)", async () => {
+    const respuesta = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: "admin@a.pe", password: PASSWORD });
+
+    expect(respuesta.headers["set-cookie"]?.[0]).toContain(`Max-Age=${365 * 24 * 3600}`);
+  });
+
+  it("entrega el ID de cliente de Google para dibujar el botón", async () => {
+    const respuesta = await request(app).get("/api/v1/auth/google");
+
+    expect(respuesta.body).toEqual({ clientId: "prueba.apps.googleusercontent.com" });
+  });
+
+  it("ingresa con Google sin exigir la contraseña temporal (CA-11.7)", async () => {
+    await prisma.usuario.update({ where: { email: "admin@a.pe" }, data: { debeCambiarPassword: true } });
+    const agente = request.agent(app);
+
+    const respuesta = await agente.post("/api/v1/auth/google").send({ credencial: `${TOKEN_GOOGLE}Admin@A.pe` });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.headers["set-cookie"]?.[0]).toMatch(/glase_sid=.+HttpOnly/);
+    expect(respuesta.body).toMatchObject({ email: "admin@a.pe", debeCambiarPassword: false });
+    expect((await agente.get("/api/v1/personal")).status).toBe(200);
+
+    // Con el formulario, la contraseña temporal se sigue exigiendo.
+    const conFormulario = await ingresar("admin@a.pe");
+    expect((await conFormulario.get("/api/v1/auth/me")).body.debeCambiarPassword).toBe(true);
+    expect((await conFormulario.get("/api/v1/personal")).status).toBe(403);
+  });
+
+  it("Google no crea cuentas: rechaza correos que no están registrados", async () => {
+    const respuesta = await request(app)
+      .post("/api/v1/auth/google")
+      .send({ credencial: `${TOKEN_GOOGLE}desconocido@gmail.com` });
+
+    expect(respuesta.status).toBe(401);
+    expect(respuesta.body.error.codigo).toBe("CUENTA_NO_REGISTRADA");
+    expect(await prisma.usuario.count({ where: { email: "desconocido@gmail.com" } })).toBe(0);
+  });
+
+  it("rechaza un token de Google inválido o de un usuario desactivado", async () => {
+    const invalido = await request(app).post("/api/v1/auth/google").send({ credencial: "x".repeat(40) });
+    await prisma.usuario.update({ where: { email: "empleado@a.pe" }, data: { activo: false } });
+    const desactivado = await request(app)
+      .post("/api/v1/auth/google")
+      .send({ credencial: `${TOKEN_GOOGLE}empleado@a.pe` });
+
+    expect(invalido.status).toBe(401);
+    expect(desactivado.status).toBe(401);
   });
 
   it("rechaza solicitudes que modifican datos desde otro origen", async () => {

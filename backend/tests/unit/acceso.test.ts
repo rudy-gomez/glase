@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { createSign, generateKeyPairSync } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../../src/shared/dominio/actor";
 import { generarCredencialTemporal, validarPassword } from "../../src/modules/acceso/dominio/password";
 import { operaEnSucursal, tienePermiso } from "../../src/modules/acceso/dominio/permisos";
 import { seCruzan, validarTurno } from "../../src/modules/acceso/dominio/turno";
+import { VerificadorGoogleJwt } from "../../src/modules/acceso/infraestructura/verificador-google";
 
 const actor = (rol: Actor["rol"], permisos: string[] = [], sucursalIds: string[] = []): Actor => ({
   usuarioId: "u1",
@@ -70,5 +72,57 @@ describe("Acceso · turnos (CA-02.7, CA-02.8)", () => {
 
     expect(seCruzan(manana, { inicio: hora(14), fin: hora(20) })).toBe(true);
     expect(seCruzan(manana, { inicio: hora(15), fin: hora(22) })).toBe(false);
+  });
+});
+
+describe("Acceso · verificador de Google (CA-11.7)", () => {
+  const CLIENTE = "glase.apps.googleusercontent.com";
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "clave-1", alg: "RS256", use: "sig" };
+
+  const firmar = (datos: Record<string, unknown>, kid = "clave-1") => {
+    const b64 = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+    const contenido = `${b64({ alg: "RS256", kid, typ: "JWT" })}.${b64(datos)}`;
+    return `${contenido}.${createSign("RSA-SHA256").update(contenido).sign(privateKey).toString("base64url")}`;
+  };
+  const vigente = () => ({
+    iss: "https://accounts.google.com",
+    aud: CLIENTE,
+    exp: Math.floor(Date.now() / 1000) + 600,
+    email: "maria@gmail.com",
+    email_verified: true,
+  });
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "max-age=60" } })),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("acepta un token firmado por Google para esta app", async () => {
+    const verificador = new VerificadorGoogleJwt(CLIENTE);
+
+    expect(await verificador.verificar(firmar(vigente()))).toEqual({ email: "maria@gmail.com" });
+  });
+
+  it.each([
+    ["de otra app", { aud: "otra.apps.googleusercontent.com" }],
+    ["vencido", { exp: Math.floor(Date.now() / 1000) - 3600 }],
+    ["de otro emisor", { iss: "https://falso.com" }],
+    ["sin correo verificado", { email_verified: false }],
+  ])("rechaza un token %s", async (_caso, cambio) => {
+    expect(await new VerificadorGoogleJwt(CLIENTE).verificar(firmar({ ...vigente(), ...cambio }))).toBeNull();
+  });
+
+  it("rechaza firmas alteradas, claves desconocidas y textos que no son tokens", async () => {
+    const verificador = new VerificadorGoogleJwt(CLIENTE);
+    const [cabecera, , firma] = firmar(vigente()).split(".");
+    const alterado = `${cabecera}.${Buffer.from(JSON.stringify({ ...vigente(), email: "intruso@gmail.com" })).toString("base64url")}.${firma}`;
+
+    expect(await verificador.verificar(alterado)).toBeNull();
+    expect(await verificador.verificar(firmar(vigente(), "otra-clave"))).toBeNull();
+    expect(await verificador.verificar("no-es-un-token")).toBeNull();
   });
 });

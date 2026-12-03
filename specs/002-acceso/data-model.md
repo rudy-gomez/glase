@@ -28,7 +28,8 @@ Negocio 1 ──── * Usuario * ──── * Sucursal      (UsuarioSucursal
 | id | uuid | Clave primaria. |
 | usuarioId | uuid | Dueño de la sesión. |
 | tokenHash | texto | SHA-256 del token de la cookie; único. |
-| expiraEn | fecha y hora | 12 horas después del inicio. |
+| expiraEn | fecha y hora | Un año después del inicio. |
+| conGoogle | sí/no | Iniciada con Google: no exige cambiar la contraseña temporal. |
 | revocadaEn | fecha y hora o nulo | Se completa al cerrar o revocar. |
 
 ## Turno

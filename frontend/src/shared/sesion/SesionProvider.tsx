@@ -22,7 +22,9 @@ interface ContextoSesion {
 const Contexto = createContext<ContextoSesion | null>(null);
 const CLAVE_UBICACION = "glase.ubicacion";
 
-const RUTAS_PUBLICAS = ["/ingresar/"];
+const RUTAS_PUBLICAS = ["/ingresar/", "/privacidad/", "/terminos/"];
+// Páginas legales: se pueden leer con o sin sesión.
+const RUTAS_LEGALES = ["/privacidad/", "/terminos/"];
 
 function leerUbicacionGuardada(): string | null {
   try {
@@ -82,7 +84,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     () =>
       alPerderSesion(() => {
         setUsuario(null);
-        router.replace("/ingresar/");
+        const actual = window.location.pathname.replace(/\/?$/, "/");
+        if (!RUTAS_LEGALES.includes(actual)) router.replace("/ingresar/");
       }),
     [router],
   );
@@ -93,7 +96,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
     const esPublica = RUTAS_PUBLICAS.includes(ruta);
     if (!usuario && !esPublica) router.replace("/ingresar/");
-    else if (usuario?.debeCambiarPassword && ruta !== "/cambiar-password/")
+    else if (usuario?.debeCambiarPassword && ruta !== "/cambiar-password/" && !RUTAS_LEGALES.includes(ruta))
       router.replace("/cambiar-password/");
   }, [cargando, usuario, ruta, router]);
 

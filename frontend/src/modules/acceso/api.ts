@@ -54,6 +54,7 @@ export interface Empleado {
 
 export const accesoApi = {
   ingresar: (email: string, password: string) => api.post<UsuarioSesion>("/auth/login", { email, password }),
+  ingresarConGoogle: (credencial: string) => api.post<UsuarioSesion>("/auth/google", { credencial }),
   salir: () => api.post<void>("/auth/logout"),
   yo: () => api.get<UsuarioSesion>("/auth/me"),
   cambiarPassword: (actual: string, nueva: string) =>

@@ -3,7 +3,7 @@
  * y conecta cada contrato con su implementación.
  */
 import type { PrismaClient } from "@prisma/client";
-import { crearModuloAcceso } from "./modules/acceso";
+import { crearModuloAcceso, type VerificadorGoogle } from "./modules/acceso";
 import { crearModuloCaja } from "./modules/caja";
 import { crearModuloCatalogo } from "./modules/catalogo";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
@@ -18,6 +18,8 @@ export interface OpcionesComposicion {
   almacenImagenes: AlmacenImagenes;
   /** Vencimiento de la caché del catálogo; 0 la desactiva. */
   cacheCatalogoMs?: number;
+  /** Ingreso con Google (opcional). */
+  google?: VerificadorGoogle | null;
 }
 
 export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposicion) {
@@ -26,6 +28,7 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
   const acceso = crearModuloAcceso(prisma, {
     produccion: opciones.produccion,
     sucursalesDelNegocio: plataforma.sucursalesActivas,
+    google: opciones.google,
   });
 
   // Plataforma crea administradores a través del contrato de Acceso.

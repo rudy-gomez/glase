@@ -63,6 +63,12 @@
 - **Cuando** cierra sesión
 - **Entonces** la sesión queda revocada y la cookie se elimina.
 
+**CA-11.7 Ingreso con Google**
+- **Dado** un usuario ya registrado con su correo de Gmail
+- **Cuando** elige «Continuar con Google» y Google confirma su cuenta
+- **Entonces** ingresa sin escribir contraseña y sin que se le exija cambiar la temporal.
+- **Y** si el correo no está registrado, no se crea ninguna cuenta (`401 CUENTA_NO_REGISTRADA`).
+
 ### HU02 · Gestionar personal y turnos
 
 **CA-02.5 Registrar empleado**
@@ -91,7 +97,7 @@
 |---|---|
 | R1 | Contraseña de 8 a 72 caracteres, con al menos una letra y un número. |
 | R2 | Las contraseñas se guardan con Argon2id; nunca en texto plano. |
-| R3 | La sesión dura 12 horas y se guarda como hash SHA-256 del token. |
+| R3 | La sesión dura un año (solo termina al cerrar sesión, cambiar la contraseña o ser desactivado) y se guarda como hash SHA-256 del token. |
 | R4 | Un usuario desactivado o de un negocio suspendido no puede iniciar sesión. |
 | R5 | Un empleado debe tener al menos una sucursal asignada. |
 | R6 | El turno solo puede programarse en una sucursal asignada al empleado. |
