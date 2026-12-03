@@ -19,6 +19,7 @@ import type {
   SesionesCajaConsulta,
   UbicacionesVenta,
 } from "./aplicacion/puertos";
+import { ExportadorVentasExcel } from "./infraestructura/excel-ventas";
 import { EscriturasVentasPrisma, VentaRepositoryPrisma } from "./infraestructura/ventas-prisma";
 import { crearRutasVentas } from "./presentacion/ventas.routes";
 
@@ -53,6 +54,7 @@ export function crearModuloVentas(prisma: PrismaClient, dependencias: Dependenci
             dependencias.sesiones,
             dependencias.ubicaciones,
             dependencias.inventario,
+            new ExportadorVentasExcel(),
           ),
         },
         seguridad,

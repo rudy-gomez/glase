@@ -101,11 +101,15 @@ export interface VentaDetalle {
   anulacion: { por: string; en: Date; motivo: string; destino: "REINGRESO" | "MERMA" } | null;
 }
 
-export type VentaResumen = Omit<VentaDetalle, "lineas" | "pagos" | "anulacion" | "caja" | "vuelto">;
+export type VentaResumen = Omit<VentaDetalle, "lineas" | "pagos" | "anulacion" | "vuelto">;
 
 export interface FiltroVentas {
   sucursalIds: string[] | undefined;
   usuarioId?: string;
+  /** Ventas que tienen al menos un pago con este método. */
+  metodo?: string;
+  /** Número de venta exacto o parte del nombre de quien atendió. */
+  buscar?: string;
   estado?: "CONFIRMADA" | "ANULADA";
   desde?: Date;
   hasta?: Date;
@@ -114,9 +118,25 @@ export interface FiltroVentas {
 export interface VentaRepository {
   idPorClave(negocioId: string, claveIdempotencia: string): Promise<string | null>;
   detalle(negocioId: string, id: string): Promise<VentaDetalle | null>;
+  /** Quienes registraron ventas en esas sucursales (todas si no se indican). */
+  cajeros(negocioId: string, sucursalIds: string[] | undefined): Promise<{ id: string; nombre: string }[]>;
+  /** Ventas con su detalle para exportar, de la más antigua a la más reciente. */
+  paraExportar(negocioId: string, filtro: FiltroVentas, limite: number): Promise<VentaDetalle[]>;
   listar(
     negocioId: string,
     filtro: FiltroVentas,
     paginacion: Paginacion,
   ): Promise<{ datos: VentaResumen[]; total: number }>;
+}
+
+/** Convierte las ventas filtradas en un archivo descargable (hoy, Excel). */
+export interface DatosExportacion {
+  ventas: VentaDetalle[];
+  /** Filtros aplicados, en palabras, para que el archivo se entienda solo. */
+  filtros: { nombre: string; valor: string }[];
+  generadoEn: Date;
+}
+
+export interface ExportadorVentas {
+  generar(datos: DatosExportacion): Promise<Buffer>;
 }

@@ -1,4 +1,4 @@
-import { api, type Pagina } from "@/shared/api/cliente";
+import { api, conConsulta, type Pagina, urlApi } from "@/shared/api/cliente";
 import type { MetodoPago } from "../caja/api";
 
 export interface ProductoVenta {
@@ -17,25 +17,36 @@ export interface VentaResumen {
   creadaEn: string;
   sucursal: string;
   cajero: string;
+  caja: string;
   total: number;
   metodos: MetodoPago[];
   estado: "CONFIRMADA" | "ANULADA";
 }
 
 export interface Venta extends VentaResumen {
-  caja: string;
   vuelto: number;
-  lineas: { productoId: string; nombre: string; cantidad: number; precioUnitario: number; subtotal: number }[];
+  lineas: {
+    productoId: string;
+    nombre: string;
+    cantidad: number;
+    precioUnitario: number;
+    subtotal: number;
+  }[];
   pagos: { metodo: MetodoPago; importe: number }[];
   anulacion: { por: string; en: string; motivo: string; destino: "REINGRESO" | "MERMA" } | null;
 }
 
 export interface FiltroVentas {
   sucursalId?: string;
+  usuarioId?: string;
+  metodo?: MetodoPago;
+  /** Número de venta o nombre de quien atendió. */
+  buscar?: string;
   estado?: "CONFIRMADA" | "ANULADA";
   desde?: string;
   hasta?: string;
   pagina?: number;
+  porPagina?: number;
 }
 
 export const ventasApi = {
@@ -48,9 +59,16 @@ export const ventasApi = {
    */
   confirmar: (
     clave: string,
-    datos: { lineas: { productoId: string; cantidad: number }[]; pagos: { metodo: MetodoPago; importe: number }[] },
+    datos: {
+      lineas: { productoId: string; cantidad: number }[];
+      pagos: { metodo: MetodoPago; importe: number }[];
+    },
   ) => api.post<Venta>("/ventas", datos, { "Idempotency-Key": clave }),
 
+  /** Quienes registraron ventas: para filtrar por personal. */
+  cajeros: () => api.get<{ datos: { id: string; nombre: string }[] }>("/ventas/cajeros"),
+  /** Enlace directo de descarga del Excel con los filtros: el navegador envía la cookie de sesión. */
+  urlExcel: (filtro: Omit<FiltroVentas, "pagina">) => conConsulta(urlApi("/ventas/excel"), { ...filtro }),
   listar: (filtro: FiltroVentas) => api.get<Pagina<VentaResumen>>("/ventas", { ...filtro }),
   detalle: (id: string) => api.get<Venta>(`/ventas/${id}`),
   anular: (id: string, datos: { motivo: string; destino: "REINGRESO" | "MERMA" }) =>
