@@ -68,7 +68,7 @@ export function PantallaSucursales() {
                   className={`flex flex-col rounded-[var(--radius-panel)] bg-superficie p-5 shadow-[var(--shadow-panel)] ring-1 ring-inset ${actual ? "ring-cereza-200" : "ring-chocolate-100"} ${sucursal.activa ? "" : "opacity-60"}`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span className="grid size-11 place-items-center rounded-xl bg-chocolate-900 text-crema">
+                    <span className="grid size-11 place-items-center rounded-xl bg-hoja-800 text-crema">
                       <Store className="size-5" />
                     </span>
                     {sucursal.activa ? (

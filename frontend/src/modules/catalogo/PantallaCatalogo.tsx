@@ -208,7 +208,7 @@ export function PantallaCatalogo() {
                   aria-label={nombre}
                   title={nombre}
                   onClick={() => reiniciar(setVistaTabla)(valor)}
-                  className={`grid size-9 place-items-center rounded-lg transition-colors ${vistaTabla === valor ? "bg-chocolate-900 text-crema" : "text-chocolate-500 hover:text-chocolate-900"}`}
+                  className={`grid size-9 place-items-center rounded-lg transition-colors ${vistaTabla === valor ? "bg-hoja-800 text-crema" : "text-chocolate-500 hover:text-chocolate-900"}`}
                 >
                   <Icono className="size-[18px]" />
                 </button>
@@ -414,7 +414,7 @@ export function PantallaCatalogo() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            className="fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-chocolate-900 py-2 pr-2 pl-4 text-crema shadow-[var(--shadow-flotante)] lg:ml-[132px]"
+            className="fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-hoja-800 py-2 pr-2 pl-4 text-crema shadow-[var(--shadow-flotante)] lg:ml-[132px]"
           >
             <span className="mr-2 text-sm font-medium">
               {seleccion.size} {seleccion.size === 1 ? "seleccionado" : "seleccionados"}

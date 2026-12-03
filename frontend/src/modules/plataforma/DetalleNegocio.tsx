@@ -83,7 +83,7 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
       ) : (
         <div className="flex flex-col gap-7">
           {/* Suscripción */}
-          <section className="rounded-[var(--radius-panel)] bg-chocolate-900 p-5 text-crema">
+          <section className="superficie-hoja rounded-[var(--radius-panel)] p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm text-crema/60">Plan {n.plan?.nombre ?? "sin asignar"}</p>
@@ -288,7 +288,7 @@ function FormularioPago({
                 setMeses(opcion);
                 setMonto(String(Math.round(precioMensual * opcion * 100) / 100));
               }}
-              className={`presionable h-10 rounded-[10px] text-sm font-semibold ring-1 transition-colors ring-inset ${meses === opcion ? "bg-chocolate-900 text-crema ring-chocolate-900" : "bg-superficie ring-chocolate-200"}`}
+              className={`presionable h-10 rounded-[10px] text-sm font-semibold ring-1 transition-colors ring-inset ${meses === opcion ? "bg-hoja-800 text-crema ring-hoja-800" : "bg-superficie ring-chocolate-200"}`}
             >
               {opcion} {opcion === 1 ? "mes" : "meses"}
             </button>
@@ -322,7 +322,7 @@ function FormularioPago({
               type="button"
               aria-pressed={metodo === m.valor}
               onClick={() => setMetodo(m.valor)}
-              className={`presionable h-9 rounded-full px-3.5 text-sm font-medium ring-1 transition-colors ring-inset ${metodo === m.valor ? "bg-chocolate-900 text-crema ring-chocolate-900" : "bg-superficie ring-chocolate-200"}`}
+              className={`presionable h-9 rounded-full px-3.5 text-sm font-medium ring-1 transition-colors ring-inset ${metodo === m.valor ? "bg-hoja-800 text-crema ring-hoja-800" : "bg-superficie ring-chocolate-200"}`}
             >
               {m.texto}
             </button>

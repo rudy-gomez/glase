@@ -146,7 +146,7 @@ export function FormularioEmpleado({ abierto, alCerrar, empleado, alGuardar }: P
                       type="button"
                       aria-pressed={elegida}
                       onClick={() => setSucursalIds(alternar(sucursalIds, sucursal.id))}
-                      className={`presionable flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ring-inset ${elegida ? "bg-chocolate-900 text-crema ring-chocolate-900" : "ring-chocolate-200 hover:bg-harina"}`}
+                      className={`presionable flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ring-inset ${elegida ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200 hover:bg-harina"}`}
                     >
                       {elegida && <Check className="size-4" />}
                       {sucursal.nombre}

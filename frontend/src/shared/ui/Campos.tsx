@@ -195,7 +195,7 @@ export function Casilla({
         e.stopPropagation();
         alCambiar(!marcada);
       }}
-      className={`grid size-5 shrink-0 place-items-center rounded-md ring-1 transition-colors duration-150 ring-inset ${marcada || indeterminada ? "bg-chocolate-900 ring-chocolate-900" : "bg-superficie ring-chocolate-300 hover:ring-chocolate-500"}`}
+      className={`grid size-5 shrink-0 place-items-center rounded-md ring-1 transition-colors duration-150 ring-inset ${marcada || indeterminada ? "bg-hoja-800 ring-hoja-800" : "bg-superficie ring-chocolate-300 hover:ring-chocolate-500"}`}
     >
       {indeterminada ? (
         <Minus className="size-3.5 text-crema" strokeWidth={3} />

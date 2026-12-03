@@ -1,11 +1,11 @@
 /**
- * Isotipo de Glasé: la "G" de glaseado sobre chocolate, con su cereza.
+ * Isotipo de Glasé: la "G" de glaseado sobre verde hoja, con su cereza.
  * Toma los colores del logo de la marca.
  */
 export function Isotipo({ className = "size-9" }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden>
-      <rect width="48" height="48" rx="14" fill="#3b1d13" />
+      <rect width="48" height="48" rx="14" fill="#1b4636" />
       <path
         d="M31.2 16.6A11 11 0 1 0 34 26H25"
         fill="none"
@@ -14,10 +14,10 @@ export function Isotipo({ className = "size-9" }: { className?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="35.5" cy="11" r="4" fill="#cf2148" />
+      <circle cx="35.5" cy="11" r="4" fill="#d26a32" />
       <path
         d="M35.5 7.2c.4-2 1.8-3.3 3.6-3.6"
-        stroke="#a8918a"
+        stroke="#8fb9a0"
         strokeWidth="1.6"
         strokeLinecap="round"
         fill="none"

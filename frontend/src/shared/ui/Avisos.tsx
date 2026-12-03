@@ -48,7 +48,7 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
               transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
               role={aviso.tipo === "error" ? "alert" : "status"}
-              className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-chocolate-900 py-3 pr-5 pl-3.5 text-[15px] font-medium text-crema shadow-[var(--shadow-flotante)]"
+              className="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl bg-hoja-800 py-3 pr-5 pl-3.5 text-[15px] font-medium text-crema shadow-[var(--shadow-flotante)]"
             >
               <span
                 className={`grid size-7 shrink-0 place-items-center rounded-full ${aviso.tipo === "exito" ? "bg-pistacho-500/20 text-pistacho-500" : "bg-cereza-500/20 text-cereza-500"}`}
