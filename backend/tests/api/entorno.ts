@@ -19,9 +19,16 @@ export const app = crearApp(prisma, {
   almacenImagenes: new ImagenesLocal(mkdtempSync(join(tmpdir(), "glase-fotos-"))),
   // Las pruebas cambian datos directamente en la base: sin caché ven siempre lo último.
   cacheCatalogoMs: 0,
+  // Google de prueba: acepta «token-de-google:<correo>» sin salir a internet.
+  google: {
+    clientId: "prueba.apps.googleusercontent.com",
+    verificar: async (credencial) =>
+      credencial.startsWith(TOKEN_GOOGLE) ? { email: credencial.slice(TOKEN_GOOGLE.length) } : null,
+  },
 });
 
 export const PASSWORD = "Prueba2026";
+export const TOKEN_GOOGLE = "token-de-google:";
 
 export interface Escenario {
   negocioA: {

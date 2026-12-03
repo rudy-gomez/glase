@@ -10,7 +10,8 @@ import { generarToken, hashToken } from "./token";
 
 const MAX_INTENTOS = 5;
 const VENTANA_MS = 15 * 60_000;
-export const DURACION_SESION_MS = 12 * 3_600_000;
+/** R3: la sesión dura un año: se entra una vez y solo termina al cerrar sesión. */
+export const DURACION_SESION_MS = 365 * 24 * 3_600_000;
 
 /** CA-11.1 a CA-11.3: valida credenciales, limita intentos y crea la sesión. */
 export class IniciarSesion {
@@ -53,11 +54,15 @@ export class IniciarSesion {
     return { token, expiraEn, usuario };
   }
 
-  /** R4: usuario activo y, si pertenece a un negocio, que esté activo. */
   private puedeIngresar(usuario: UsuarioConAcceso): boolean {
-    if (!usuario.activo) return false;
-    if (usuario.rol === "SUPERADMIN") return true;
-
-    return usuario.negocio?.estado === "ACTIVO";
+    return puedeIngresar(usuario);
   }
+}
+
+/** R4: usuario activo y, si pertenece a un negocio, que esté activo. */
+export function puedeIngresar(usuario: UsuarioConAcceso): boolean {
+  if (!usuario.activo) return false;
+  if (usuario.rol === "SUPERADMIN") return true;
+
+  return usuario.negocio?.estado === "ACTIVO";
 }

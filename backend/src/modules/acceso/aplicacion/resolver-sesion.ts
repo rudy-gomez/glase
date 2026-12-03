@@ -38,7 +38,9 @@ export class ResolverSesion {
 
     return {
       sesionId: sesion.sesionId,
-      usuario: { ...usuario, sucursales },
+      // Quien entra con Google ya probó que es dueño del correo: la contraseña
+      // temporal solo se exige al ingresar con el formulario.
+      usuario: { ...usuario, sucursales, debeCambiarPassword: sesion.conGoogle ? false : usuario.debeCambiarPassword },
       actor: {
         usuarioId: usuario.id,
         nombre: usuario.nombre,

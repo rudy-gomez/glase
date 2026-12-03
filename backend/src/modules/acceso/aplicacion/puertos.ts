@@ -81,15 +81,25 @@ export interface FiltroPersonal {
 export interface SesionActiva {
   sesionId: string;
   usuario: UsuarioConAcceso;
+  /** Se inició con Google: no se le exige cambiar la contraseña temporal. */
+  conGoogle: boolean;
 }
 
 export interface SesionRepository {
-  crear(usuarioId: string, tokenHash: string, expiraEn: Date): Promise<string>;
+  crear(usuarioId: string, tokenHash: string, expiraEn: Date, conGoogle?: boolean): Promise<string>;
   buscarActiva(tokenHash: string, ahora: Date): Promise<SesionActiva | null>;
   revocar(sesionId: string): Promise<void>;
   /** Revoca todas las sesiones del usuario, salvo la indicada. */
   revocarDelUsuario(usuarioId: string, exceptoSesionId?: string): Promise<void>;
   revocarDelNegocio(negocioId: string): Promise<void>;
+}
+
+/** Verifica el token que entrega el botón «Continuar con Google». */
+export interface VerificadorGoogle {
+  /** ID de cliente público de Google; la interfaz lo necesita para dibujar el botón. */
+  readonly clientId: string;
+  /** Devuelve el correo verificado de la cuenta de Google, o null si el token no es válido. */
+  verificar(credencial: string): Promise<{ email: string } | null>;
 }
 
 export interface IntentoRepository {

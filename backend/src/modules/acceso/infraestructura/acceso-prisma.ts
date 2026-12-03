@@ -175,8 +175,8 @@ export class UsuarioRepositoryPrisma implements UsuarioRepository {
 export class SesionRepositoryPrisma implements SesionRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async crear(usuarioId: string, tokenHash: string, expiraEn: Date) {
-    const sesion = await this.db.sesion.create({ data: { usuarioId, tokenHash, expiraEn } });
+  async crear(usuarioId: string, tokenHash: string, expiraEn: Date, conGoogle = false) {
+    const sesion = await this.db.sesion.create({ data: { usuarioId, tokenHash, expiraEn, conGoogle } });
     return sesion.id;
   }
 
@@ -186,7 +186,9 @@ export class SesionRepositoryPrisma implements SesionRepository {
       include: { usuario: { include: conAcceso } },
     });
 
-    return sesion ? { sesionId: sesion.id, usuario: aUsuarioConAcceso(sesion.usuario) } : null;
+    return sesion
+      ? { sesionId: sesion.id, usuario: aUsuarioConAcceso(sesion.usuario), conGoogle: sesion.conGoogle }
+      : null;
   }
 
   async revocar(sesionId: string) {

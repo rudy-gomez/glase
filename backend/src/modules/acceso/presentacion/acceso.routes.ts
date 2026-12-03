@@ -6,6 +6,7 @@ import type { CerrarSesion } from "../aplicacion/cerrar-sesion";
 import type { ConsultarPersonal } from "../aplicacion/consultar-personal";
 import type { EditarEmpleado } from "../aplicacion/editar-empleado";
 import type { IniciarSesion } from "../aplicacion/iniciar-sesion";
+import type { IniciarSesionGoogle } from "../aplicacion/iniciar-sesion-google";
 import type { ProgramarTurno } from "../aplicacion/programar-turno";
 import type { UsuarioConAcceso } from "../aplicacion/puertos";
 import type { RegistrarEmpleado } from "../aplicacion/registrar-empleado";
@@ -20,6 +21,7 @@ import {
 import {
   esquemaCambioPassword,
   esquemaEdicionEmpleado,
+  esquemaGoogle,
   esquemaListaPersonal,
   esquemaListaTurnos,
   esquemaLogin,
@@ -29,6 +31,9 @@ import {
 
 export interface CasosDeUsoAcceso {
   iniciarSesion: IniciarSesion;
+  iniciarSesionGoogle: IniciarSesionGoogle;
+  /** ID de cliente de Google; null si el ingreso con Google no está habilitado. */
+  googleClientId: string | null;
   cerrarSesion: CerrarSesion;
   cambiarPassword: CambiarPassword;
   registrarEmpleado: RegistrarEmpleado;
@@ -66,6 +71,23 @@ export function crearRutasAcceso(casos: CasosDeUsoAcceso, seguridad: Seguridad, 
       const { token } = await casos.iniciarSesion.ejecutar(entrada);
 
       // Se responde con la misma vista que /auth/me (incluye las sucursales del administrador).
+      const sesion = await seguridad.resolverSesion.ejecutar(token);
+
+      res.cookie(COOKIE_SESION, token, opcionesCookie(produccion));
+      res.json(aRespuestaSesion(sesion.usuario));
+    }),
+  );
+
+  // CA-11.6 · Ingresar con Google: la interfaz pide primero el ID de cliente.
+  router.get("/auth/google", (_req, res) => {
+    res.json({ clientId: casos.googleClientId });
+  });
+
+  router.post(
+    "/auth/google",
+    manejar(async (req, res) => {
+      const { credencial } = validar(esquemaGoogle, req.body);
+      const { token } = await casos.iniciarSesionGoogle.ejecutar(credencial);
       const sesion = await seguridad.resolverSesion.ejecutar(token);
 
       res.cookie(COOKIE_SESION, token, opcionesCookie(produccion));
