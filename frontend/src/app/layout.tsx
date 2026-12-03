@@ -9,7 +9,10 @@ export const metadata: Metadata = {
   applicationName: "Glasé",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/iconos/icono.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/iconos/icono.svg", type: "image/svg+xml" },
+    ],
     apple: "/iconos/apple-touch-icon.png",
   },
   appleWebApp: { capable: true, title: "Glasé", statusBarStyle: "default" },
