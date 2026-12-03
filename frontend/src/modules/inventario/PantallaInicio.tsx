@@ -575,6 +575,8 @@ const VERBO = {
   MERMA: "registró merma de",
   AJUSTE: "ajustó",
   BAJA_VENCIMIENTO: "dio de baja",
+  VENTA: "vendió",
+  ANULACION_VENTA: "anuló la venta de",
 } as const;
 
 /** Un movimiento contado como una frase: quién hizo qué, cuánto y por qué. */

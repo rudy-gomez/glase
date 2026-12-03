@@ -2,7 +2,7 @@ import { api, type Lista, type Pagina } from "@/shared/api/cliente";
 
 export type EstadoExistencia = "NORMAL" | "BAJO_MINIMO" | "AGOTADO";
 export type EstadoLote = "VIGENTE" | "POR_VENCER" | "VENCIDO" | "SIN_VENCIMIENTO";
-export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO";
+export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO" | "VENTA" | "ANULACION_VENTA";
 export type OrdenExistencias = "nombre" | "disponible" | "vencimiento";
 
 export interface Existencia {
@@ -127,4 +127,6 @@ export const TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
   MERMA: "Merma",
   AJUSTE: "Ajuste",
   BAJA_VENCIMIENTO: "Baja por vencimiento",
+  VENTA: "Venta",
+  ANULACION_VENTA: "Venta anulada",
 };
