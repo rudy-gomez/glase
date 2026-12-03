@@ -435,7 +435,7 @@ function Cobro({
                     onClick={() => setPagos((p) => p.map((x, i) => (i === indice ? { ...x, metodo: metodo.valor } : x)))}
                     className={`presionable rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset ${
                       pago.metodo === metodo.valor
-                        ? "bg-chocolate-900 text-crema ring-chocolate-900"
+                        ? "bg-hoja-800 text-crema ring-hoja-800"
                         : "bg-superficie text-chocolate-800 ring-chocolate-200"
                     }`}
                   >

@@ -298,7 +298,7 @@ export function FormularioProducto({
                   type="button"
                   onClick={() => setEscaneando(true)}
                   aria-label="Escanear código"
-                  className="grid size-9 place-items-center rounded-[10px] bg-chocolate-900 text-crema"
+                  className="grid size-9 place-items-center rounded-[10px] bg-hoja-800 text-crema"
                 >
                   <ScanBarcode className="size-[18px]" />
                 </button>

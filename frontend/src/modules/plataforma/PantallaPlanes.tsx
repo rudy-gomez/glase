@@ -54,7 +54,7 @@ export function PantallaPlanes() {
             return (
               <article
                 key={plan.id}
-                className={`flex flex-col rounded-[var(--radius-panel)] p-6 ring-1 ring-inset ${destacado ? "bg-chocolate-900 text-crema ring-chocolate-900" : "bg-superficie shadow-[var(--shadow-panel)] ring-chocolate-100"} ${plan.activo ? "" : "opacity-60"}`}
+                className={`flex flex-col rounded-[var(--radius-panel)] p-6 ring-1 ring-inset ${destacado ? "superficie-hoja ring-hoja-800" : "bg-superficie shadow-[var(--shadow-panel)] ring-chocolate-100"} ${plan.activo ? "" : "opacity-60"}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="text-xl font-semibold">{plan.nombre}</h2>

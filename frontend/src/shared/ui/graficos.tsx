@@ -7,10 +7,10 @@ import type { ReactNode } from "react";
  * Son los mismos tonos del tema (globals.css).
  */
 export const COLOR = {
-  chocolate: "#2a140d",
-  chocolateSuave: "#8a6556",
-  rejilla: "#efe8e5",
-  cereza: "#cf2148",
+  chocolate: "#1b4636",
+  chocolateSuave: "#67736c",
+  rejilla: "#ebe8e1",
+  cereza: "#d26a32",
   pistacho: "#2e9a6b",
   caramelo: "#e08a1e",
   arandano: "#4b58c4",
@@ -36,7 +36,7 @@ export function CajaTooltip({
   pie?: ReactNode;
 }) {
   return (
-    <div className="min-w-44 rounded-xl bg-chocolate-900 px-3.5 py-3 text-sm text-crema shadow-[var(--shadow-flotante)]">
+    <div className="min-w-44 rounded-xl bg-hoja-800 px-3.5 py-3 text-sm text-crema shadow-[var(--shadow-flotante)]">
       <p className="mb-2 font-semibold first-letter:uppercase">{titulo}</p>
       <ul className="flex flex-col gap-1">
         {filas.map((fila) => (

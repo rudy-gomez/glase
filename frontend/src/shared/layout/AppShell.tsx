@@ -82,7 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
           <path
             d="M62 48c5-7 11-7 16 0-5 8-11 8-16 0Zm13-11c4-5 9-5 13 0-4 6-9 6-13 0Z"
-            fill="#f7b8c5"
+            fill="#f3cfb5"
             opacity=".8"
           />
         </svg>
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="zona-segura-abajo fixed inset-x-0 bottom-0 z-40 px-3 pb-3 lg:hidden"
         aria-label="Secciones"
       >
-        <div className="mx-auto flex h-[68px] max-w-md items-center justify-around rounded-[24px] bg-chocolate-900 px-1.5 shadow-[var(--shadow-flotante)]">
+        <div className="mx-auto flex h-[68px] max-w-md items-center justify-around rounded-[24px] bg-hoja-800 px-1.5 shadow-[var(--shadow-flotante)]">
           {izquierda.map((enlace) => (
             <EnlaceBarra key={enlace.ruta} enlace={enlace} activo={activo(enlace.ruta)} />
           ))}

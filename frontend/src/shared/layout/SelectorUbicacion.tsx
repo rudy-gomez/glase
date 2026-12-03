@@ -59,7 +59,7 @@ export function SelectorUbicacion({ variante }: { variante: "barra" | "compacto"
                   }}
                   className={`presionable flex w-full items-center gap-3 rounded-2xl p-4 text-left ring-1 transition-colors ring-inset ${elegida ? "bg-cereza-50 ring-cereza-200" : "ring-chocolate-100 hover:bg-harina"}`}
                 >
-                  <span className="grid size-10 place-items-center rounded-xl bg-chocolate-900 text-crema">
+                  <span className="grid size-10 place-items-center rounded-xl bg-hoja-800 text-crema">
                     <IconoOpcion className="size-5" />
                   </span>
                   <span className="flex-1">

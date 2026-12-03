@@ -66,7 +66,7 @@ export function Buscador({
           onClick={alEscanear}
           aria-label="Escanear código de barras"
           title="Escanear código de barras"
-          className="presionable grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] bg-chocolate-900 text-crema hover:bg-chocolate-800"
+          className="presionable grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] bg-hoja-800 text-crema hover:bg-hoja-700"
         >
           <ScanBarcode className="size-5" />
         </button>

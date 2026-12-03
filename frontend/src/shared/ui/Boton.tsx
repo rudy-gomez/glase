@@ -8,7 +8,7 @@ type Tamano = "sm" | "md" | "lg" | "icono";
 
 const VARIANTES: Record<Variante, string> = {
   principal: "bg-cereza-600 text-white shadow-[var(--shadow-cereza)] hover:bg-cereza-700",
-  oscuro: "bg-chocolate-900 text-crema hover:bg-chocolate-800",
+  oscuro: "bg-hoja-800 text-crema hover:bg-hoja-700",
   secundario: "bg-superficie text-chocolate-900 ring-1 ring-chocolate-200 ring-inset hover:bg-harina",
   fantasma: "text-chocolate-800 hover:bg-chocolate-100",
   peligro: "bg-cereza-50 text-cereza-700 ring-1 ring-cereza-200 ring-inset hover:bg-cereza-100",

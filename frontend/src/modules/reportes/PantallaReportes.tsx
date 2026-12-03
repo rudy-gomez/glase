@@ -49,7 +49,7 @@ export function PantallaReportes() {
         acciones={
           <a
             href={reportesApi.urlExcel(filtro)}
-            className="presionable inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-chocolate-900 px-4 font-semibold text-crema hover:bg-chocolate-800"
+            className="presionable inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-hoja-800 px-4 font-semibold text-crema hover:bg-hoja-700"
           >
             <Download className="size-[18px]" />
             Exportar a Excel
@@ -102,7 +102,7 @@ export function PantallaReportes() {
         {/* En el celular las acciones del encabezado no se muestran: el botón va aquí. */}
         <a
           href={reportesApi.urlExcel(filtro)}
-          className="presionable inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-chocolate-900 px-4 font-semibold text-crema lg:hidden"
+          className="presionable inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-hoja-800 px-4 font-semibold text-crema lg:hidden"
         >
           <Download className="size-[18px]" />
           Exportar a Excel
@@ -148,10 +148,13 @@ function ContenidoReporte({ reporte }: { reporte: Reporte }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Banda de chocolate con los cuatro indicadores del periodo. */}
-      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] bg-chocolate-800 shadow-[var(--shadow-panel)] md:grid-cols-4">
-        {indicadores.map((indicador) => (
-          <div key={indicador.nombre} className="bg-chocolate-900 p-5 text-crema">
+      {/* Banda verde con los cuatro indicadores del periodo. */}
+      <section className="superficie-hoja grid grid-cols-2 overflow-hidden rounded-[var(--radius-panel)] shadow-[var(--shadow-panel)] md:grid-cols-4">
+        {indicadores.map((indicador, i) => (
+          <div
+            key={indicador.nombre}
+            className={`p-5 text-crema ${i > 0 ? "md:border-l md:border-white/10" : ""} ${i % 2 === 1 ? "max-md:border-l max-md:border-white/10" : ""} ${i > 1 ? "max-md:border-t max-md:border-white/10" : ""}`}
+          >
             <p className="text-sm text-crema/65">{indicador.nombre}</p>
             <p className="mt-1 font-display text-2xl font-bold lg:text-3xl">
               <CifraAnimada valor={indicador.valor} formato={indicador.formato} />

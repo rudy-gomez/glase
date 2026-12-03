@@ -196,7 +196,7 @@ export function FormularioMovimiento({
                     role="radio"
                     aria-checked={activo}
                     onClick={() => setTipo(opcion)}
-                    className={`presionable flex flex-col items-start gap-2 rounded-2xl p-3 text-left ring-1 transition-colors ring-inset ${activo ? "bg-chocolate-900 text-crema ring-chocolate-900" : "ring-chocolate-200 hover:bg-harina"}`}
+                    className={`presionable flex flex-col items-start gap-2 rounded-2xl p-3 text-left ring-1 transition-colors ring-inset ${activo ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200 hover:bg-harina"}`}
                   >
                     <Icono className={`size-5 ${activo ? "text-cereza-500" : "text-chocolate-500"}`} />
                     <span>
@@ -261,7 +261,7 @@ export function FormularioMovimiento({
                   type="button"
                   onClick={() => setEscaneando(true)}
                   aria-label="Escanear código de barras"
-                  className="presionable grid size-12 place-items-center rounded-[var(--radius-control)] bg-chocolate-900 text-crema"
+                  className="presionable grid size-12 place-items-center rounded-[var(--radius-control)] bg-hoja-800 text-crema"
                 >
                   <ScanBarcode className="size-5" />
                 </button>
@@ -312,7 +312,7 @@ export function FormularioMovimiento({
                       role="radio"
                       aria-checked={sumar === opcion.valor}
                       onClick={() => setSumar(opcion.valor)}
-                      className={`presionable h-11 rounded-[var(--radius-control)] text-sm font-semibold ring-1 transition-colors ring-inset ${sumar === opcion.valor ? "bg-chocolate-900 text-crema ring-chocolate-900" : "ring-chocolate-200"}`}
+                      className={`presionable h-11 rounded-[var(--radius-control)] text-sm font-semibold ring-1 transition-colors ring-inset ${sumar === opcion.valor ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200"}`}
                     >
                       {opcion.texto}
                     </button>
@@ -359,7 +359,7 @@ export function FormularioMovimiento({
                       key={sugerido}
                       type="button"
                       onClick={() => setMotivo(sugerido)}
-                      className={`presionable rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors ring-inset ${motivo === sugerido ? "bg-chocolate-900 text-crema ring-chocolate-900" : "text-chocolate-700 ring-chocolate-200"}`}
+                      className={`presionable rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors ring-inset ${motivo === sugerido ? "bg-hoja-800 text-crema ring-hoja-800" : "text-chocolate-700 ring-chocolate-200"}`}
                     >
                       {sugerido}
                     </button>

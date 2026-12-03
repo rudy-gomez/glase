@@ -269,7 +269,7 @@ function SesionAbierta({
     <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
       <div className="flex min-w-0 flex-col gap-6">
         {/* Banda oscura: lo que debería haber en el cajón ahora mismo. */}
-        <section className="rounded-[var(--radius-panel)] bg-chocolate-900 p-6 text-crema shadow-[var(--shadow-panel)]">
+        <section className="superficie-hoja rounded-[var(--radius-panel)] p-6 shadow-[var(--shadow-panel)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm text-crema/70">

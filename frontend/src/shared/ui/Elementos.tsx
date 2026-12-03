@@ -15,7 +15,7 @@ const TONOS: Record<Tono, string> = {
   aviso: "bg-caramelo-100 text-caramelo-700",
   alerta: "bg-cereza-100 text-cereza-700",
   info: "bg-arandano-100 text-arandano-600",
-  oscuro: "bg-chocolate-900 text-crema",
+  oscuro: "bg-hoja-800 text-crema",
 };
 
 export function Insignia({
@@ -220,7 +220,7 @@ export function Paginacion({
                 type="button"
                 aria-current={p === pagina ? "page" : undefined}
                 onClick={() => alCambiar(p)}
-                className={`${boton} cifra ${p === pagina ? "bg-chocolate-900 text-crema" : "text-chocolate-700 hover:bg-chocolate-100"}`}
+                className={`${boton} cifra ${p === pagina ? "bg-hoja-800 text-crema" : "text-chocolate-700 hover:bg-chocolate-100"}`}
               >
                 {p}
               </button>
@@ -275,7 +275,7 @@ export function Filtros<T extends string>({ opciones, valor, alCambiar, id, etiq
             {activo && (
               <motion.span
                 layoutId={`filtro-${id}`}
-                className="absolute inset-0 rounded-full bg-chocolate-900"
+                className="absolute inset-0 rounded-full bg-hoja-800"
                 transition={{ type: "spring", duration: 0.35, bounce: 0.15 }}
               />
             )}

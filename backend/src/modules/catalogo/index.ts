@@ -7,6 +7,7 @@ import type { Seguridad } from "../acceso";
 import { BuscarProductos } from "./aplicacion/buscar-productos";
 import { EditarProducto } from "./aplicacion/editar-producto";
 import type { AlmacenImagenes, Producto } from "./aplicacion/puertos";
+export { ImagenesAzure } from "./infraestructura/imagenes-azure";
 import { RegistrarCategoria, RegistrarProducto } from "./aplicacion/registrar-producto";
 import { ObtenerFoto, SubirFoto } from "./aplicacion/subir-foto";
 import { CacheMemoria } from "../../shared/cache/cache-memoria";

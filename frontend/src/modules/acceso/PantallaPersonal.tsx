@@ -257,7 +257,7 @@ function SemanaTurnos({ version, alCambiar }: { version: number; alCambiar: () =
                 type="button"
                 aria-pressed={elegido}
                 onClick={() => setDia(fecha)}
-                className={`presionable flex w-14 shrink-0 flex-col items-center rounded-2xl py-2.5 ring-1 transition-colors ring-inset ${elegido ? "bg-chocolate-900 text-crema ring-chocolate-900" : "bg-superficie ring-chocolate-100"}`}
+                className={`presionable flex w-14 shrink-0 flex-col items-center rounded-2xl py-2.5 ring-1 transition-colors ring-inset ${elegido ? "bg-hoja-800 text-crema ring-hoja-800" : "bg-superficie ring-chocolate-100"}`}
               >
                 <span className={`text-xs font-medium ${elegido ? "text-crema/70" : "text-chocolate-500"}`}>
                   {nombreDia.format(fechaUtc)}
@@ -395,7 +395,7 @@ function ProgramarTurno({
                 setInicio(atajo.inicio);
                 setFin(atajo.fin);
               }}
-              className={`presionable h-9 rounded-full px-4 text-[13px] font-semibold ring-1 transition-colors ring-inset ${inicio === atajo.inicio && fin === atajo.fin ? "bg-chocolate-900 text-crema ring-chocolate-900" : "ring-chocolate-200"}`}
+              className={`presionable h-9 rounded-full px-4 text-[13px] font-semibold ring-1 transition-colors ring-inset ${inicio === atajo.inicio && fin === atajo.fin ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200"}`}
             >
               {atajo.texto} · {atajo.inicio}–{atajo.fin}
             </button>

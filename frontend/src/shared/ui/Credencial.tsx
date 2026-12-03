@@ -28,7 +28,7 @@ export function MostrarCredencial({ credencial, alCerrar }: PropsCredencial) {
     >
       {credencial && (
         <div className="flex flex-col gap-4">
-          <div className="rounded-[var(--radius-panel)] bg-chocolate-900 p-6 text-center text-crema">
+          <div className="rounded-[var(--radius-panel)] bg-hoja-800 p-6 text-center text-crema">
             <KeyRound className="mx-auto size-6 text-cereza-500" />
             <p className="mt-3 text-sm text-crema/70">{credencial.email}</p>
             <p className="mt-2 font-mono text-[26px] font-semibold tracking-wider">{credencial.clave}</p>

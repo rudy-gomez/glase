@@ -2,7 +2,7 @@
 // Guarda la interfaz para que abra rápido como app; los datos siempre vienen de la API
 // (RC05: confirmar operaciones requiere conexión).
 
-const CACHE = "glase-v3";
+const CACHE = "glase-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 
