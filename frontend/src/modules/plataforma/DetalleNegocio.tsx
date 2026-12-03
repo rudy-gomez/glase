@@ -83,22 +83,22 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
       ) : (
         <div className="flex flex-col gap-7">
           {/* Suscripción */}
-          <section className="superficie-hoja rounded-[var(--radius-panel)] p-5">
+          <section className="superficie-calida shadow-[var(--shadow-panel)] rounded-[var(--radius-panel)] p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm text-crema/60">Plan {n.plan?.nombre ?? "sin asignar"}</p>
+                <p className="text-sm text-chocolate-500">Plan {n.plan?.nombre ?? "sin asignar"}</p>
                 <p className="mt-1 font-display text-3xl font-semibold">
                   {n.plan ? formatoSoles(n.plan.precioMensual) : "—"}
-                  <span className="text-base font-normal text-crema/60"> /mes</span>
+                  <span className="text-base font-normal text-chocolate-500"> /mes</span>
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-sm text-crema/60">Vigente hasta</p>
+                <p className="text-sm text-chocolate-500">Vigente hasta</p>
                 <p className="mt-1 font-semibold">
                   {n.suscripcionVence ? formatoFecha(n.suscripcionVence) : "—"}
                 </p>
                 <p
-                  className={`text-sm ${n.diasRestantes !== null && n.diasRestantes < 0 ? "text-cereza-500" : "text-crema/60"}`}
+                  className={`text-sm ${n.diasRestantes !== null && n.diasRestantes < 0 ? "text-cereza-500" : "text-chocolate-500"}`}
                 >
                   {textoRenovacion(n.diasRestantes)}
                 </p>

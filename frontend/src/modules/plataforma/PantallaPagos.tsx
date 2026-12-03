@@ -1,20 +1,22 @@
 "use client";
 
-import { Receipt } from "lucide-react";
+import { CalendarRange, Hash, LineChart as IconoLinea, Receipt, Wallet } from "lucide-react";
 import { useState } from "react";
 import { fechaLima, formatoFecha, formatoSoles } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
 import { SelectorCompacto } from "@/shared/ui/Campos";
+import { CabeceraModulo, TarjetaCifra } from "@/shared/ui/CabeceraModulo";
 import {
-  Encabezado,
+  Esqueleto,
   EstadoVacio,
-  Insignia,
   ListaEsqueleto,
   Paginacion,
   Seccion,
   tabla,
 } from "@/shared/ui/Elementos";
+import { IconoMetodo } from "@/shared/ui/MetodosPago";
 import { plataformaApi, TEXTO_METODO } from "./api";
+import { GraficoIngresos, Tarjeta } from "./PantallaPanel";
 
 type Periodo = "mes" | "anterior" | "90" | "todo";
 
@@ -48,15 +50,61 @@ export function PantallaPagos() {
   );
 
   const lista = pagos.datos;
+  const resumen = useConsulta(() => plataformaApi.resumen(), []);
+  const textoPeriodo = {
+    mes: "este mes",
+    anterior: "el mes anterior",
+    "90": "los últimos 90 días",
+    todo: "todo el historial",
+  }[periodo];
 
   return (
     <>
-      <Encabezado
+      <CabeceraModulo
+        icono={<Receipt />}
         titulo="Pagos"
         subtitulo="Pagos de suscripción que registraste. Glasé no cobra automáticamente: cada pago se registra al recibirlo."
-      />
+      >
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
+          <TarjetaCifra
+            icono={<Wallet />}
+            tono="bg-pistacho-100 text-pistacho-700"
+            titulo="Total cobrado"
+            valor={lista ? formatoSoles(lista.montoTotal) : "…"}
+            detalle={`en ${textoPeriodo}`}
+          />
+          <TarjetaCifra
+            icono={<Hash />}
+            tono="bg-arandano-100 text-arandano-600"
+            titulo="Pagos registrados"
+            valor={lista ? lista.total : "…"}
+            detalle={`en ${textoPeriodo}`}
+          />
+          <TarjetaCifra
+            icono={<CalendarRange />}
+            tono="bg-caramelo-100 text-caramelo-700"
+            titulo="Pago promedio"
+            valor={lista ? formatoSoles(lista.total ? lista.montoTotal / lista.total : 0) : "…"}
+            detalle="por cada pago registrado"
+          />
+        </div>
+      </CabeceraModulo>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">
+      <Tarjeta
+        className="mb-5"
+        icono={<IconoLinea />}
+        tono="bg-cereza-100 text-cereza-700"
+        titulo="Ingresos por mes"
+        descripcion="Todos los pagos registrados, por mes de pago."
+      >
+        {resumen.datos ? (
+          <GraficoIngresos porMes={resumen.datos.ingresos.porMes} alto="h-52" />
+        ) : (
+          <Esqueleto className="h-64" />
+        )}
+      </Tarjeta>
+
+      <div className="mb-4 grid gap-3 rounded-2xl bg-superficie p-3 shadow-[0_12px_30px_-24px_rgb(60_30_10/0.45)] ring-1 ring-chocolate-100 sm:grid-cols-2 lg:flex lg:items-center">
         <SelectorCompacto
           etiqueta="Periodo"
           value={periodo}
@@ -107,6 +155,7 @@ export function PantallaPagos() {
             <ul className="divide-y divide-chocolate-100 lg:hidden">
               {lista.datos.map((pago) => (
                 <li key={pago.id} className="flex items-center gap-3 px-4 py-3">
+                  <IconoMetodo metodo={pago.metodo} className="size-9" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{pago.negocio.nombre}</p>
                     <p className="text-sm text-chocolate-500">
@@ -151,13 +200,18 @@ export function PantallaPagos() {
                         </span>
                       </td>
                       <td>
-                        <Insignia>{TEXTO_METODO[pago.metodo]}</Insignia>
-                        {pago.referencia && (
-                          <p className="mt-1 text-xs text-chocolate-500">{pago.referencia}</p>
-                        )}
+                        <div className="flex items-center gap-2.5">
+                          <IconoMetodo metodo={pago.metodo} className="size-8" />
+                          <div>
+                            <p className="text-sm font-medium">{TEXTO_METODO[pago.metodo]}</p>
+                            {pago.referencia && <p className="text-xs text-chocolate-500">{pago.referencia}</p>}
+                          </div>
+                        </div>
                       </td>
                       <td className="text-chocolate-700">{pago.registradoPor}</td>
-                      <td className="cifra text-right font-semibold">{formatoSoles(pago.monto)}</td>
+                      <td className="cifra text-right font-semibold text-pistacho-700">
+                        +{formatoSoles(pago.monto)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
