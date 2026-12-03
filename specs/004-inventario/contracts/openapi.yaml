@@ -304,6 +304,7 @@ components:
         id: { type: string, format: uuid }
         operacionId: { type: string, format: uuid }
         tipo: { type: string, enum: [INGRESO, MERMA, AJUSTE, BAJA_VENCIMIENTO, VENTA, ANULACION_VENTA] }
+        productoId: { type: string, format: uuid }
         producto: { type: string }
         ubicacion: { type: string }
         cantidad: { type: integer, example: -2 }

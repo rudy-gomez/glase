@@ -31,6 +31,7 @@ function aMovimiento(fila: FilaMovimiento): MovimientoDetalle {
     id: fila.id,
     operacionId: fila.operacionId,
     tipo: fila.tipo,
+    productoId: fila.productoId,
     producto: fila.producto.nombre,
     ubicacion: fila.ubicacion.nombre,
     cantidad: fila.cantidad,
@@ -204,7 +205,7 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
 
     const filas = await this.db.$queryRaw<FilaExistencia[]>`
       WITH saldo AS (${this.saldos(negocioId, ubicacionId, hoy)})
-      SELECT p.id, p.nombre, c.nombre AS categoria, p.unidad::text AS unidad, p."codigoBarras",
+      SELECT p.id, p.nombre, c.nombre AS categoria, COALESCE(p."unidadNombre", p.unidad::text) AS unidad, p."codigoBarras",
              (p."fotoKey" IS NOT NULL) AS "tieneFoto", p."stockMinimo",
              COALESCE(s.existencia, 0) AS existencia,
              COALESCE(s.vencido, 0) AS vencido,

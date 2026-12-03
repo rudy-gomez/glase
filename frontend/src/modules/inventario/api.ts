@@ -37,6 +37,7 @@ export interface Movimiento {
   id: string;
   operacionId: string;
   tipo: TipoMovimiento;
+  productoId: string;
   producto: string;
   ubicacion: string;
   cantidad: number;

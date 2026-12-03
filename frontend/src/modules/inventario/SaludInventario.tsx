@@ -29,16 +29,16 @@ export function SaludInventario({ resumen }: { resumen: Resumen }) {
   const sano = resumen.productos > 0 ? Math.round((resumen.normales / resumen.productos) * 100) : 0;
 
   return (
-    <div className="flex flex-col items-center gap-2 sm:flex-row xl:flex-col 2xl:flex-row">
-      <div className="relative size-32 shrink-0">
+    <div className="flex h-full flex-col items-center justify-center gap-4 sm:flex-row xl:flex-col">
+      <div className="relative mx-auto size-40 shrink-0">
         <ResponsiveContainer>
           <PieChart>
             <Pie
               data={partes.filter((p) => p.valor > 0)}
               dataKey="valor"
               nameKey="nombre"
-              innerRadius={42}
-              outerRadius={60}
+              innerRadius={54}
+              outerRadius={78}
               paddingAngle={2}
               cornerRadius={4}
               stroke="none"
@@ -66,10 +66,10 @@ export function SaludInventario({ resumen }: { resumen: Resumen }) {
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
-            <p className="font-display text-[26px] leading-none font-semibold">
+            <p className="font-display text-[30px] leading-none font-semibold">
               <CifraAnimada valor={sano} />%
             </p>
-            <p className="mt-0.5 text-[11px] text-chocolate-500">en buen nivel</p>
+            <p className="mt-1 text-[11px] text-chocolate-500">Stock óptimo</p>
           </div>
         </div>
       </div>
@@ -79,7 +79,7 @@ export function SaludInventario({ resumen }: { resumen: Resumen }) {
           <li key={parte.nombre}>
             <Link
               href={`/inventario/?vista=${parte.vista}`}
-              className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-harina"
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-harina"
             >
               <span className="size-2.5 rounded-full" style={{ background: parte.color }} />
               <span className="flex-1 text-[13px] leading-tight text-chocolate-700">{parte.nombre}</span>

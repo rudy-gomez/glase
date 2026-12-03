@@ -50,6 +50,7 @@ export interface MovimientoDetalle {
   id: string;
   operacionId: string;
   tipo: TipoMovimiento;
+  productoId: string;
   producto: string;
   ubicacion: string;
   cantidad: number;
