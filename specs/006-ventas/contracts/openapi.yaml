@@ -29,6 +29,51 @@ paths:
                         items: { $ref: "#/components/schemas/ProductoVenta" }
         "409": { $ref: "#/components/responses/ConflictoVenta" }
 
+  /ventas/excel:
+    get:
+      tags: [Ventas]
+      summary: Exportar a Excel las ventas que cumplen los filtros
+      description: >
+        Mismos filtros que el listado, sin paginar (máximo 5 000 ventas). Libro con las hojas
+        Ventas (filtros aplicados, indicadores, detalle y totales), Productos, Métodos de pago y Personal.
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+        - { name: usuarioId, in: query, schema: { type: string, format: uuid } }
+        - { name: metodo, in: query, schema: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] } }
+        - { name: buscar, in: query, schema: { type: string, maxLength: 60 } }
+        - { name: estado, in: query, schema: { type: string, enum: [CONFIRMADA, ANULADA] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Libro de Excel.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+
+  /ventas/cajeros:
+    get:
+      tags: [Ventas]
+      summary: Personal que registró ventas en las sucursales del usuario
+      description: Sirve para filtrar el historial por quién atendió.
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Lista ordenada por nombre.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        nombre: { type: string }
+
   /ventas:
     get:
       tags: [Ventas]
@@ -36,6 +81,8 @@ paths:
       parameters:
         - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
         - { name: usuarioId, in: query, schema: { type: string, format: uuid } }
+        - { name: metodo, in: query, description: Ventas con al menos un pago por este método., schema: { type: string, enum: [EFECTIVO, TARJETA, YAPE, PLIN, TRANSFERENCIA, OTRO] } }
+        - { name: buscar, in: query, description: Número de venta exacto o parte del nombre de quien atendió., schema: { type: string, maxLength: 60 } }
         - { name: estado, in: query, schema: { type: string, enum: [CONFIRMADA, ANULADA] } }
         - { name: desde, in: query, schema: { type: string, format: date } }
         - { name: hasta, in: query, schema: { type: string, format: date } }
@@ -202,6 +249,7 @@ components:
         creadaEn: { type: string, format: date-time }
         sucursal: { type: string }
         cajero: { type: string }
+        caja: { type: string, example: "Caja 1" }
         total: { type: number, example: 90 }
         metodos: { type: array, items: { type: string } }
         estado: { type: string, enum: [CONFIRMADA, ANULADA] }
@@ -211,7 +259,6 @@ components:
         - { $ref: "#/components/schemas/VentaResumen" }
         - type: object
           properties:
-            caja: { type: string, example: "Caja 1" }
             lineas: { type: array, items: { $ref: "#/components/schemas/LineaVenta" } }
             pagos: { type: array, items: { $ref: "#/components/schemas/PagoVenta" } }
             vuelto: { type: number, example: 10 }

@@ -113,13 +113,13 @@ export class EscriturasVentasPrisma implements EscriturasVentas {
 
 const conResumen = {
   sucursal: { select: { nombre: true } },
+  sesionCaja: { select: { caja: { select: { nombre: true } } } },
   usuario: { select: { nombre: true } },
   pagos: { select: { metodo: true, importe: true } },
 } satisfies Prisma.VentaInclude;
 
 const conDetalle = {
   ...conResumen,
-  sesionCaja: { select: { caja: { select: { nombre: true } } } },
   anuladaPor: { select: { nombre: true } },
   lineas: { orderBy: { nombre: "asc" } },
 } satisfies Prisma.VentaInclude;
@@ -134,6 +134,7 @@ const aResumen = (fila: FilaResumen): VentaResumen => ({
   sucursal: fila.sucursal.nombre,
   sucursalId: fila.sucursalId,
   cajero: fila.usuario.nombre,
+  caja: fila.sesionCaja.caja.nombre,
   total: aSoles(fila.total),
   metodos: [...new Set(fila.pagos.map((pago) => pago.metodo as MetodoPago))],
   estado: fila.estado,
@@ -141,7 +142,6 @@ const aResumen = (fila: FilaResumen): VentaResumen => ({
 
 const aDetalle = (fila: FilaDetalle): VentaDetalle => ({
   ...aResumen(fila),
-  caja: fila.sesionCaja.caja.nombre,
   vuelto: aSoles(fila.vuelto),
   lineas: fila.lineas.map((linea) => ({
     productoId: linea.productoId,
@@ -178,11 +178,35 @@ export class VentaRepositoryPrisma implements VentaRepository {
     return fila ? aDetalle(fila) : null;
   }
 
-  async listar(negocioId: string, filtro: FiltroVentas, paginacion: Paginacion) {
-    const where: Prisma.VentaWhereInput = {
+  async cajeros(negocioId: string, sucursalIds: string[] | undefined) {
+    const filas = await this.db.venta.findMany({
+      where: { negocioId, ...(sucursalIds && { sucursalId: { in: sucursalIds } }) },
+      distinct: ["usuarioId"],
+      select: { usuario: { select: { id: true, nombre: true } } },
+    });
+    return filas.map((fila) => fila.usuario).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }
+
+  async paraExportar(negocioId: string, filtro: FiltroVentas, limite: number) {
+    const filas = await this.db.venta.findMany({
+      where: this.donde(negocioId, filtro),
+      include: conDetalle,
+      orderBy: { creadaEn: "asc" },
+      take: limite,
+    });
+    return filas.map(aDetalle);
+  }
+
+  private donde(negocioId: string, filtro: FiltroVentas): Prisma.VentaWhereInput {
+    return {
       negocioId,
       usuarioId: filtro.usuarioId,
       estado: filtro.estado,
+      ...(filtro.metodo && { pagos: { some: { metodo: filtro.metodo as MetodoPago } } }),
+      ...(filtro.buscar &&
+        (/^\d+$/.test(filtro.buscar)
+          ? { numero: Number(filtro.buscar) }
+          : { usuario: { nombre: { contains: filtro.buscar, mode: "insensitive" as const } } })),
       ...(filtro.sucursalIds && { sucursalId: { in: filtro.sucursalIds } }),
       ...((filtro.desde || filtro.hasta) && {
         creadaEn: {
@@ -191,6 +215,10 @@ export class VentaRepositoryPrisma implements VentaRepository {
         },
       }),
     };
+  }
+
+  async listar(negocioId: string, filtro: FiltroVentas, paginacion: Paginacion) {
+    const where = this.donde(negocioId, filtro);
 
     const [filas, total] = await Promise.all([
       this.db.venta.findMany({ where, include: conResumen, orderBy: { creadaEn: "desc" }, ...rango(paginacion) }),

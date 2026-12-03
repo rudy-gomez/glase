@@ -2,11 +2,11 @@
 
 import { PackageOpen, SearchX } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { catalogoApi } from "@/modules/catalogo/api";
 import { Escaner } from "@/modules/catalogo/Escaner";
 import { FotoProducto } from "@/modules/catalogo/FotoProducto";
-import { formatoFecha, UNIDAD_CORTA } from "@/shared/formato";
+import { formatoFecha, unidadCorta } from "@/shared/formato";
 import { useConsulta, useDiferido } from "@/shared/hooks/useConsulta";
 import { useAccionRapida } from "@/shared/layout/accionRapida";
 import { useSesion } from "@/shared/sesion/SesionProvider";
@@ -45,6 +45,11 @@ export function VistaExistencias({ resumen }: { resumen?: Resumen }) {
 
   const estadoInicial = parametros.get("estado") as FiltroEstado | null;
   const [estado, setEstado] = useState<FiltroEstado>(estadoInicial ?? "");
+  // Las tarjetas del encabezado cambian el filtro a través de la dirección.
+  useEffect(() => {
+    setEstado(estadoInicial ?? "");
+    setPagina(1);
+  }, [estadoInicial]);
   const [buscar, setBuscar] = useState("");
   const [orden, setOrden] = useState<OrdenExistencias>("nombre");
   const [direccion, setDireccion] = useState<Direccion>("asc");
@@ -191,7 +196,7 @@ export function VistaExistencias({ resumen }: { resumen?: Resumen }) {
                       <p className="cifra font-display text-2xl leading-none font-semibold">
                         {fila.disponible}
                       </p>
-                      <p className="mt-1 text-xs text-chocolate-500">{UNIDAD_CORTA[fila.producto.unidad]}</p>
+                      <p className="mt-1 text-xs text-chocolate-500">{unidadCorta(fila.producto.unidad)}</p>
                     </div>
                   </button>
                 </li>
@@ -267,7 +272,7 @@ export function VistaExistencias({ resumen }: { resumen?: Resumen }) {
                       <td className="text-right">
                         <span className="cifra font-display text-xl font-semibold">{fila.disponible}</span>
                         <span className="ml-1 text-xs text-chocolate-500">
-                          {UNIDAD_CORTA[fila.producto.unidad]}
+                          {unidadCorta(fila.producto.unidad)}
                         </span>
                       </td>
                     </tr>

@@ -65,11 +65,17 @@ export interface UsuarioRepository {
   crear(datos: NuevoUsuario): Promise<Empleado>;
   listar(
     negocioId: string,
-    buscar: string | undefined,
+    filtro: FiltroPersonal,
     paginacion: Paginacion,
   ): Promise<{ datos: Empleado[]; total: number }>;
   buscarEmpleado(negocioId: string, id: string): Promise<Empleado | null>;
   actualizarEmpleado(negocioId: string, id: string, cambios: CambiosEmpleado): Promise<Empleado>;
+}
+
+export interface FiltroPersonal {
+  buscar?: string;
+  rol?: "ADMIN" | "EMPLEADO";
+  sucursalId?: string;
 }
 
 export interface SesionActiva {
@@ -110,8 +116,6 @@ export interface FiltroTurnos {
 
 export interface TurnoRepository {
   delEmpleadoEntre(usuarioId: string, inicio: Date, fin: Date): Promise<{ inicio: Date; fin: Date }[]>;
-  /** Si el empleado tiene un turno en curso en la sucursal en ese instante. */
-  vigente(usuarioId: string, sucursalId: string, instante: Date): Promise<boolean>;
   crear(datos: {
     negocioId: string;
     usuarioId: string;

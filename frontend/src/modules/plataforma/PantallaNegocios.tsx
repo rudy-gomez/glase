@@ -12,12 +12,11 @@ import { Boton } from "@/shared/ui/Boton";
 import { Buscador } from "@/shared/ui/Buscador";
 import { Campo, Selector, SelectorCompacto } from "@/shared/ui/Campos";
 import { MostrarCredencial } from "@/shared/ui/Credencial";
+import { CabeceraModulo, claseBotonBanda } from "@/shared/ui/CabeceraModulo";
 import {
-  Encabezado,
   EstadoVacio,
   Filtros,
   ListaEsqueleto,
-  Medidor,
   Seccion,
   tabla,
 } from "@/shared/ui/Elementos";
@@ -61,17 +60,18 @@ export function PantallaNegocios() {
 
   return (
     <>
-      <Encabezado
+      <CabeceraModulo
+        icono={<Building2 />}
         titulo="Negocios"
         subtitulo="Clientes del servicio: su plan, cuándo renuevan y cuánto usan."
         acciones={
-          <Boton icono={<Plus className="size-[18px]" />} onClick={() => setNuevo(true)}>
-            Nuevo negocio
-          </Boton>
+          <button type="button" onClick={() => setNuevo(true)} className={claseBotonBanda}>
+            <Plus className="size-5" /> Nuevo negocio
+          </button>
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3">
+      <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-superficie p-3 shadow-[0_12px_30px_-24px_rgb(60_30_10/0.45)] ring-1 ring-chocolate-100">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <Buscador
             valor={buscar}
@@ -174,8 +174,8 @@ export function PantallaNegocios() {
                     <th scope="col">Suscripción</th>
                     <th scope="col">Vigente hasta</th>
                     <th scope="col">Último pago</th>
-                    <th scope="col" className="w-40">
-                      Sucursales
+                    <th scope="col" className="w-44">
+                      Uso del plan
                     </th>
                   </tr>
                 </thead>
@@ -184,8 +184,17 @@ export function PantallaNegocios() {
                     <tr key={n.id} onClick={() => setElegido(n.id)} className={tabla.fila}>
                       <td className={tabla.numero}>{i + 1}</td>
                       <td>
-                        <p className="font-medium">{n.nombre}</p>
-                        <p className="text-sm text-chocolate-500">{n.administrador?.email ?? "—"}</p>
+                        <div className="flex items-center gap-3">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cereza-100 font-display text-base font-semibold text-cereza-700">
+                            {n.nombre.charAt(0)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{n.nombre}</p>
+                            <p className="truncate text-sm text-chocolate-500">
+                              {n.administrador?.email ?? "Sin administrador"}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td>
                         {n.plan ? (
@@ -223,10 +232,10 @@ export function PantallaNegocios() {
                         )}
                       </td>
                       <td>
-                        <p className="cifra mb-1.5 text-sm">
-                          {n.sucursales} <span className="text-chocolate-500">de {n.limiteSucursales}</span>
-                        </p>
-                        <Medidor valor={n.sucursales} maximo={n.limiteSucursales} />
+                        <div className="flex flex-col gap-1.5">
+                          <Uso texto="Sucursales" valor={n.sucursales} maximo={n.limiteSucursales} />
+                          <Uso texto="Usuarios" valor={n.usuarios} maximo={n.limiteUsuarios} />
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -258,6 +267,28 @@ export function PantallaNegocios() {
       />
       <MostrarCredencial credencial={credencial} alCerrar={() => setCredencial(null)} />
     </>
+  );
+}
+
+/** Barra fina de uso: verde normal, ámbar si está cerca del límite. */
+function Uso({ texto, valor, maximo }: { texto: string; valor: number; maximo: number }) {
+  const porcentaje = maximo ? Math.min(100, (valor / maximo) * 100) : 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-xs">
+        <span className="text-chocolate-500">{texto}</span>
+        <span className="cifra font-semibold">
+          {valor}
+          <span className="font-normal text-chocolate-400">/{maximo}</span>
+        </span>
+      </div>
+      <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-chocolate-100">
+        <div
+          className={`h-full rounded-full ${porcentaje >= 100 ? "bg-cereza-500" : porcentaje >= 80 ? "bg-caramelo-500" : "bg-pistacho-500"}`}
+          style={{ width: `${porcentaje}%` }}
+        />
+      </div>
+    </div>
   );
 }
 

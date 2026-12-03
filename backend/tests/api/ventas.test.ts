@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import ExcelJS from "exceljs";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { fechaEnLima, sumarDias } from "../../src/shared/dominio/fechas";
 import { type Escenario, ingresar, prepararEscenario, prisma } from "./entorno";
@@ -315,15 +316,6 @@ describe("API · Ventas · integridad (EQ-06, AC06)", () => {
     const adminA = await ingresar("admin@a.pe");
     await abrirCaja(adminA);
 
-    await prisma.turno.create({
-      data: {
-        negocioId: escenario.negocioA.id,
-        usuarioId: (await prisma.usuario.findUniqueOrThrow({ where: { email: "cajero@a.pe" } })).id,
-        sucursalId: escenario.negocioA.sucursalId,
-        inicio: new Date(Date.now() - 3_600_000),
-        fin: new Date(Date.now() + 3_600_000),
-      },
-    });
     const cajero = await ingresar("cajero@a.pe");
     await abrirCaja(cajero, escenario.negocioA.sucursalId, "Caja 2");
 
@@ -348,15 +340,6 @@ describe("API · Ventas · integridad (EQ-06, AC06)", () => {
       data: {
         permisos: { set: ["caja.operar", "ventas.registrar"] },
         sucursales: { create: [{ sucursalId: escenario.negocioA.otraSucursalId }] },
-      },
-    });
-    await prisma.turno.create({
-      data: {
-        negocioId: escenario.negocioA.id,
-        usuarioId: (await prisma.usuario.findUniqueOrThrow({ where: { email: "empleado@a.pe" } })).id,
-        sucursalId: escenario.negocioA.otraSucursalId,
-        inicio: new Date(Date.now() - 3_600_000),
-        fin: new Date(Date.now() + 3_600_000),
       },
     });
     const empleado = await ingresar("empleado@a.pe");
@@ -480,6 +463,39 @@ describe("API · Ventas · consultas y aislamiento", () => {
     const todas = await adminA.get(`/api/v1/ventas?desde=${hoy()}&hasta=${hoy()}`);
     expect(todas.body.total).toBe(2);
     expect(todas.body.datos[0].numero).toBe(2);
+
+    const conPlin = await adminA.get("/api/v1/ventas?metodo=PLIN");
+    expect(conPlin.body.datos.map((v: { id: string }) => v.id)).toEqual([venta.id]);
+
+    const porNumero = await adminA.get("/api/v1/ventas?buscar=2");
+    expect(porNumero.body.datos.map((v: { numero: number }) => v.numero)).toEqual([2]);
+    expect(porNumero.body.datos[0].caja).toEqual(expect.any(String));
+
+    const cajeros = await adminA.get("/api/v1/ventas/cajeros");
+    expect(cajeros.body.datos).toHaveLength(1);
+    const porCajero = await adminA.get(`/api/v1/ventas?usuarioId=${cajeros.body.datos[0].id}`);
+    expect(porCajero.body.total).toBe(2);
+    const porNombre = await adminA.get(`/api/v1/ventas?buscar=${encodeURIComponent(cajeros.body.datos[0].nombre.slice(0, 3))}`);
+    expect(porNombre.body.total).toBe(2);
+
+    const excel = await adminA
+      .get(`/api/v1/ventas/excel?metodo=PLIN&desde=${hoy()}&hasta=${hoy()}`)
+      .buffer(true)
+      .parse((res, listo) => {
+        const partes: Buffer[] = [];
+        res.on("data", (parte: Buffer) => partes.push(parte));
+        res.on("end", () => listo(null, Buffer.concat(partes)));
+      });
+    expect(excel.status).toBe(200);
+    expect(excel.headers["content-disposition"]).toContain(".xlsx");
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(excel.body);
+    expect(libro.worksheets.map((hoja) => hoja.name)).toEqual(["Ventas", "Productos", "Métodos de pago", "Personal"]);
+    const hojaVentas = libro.getWorksheet("Ventas")!;
+    const valores: unknown[] = [];
+    hojaVentas.eachRow((fila) => valores.push(...(fila.values as unknown[])));
+    expect(valores).toContain("Plin");
+    expect(valores).toContain("Anulada");
 
     const anuladas = await adminA.get("/api/v1/ventas?estado=ANULADA");
     expect(anuladas.body.datos.map((v: { id: string }) => v.id)).toEqual([venta.id]);

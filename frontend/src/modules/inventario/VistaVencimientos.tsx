@@ -1,7 +1,17 @@
 "use client";
 
-import { CalendarCheck, Trash2 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarX2,
+  ChevronDown,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
+import { FotoProducto } from "@/modules/catalogo/FotoProducto";
+import { CifraAnimada } from "@/shared/ui/Elementos";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { ErrorApi } from "@/shared/api/cliente";
 import { formatoFecha } from "@/shared/formato";
@@ -22,7 +32,7 @@ export function VistaVencimientos() {
   const { ubicacion, puede } = useSesion();
   const accion = useAccionRapida();
   const avisar = useAvisos();
-  const [plazo, setPlazo] = useState<Plazo>("3");
+  const [plazo, setPlazo] = useState<Plazo>("7");
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [dandoDeBaja, setDandoDeBaja] = useState(false);
   const [version, setVersion] = useState(0);
@@ -73,13 +83,68 @@ export function VistaVencimientos() {
     setDandoDeBaja(false);
   }
 
+  const listaPorVencer = porVencer.datos?.datos ?? [];
+  const hoy = listaPorVencer.filter((l) => l.diasParaVencer === 0);
+  const proximos = listaPorVencer.filter((l) => l.diasParaVencer !== 0);
+
+  const tarjetas = [
+    {
+      texto: "Vencidos",
+      detalle: "Fuera de venta",
+      valor: vencidos.datos ? listaVencidos.length : undefined,
+      icono: CalendarX2,
+      estilo: "bg-cereza-100 text-cereza-700",
+      fondo: "bg-cereza-50/80",
+    },
+    {
+      texto: "Vencen hoy",
+      detalle: "Véndelos primero",
+      valor: porVencer.datos ? hoy.length : undefined,
+      icono: TriangleAlert,
+      estilo: "bg-caramelo-100 text-caramelo-700",
+      fondo: "bg-caramelo-100/40",
+    },
+    {
+      texto: `Próximos ${plazo} días`,
+      detalle: "Lotes por vencer",
+      valor: porVencer.datos ? proximos.length : undefined,
+      icono: ShieldCheck,
+      estilo: "bg-pistacho-100 text-pistacho-700",
+      fondo: "bg-pistacho-100/40",
+    },
+  ];
+
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="flex flex-col gap-5">
+      <div className="grid gap-2.5 sm:grid-cols-3 lg:gap-3">
+        {tarjetas.map((t, i) => (
+          <motion.div
+            key={t.texto}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: i * 0.06 }}
+            className={`tarjeta flex items-center gap-3 p-4 ${t.fondo}`}
+          >
+            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${t.estilo}`}>
+              <t.icono className="size-5" />
+            </span>
+            <div>
+              <p className="text-[13px] font-semibold text-chocolate-700">{t.texto}</p>
+              <p className="cifra font-display text-[28px] leading-tight font-semibold">
+                {t.valor === undefined ? "—" : <CifraAnimada valor={t.valor} />}
+              </p>
+              <p className="text-[11px] text-chocolate-500">{t.detalle}</p>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+
       {/* ─────────────── Vencidos ─────────────── */}
-      <Seccion
+      <Grupo
         titulo="Vencidos"
-        descripcion="Ya no cuentan como disponibles. Dalos de baja para cerrar su historial."
-        sinRelleno
+        detalle="Ya no cuentan como disponibles. Dalos de baja para cerrar su historial."
+        cantidad={listaVencidos.length}
+        tono="alerta"
         accion={
           puedeBaja &&
           listaVencidos.length > 1 && (
@@ -103,22 +168,27 @@ export function VistaVencimientos() {
             texto="No hay lotes vencidos en esta ubicación."
           />
         ) : (
-          <ul className="mt-3 divide-y divide-chocolate-100">
-            {listaVencidos.map((lote) => (
-              <li key={lote.id} className="flex items-center gap-3 px-5 py-3 lg:px-6">
-                {puedeBaja && (
-                  <Casilla
-                    marcada={seleccion.has(lote.id)}
-                    alCambiar={() => alternar(lote.id)}
-                    etiqueta={`Seleccionar ${lote.producto}`}
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{lote.producto}</p>
-                  <p className="cifra text-sm text-chocolate-500">
-                    {lote.cantidad} und. · venció el {lote.vencimiento && formatoFecha(lote.vencimiento)}
-                  </p>
-                </div>
+          <ul className="divide-y divide-chocolate-100">
+            {listaVencidos.map((lote, i) => (
+              <FilaLote
+                key={lote.id}
+                lote={lote}
+                orden={i}
+                inicio={
+                  puedeBaja && (
+                    <Casilla
+                      marcada={seleccion.has(lote.id)}
+                      alCambiar={() => alternar(lote.id)}
+                      etiqueta={`Seleccionar ${lote.producto}`}
+                    />
+                  )
+                }
+                fecha={
+                  <span className="text-sm text-cereza-700">
+                    Venció: {lote.vencimiento && formatoFecha(lote.vencimiento)}
+                  </span>
+                }
+              >
                 {puedeBaja && (
                   <Boton
                     variante="peligro"
@@ -130,7 +200,7 @@ export function VistaVencimientos() {
                     Baja
                   </Boton>
                 )}
-              </li>
+              </FilaLote>
             ))}
           </ul>
         )}
@@ -143,7 +213,7 @@ export function VistaVencimientos() {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-3 border-t border-chocolate-100 bg-cereza-50 px-5 py-3 lg:px-6">
+              <div className="flex items-center justify-between gap-3 border-t border-chocolate-100 bg-cereza-50 px-5 py-3">
                 <p className="text-sm font-medium text-cereza-800">
                   {seleccion.size} {seleccion.size === 1 ? "lote seleccionado" : "lotes seleccionados"}
                 </p>
@@ -159,13 +229,32 @@ export function VistaVencimientos() {
             </motion.div>
           )}
         </AnimatePresence>
-      </Seccion>
+      </Grupo>
 
-      {/* ─────────────── Por vencer ─────────────── */}
-      <Seccion
+      {/* ─────────────── Vence hoy ─────────────── */}
+      {hoy.length > 0 && (
+        <Grupo titulo="Vence hoy" detalle="Véndelos primero." cantidad={hoy.length} tono="aviso">
+          <ul className="divide-y divide-chocolate-100">
+            {hoy.map((lote, i) => (
+              <FilaLote
+                key={lote.id}
+                lote={lote}
+                orden={i}
+                fecha={<span className="text-sm font-semibold text-caramelo-700">Vence: hoy</span>}
+              >
+                <InsigniaLote estado={lote.estado} dias={lote.diasParaVencer} />
+              </FilaLote>
+            ))}
+          </ul>
+        </Grupo>
+      )}
+
+      {/* ─────────────── Próximos ─────────────── */}
+      <Grupo
         titulo="Por vencer"
-        descripcion="Véndelos primero: así se descuentan solos al registrar salidas."
-        sinRelleno
+        detalle="Se venden primero: el sistema descuenta el lote más próximo."
+        cantidad={proximos.length}
+        tono="exito"
         accion={
           <Filtros
             id="plazo"
@@ -182,7 +271,7 @@ export function VistaVencimientos() {
       >
         {!porVencer.datos ? (
           <ListaEsqueleto filas={3} />
-        ) : porVencer.datos.datos.length === 0 ? (
+        ) : proximos.length === 0 ? (
           <EstadoVacio
             compacto
             icono={<CalendarCheck />}
@@ -190,27 +279,138 @@ export function VistaVencimientos() {
             texto={`Ningún lote vence en los próximos ${plazo} días.`}
           />
         ) : (
-          <ol className="mt-3 divide-y divide-chocolate-100">
-            {porVencer.datos.datos.map((lote) => (
-              <li key={lote.id} className="flex items-center gap-3 px-5 py-3 lg:px-6">
-                <div className="cifra w-12 shrink-0 text-center">
-                  <p className="font-display text-xl leading-none font-semibold">
-                    {lote.vencimiento?.slice(8, 10)}
-                  </p>
-                  <p className="text-[11px] text-chocolate-500 uppercase">
-                    {lote.vencimiento && formatoFecha(lote.vencimiento).split(" ")[1]}
-                  </p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{lote.producto}</p>
-                  <p className="cifra text-sm text-chocolate-500">{lote.cantidad} und.</p>
-                </div>
+          <ul className="divide-y divide-chocolate-100">
+            {proximos.map((lote, i) => (
+              <FilaLote
+                key={lote.id}
+                lote={lote}
+                orden={i}
+                fecha={
+                  <span className="text-sm text-chocolate-600">
+                    Vence: {lote.vencimiento && formatoFecha(lote.vencimiento)}
+                  </span>
+                }
+              >
                 <InsigniaLote estado={lote.estado} dias={lote.diasParaVencer} />
-              </li>
+              </FilaLote>
             ))}
-          </ol>
+          </ul>
         )}
-      </Seccion>
+      </Grupo>
     </div>
+  );
+}
+
+const TONOS_GRUPO = {
+  alerta: { cabecera: "bg-cereza-50 text-cereza-800", icono: CalendarX2 },
+  aviso: { cabecera: "bg-caramelo-100/60 text-caramelo-700", icono: TriangleAlert },
+  exito: { cabecera: "bg-pistacho-100/50 text-pistacho-700", icono: CalendarClock },
+};
+
+/** Bloque con cabecera de color y su lista de lotes. */
+function Grupo({
+  titulo,
+  detalle,
+  cantidad,
+  tono,
+  accion,
+  children,
+}: {
+  titulo: string;
+  detalle: string;
+  cantidad: number;
+  tono: keyof typeof TONOS_GRUPO;
+  accion?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const { cabecera, icono: Icono } = TONOS_GRUPO[tono];
+  const [abierto, setAbierto] = useState(true);
+  const reducir = useReducedMotion();
+  return (
+    <section className="tarjeta overflow-hidden">
+      <header className={`flex flex-wrap items-center gap-3 px-5 py-3 ${cabecera}`}>
+        <h2 className="flex min-w-0 flex-1 font-sans">
+          <button
+            type="button"
+            aria-expanded={abierto}
+            onClick={() => setAbierto((a) => !a)}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+          >
+            <Icono className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold">
+                {titulo}{" "}
+                <span className="font-normal opacity-75">
+                  · {cantidad} {cantidad === 1 ? "lote" : "lotes"}
+                </span>
+              </span>
+              <span className="block text-xs opacity-80">{detalle}</span>
+            </span>
+            <motion.span
+              animate={{ rotate: abierto ? 0 : -90 }}
+              transition={{ type: "spring", duration: 0.35, bounce: 0.2 }}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-white/60"
+            >
+              <ChevronDown className="size-4" />
+            </motion.span>
+          </button>
+        </h2>
+        {abierto && accion}
+      </header>
+      <AnimatePresence initial={false}>
+        {abierto && (
+          <motion.div
+            key="contenido"
+            initial={reducir ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reducir ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{
+              height: { type: "spring", duration: 0.45, bounce: 0.08 },
+              opacity: { duration: 0.2 },
+            }}
+            className="overflow-hidden"
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+/** Fila de un lote: foto, producto, lote, fecha, cantidad y acciones. */
+function FilaLote({
+  lote,
+  orden,
+  inicio,
+  fecha,
+  children,
+}: {
+  lote: Lote;
+  orden: number;
+  inicio?: React.ReactNode;
+  fecha: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, delay: Math.min(orden, 8) * 0.03 }}
+      className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-harina/70"
+    >
+      {inicio}
+      <FotoProducto productoId={lote.productoId} tieneFoto categoria="" className="size-12 shadow-sm" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">{lote.producto}</p>
+        <p className="text-xs text-chocolate-500">Lote: {lote.codigo ?? lote.id.slice(0, 6).toUpperCase()}</p>
+      </div>
+      <div className="hidden w-36 sm:block">{fecha}</div>
+      <p className="cifra w-16 text-right">
+        <span className="font-display text-xl font-semibold">{lote.cantidad}</span>{" "}
+        <span className="text-xs text-chocolate-500">und.</span>
+      </p>
+      <div className="flex shrink-0 items-center gap-2">{children}</div>
+    </motion.li>
   );
 }

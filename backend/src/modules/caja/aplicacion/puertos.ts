@@ -10,11 +10,6 @@ export interface SucursalesConsulta {
   sucursalesActivas(negocioId: string): Promise<{ id: string; nombre: string }[]>;
 }
 
-/** Lo provee Acceso: si el empleado tiene un turno en curso en la sucursal. */
-export interface TurnosConsulta {
-  tieneTurnoVigente(usuarioId: string, sucursalId: string, instante: Date): Promise<boolean>;
-}
-
 // ─────────────────────────────── Datos ───────────────────────────────
 
 export interface CajaRegistrada {

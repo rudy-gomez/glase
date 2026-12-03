@@ -1,8 +1,14 @@
 "use client";
 
-import { Camera, Plus, ScanBarcode } from "lucide-react";
+import { ArrowDownToLine, CalendarClock, Camera, PackagePlus, Plus, ScanBarcode } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { inventarioApi, type Lote } from "@/modules/inventario/api";
 import { ErrorApi } from "@/shared/api/cliente";
+import { fechaLima, formatoFecha, textoVencimiento, unidadCorta } from "@/shared/formato";
+import { useAccionRapida } from "@/shared/layout/accionRapida";
+import { useSesion } from "@/shared/sesion/SesionProvider";
+import { sonarAgregar } from "@/shared/sonidos";
 import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
 import { Campo, Contador, Interruptor, Selector } from "@/shared/ui/Campos";
@@ -15,7 +21,27 @@ const UNIDADES: { valor: Unidad; texto: string }[] = [
   { valor: "UNIDAD", texto: "Unidad" },
   { valor: "PORCION", texto: "Porción" },
   { valor: "KG", texto: "Kilo" },
+  { valor: "OTRO", texto: "Otro (escribir)" },
 ];
+
+/** Atajos para la fecha de vencimiento del stock inicial. */
+const ATAJOS_VENCIMIENTO = [
+  { dias: 1, texto: "Mañana" },
+  { dias: 3, texto: "3 días" },
+  { dias: 7, texto: "1 semana" },
+];
+
+/** Grupo de campos con un título pequeño, para leer el formulario por partes. */
+function Bloque({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h3 className="font-sans text-xs font-semibold tracking-[0.08em] text-chocolate-500 uppercase">
+        {titulo}
+      </h3>
+      {children}
+    </section>
+  );
+}
 
 interface PropsFormulario {
   abierto: boolean;
@@ -35,6 +61,7 @@ const VACIO: DatosProducto = {
   categoriaId: "",
   precio: 0,
   unidad: "UNIDAD",
+  unidadNombre: "",
   codigoBarras: "",
   perecible: true,
   stockMinimo: 0,
@@ -51,6 +78,9 @@ export function FormularioProducto({
   alCrearCategoria,
 }: PropsFormulario) {
   const avisar = useAvisos();
+  const { ubicacion, puede } = useSesion();
+  const accion = useAccionRapida();
+  const puedeIngresar = puede("inventario.ingresar") && !!ubicacion;
   const archivo = useRef<HTMLInputElement>(null);
 
   const [datos, setDatos] = useState<DatosProducto>(VACIO);
@@ -62,6 +92,11 @@ export function FormularioProducto({
   const [guardando, setGuardando] = useState(false);
   const [escaneando, setEscaneando] = useState(false);
   const [nuevaCategoria, setNuevaCategoria] = useState<string | null>(null);
+  // Stock inicial (solo al crear): se registra como un ingreso en la ubicación activa.
+  const [stockInicial, setStockInicial] = useState(0);
+  const [vencimiento, setVencimiento] = useState(fechaLima(3));
+  // Al editar: stock actual de la ubicación activa, por lote.
+  const [lotes, setLotes] = useState<Lote[] | null>(null);
 
   // Al abrir, se cargan los datos del producto o se limpia el formulario.
   useEffect(() => {
@@ -75,6 +110,7 @@ export function FormularioProducto({
             categoriaId: producto.categoria.id,
             precio: producto.precio,
             unidad: producto.unidad,
+            unidadNombre: producto.unidadNombre ?? "",
             codigoBarras: producto.codigoBarras ?? "",
             perecible: producto.perecible,
             stockMinimo: producto.stockMinimo,
@@ -87,7 +123,23 @@ export function FormularioProducto({
     setVistaPrevia(null);
     setErrores({});
     setNuevaCategoria(null);
+    setStockInicial(0);
+    setVencimiento(fechaLima(3));
   }, [abierto, producto, categorias]);
+
+  // Al abrir un producto, se trae su stock actual en la ubicación activa.
+  useEffect(() => {
+    setLotes(null);
+    if (!abierto || !producto || !ubicacion) return;
+    let vigente = true;
+    inventarioApi
+      .lotes({ ubicacionId: ubicacion.id, productoId: producto.id })
+      .then((r) => vigente && setLotes(r.datos))
+      .catch(() => vigente && setLotes([]));
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, producto, ubicacion]);
 
   const cambiar = <K extends keyof DatosProducto>(campo: K, valor: DatosProducto[K]) =>
     setDatos((actual) => ({ ...actual, [campo]: valor }));
@@ -120,6 +172,7 @@ export function FormularioProducto({
     const cuerpo = {
       ...datos,
       precio,
+      unidadNombre: datos.unidad === "OTRO" ? datos.unidadNombre?.trim() || null : null,
       codigoBarras: datos.codigoBarras || null,
       descripcion: datos.descripcion || null,
     };
@@ -134,6 +187,24 @@ export function FormularioProducto({
 
       if (foto) await catalogoApi.subirFoto(guardado.id, foto);
 
+      if (!producto && stockInicial > 0 && puedeIngresar && ubicacion) {
+        try {
+          await inventarioApi.ingreso({
+            ubicacionId: ubicacion.id,
+            productoId: guardado.id,
+            cantidad: stockInicial,
+            vencimiento: datos.perecible ? vencimiento : undefined,
+            motivo: "Stock inicial",
+          });
+        } catch (err) {
+          avisar(
+            `Producto creado, pero el stock no se registró: ${err instanceof ErrorApi ? err.message : "intenta desde Inventario."}`,
+            "error",
+          );
+        }
+      }
+
+      sonarAgregar();
       avisar(producto ? "Producto actualizado" : "Producto agregado al catálogo");
       alGuardar();
       alCerrar();
@@ -142,6 +213,7 @@ export function FormularioProducto({
         // Los errores de validación se muestran junto a su campo.
         const porCampo = Object.fromEntries(err.detalles.map((d) => [d.campo, d.mensaje]));
         if (err.codigo === "PRECIO_INVALIDO") porCampo.precio = err.message;
+        if (err.codigo === "UNIDAD_INVALIDA") porCampo.unidadNombre = err.message;
         if (err.codigo === "CODIGO_INVALIDO" || err.codigo === "CODIGO_EN_USO")
           porCampo.codigoBarras = err.message;
         setErrores(porCampo);
@@ -171,7 +243,13 @@ export function FormularioProducto({
                 onClick={guardar}
                 cargando={guardando}
                 className="flex-[2]"
-                disabled={!datos.nombre.trim() || !precioTexto || !datos.categoriaId}
+                disabled={
+                  !datos.nombre.trim() ||
+                  !precioTexto ||
+                  !datos.categoriaId ||
+                  (datos.unidad === "OTRO" && !datos.unidadNombre?.trim()) ||
+                  (!producto && stockInicial > 0 && datos.perecible && !vencimiento)
+                }
               >
                 {producto ? "Guardar cambios" : "Agregar producto"}
               </Boton>
@@ -216,120 +294,230 @@ export function FormularioProducto({
             />
           </div>
 
-          <Campo
-            etiqueta="Nombre"
-            placeholder="Ej. Torta de chocolate"
-            value={datos.nombre}
-            onChange={(e) => cambiar("nombre", e.target.value)}
-            error={errores.nombre}
-          />
+          <Bloque titulo="Datos del producto">
+            <Campo
+              etiqueta="Nombre"
+              placeholder="Ej. Torta de chocolate"
+              value={datos.nombre}
+              onChange={(e) => cambiar("nombre", e.target.value)}
+              error={errores.nombre}
+            />
 
-          {nuevaCategoria === null ? (
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <Selector
-                  etiqueta="Categoría"
-                  value={datos.categoriaId}
-                  onChange={(e) => cambiar("categoriaId", e.target.value)}
-                  opciones={categorias.map((c) => ({ valor: c.id, texto: c.nombre }))}
-                  vacio={categorias.length === 0 ? "Crea una categoría" : undefined}
-                  error={errores.categoriaId}
-                />
+            {nuevaCategoria === null ? (
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Selector
+                    etiqueta="Categoría"
+                    value={datos.categoriaId}
+                    onChange={(e) => cambiar("categoriaId", e.target.value)}
+                    opciones={categorias.map((c) => ({ valor: c.id, texto: c.nombre }))}
+                    vacio={categorias.length === 0 ? "Crea una categoría" : undefined}
+                    error={errores.categoriaId}
+                  />
+                </div>
+                {!soloLectura && (
+                  <Boton
+                    variante="secundario"
+                    tamano="icono"
+                    aria-label="Crear categoría"
+                    title="Crear categoría"
+                    onClick={() => setNuevaCategoria("")}
+                    className="!size-12"
+                  >
+                    <Plus className="size-5" />
+                  </Boton>
+                )}
               </div>
-              {!soloLectura && (
-                <Boton
-                  variante="secundario"
-                  tamano="icono"
-                  aria-label="Crear categoría"
-                  title="Crear categoría"
-                  onClick={() => setNuevaCategoria("")}
-                  className="!size-12"
-                >
-                  <Plus className="size-5" />
+            ) : (
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Campo
+                    etiqueta="Nueva categoría"
+                    autoFocus
+                    placeholder="Ej. Postres fríos"
+                    value={nuevaCategoria}
+                    onChange={(e) => setNuevaCategoria(e.target.value)}
+                  />
+                </div>
+                <Boton onClick={crearCategoria} className="!h-12">
+                  Crear
                 </Boton>
+              </div>
+            )}
+          </Bloque>
+
+          <Bloque titulo="Venta">
+            <div className="grid grid-cols-2 gap-3">
+              <Campo
+                etiqueta="Precio"
+                prefijo="S/"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={precioTexto}
+                onChange={(e) => setPrecioTexto(e.target.value.replace(/[^\d.,]/g, ""))}
+                error={errores.precio}
+              />
+              <Selector
+                etiqueta="Se vende por"
+                value={datos.unidad}
+                onChange={(e) => cambiar("unidad", e.target.value as Unidad)}
+                opciones={UNIDADES}
+              />
+            </div>
+            {datos.unidad === "OTRO" && (
+              <Campo
+                etiqueta="Nombre de la unidad"
+                ayuda="Así aparecerá en el stock y en las ventas."
+                placeholder="Ej. docena, caja, molde"
+                maxLength={20}
+                autoFocus
+                value={datos.unidadNombre ?? ""}
+                onChange={(e) => cambiar("unidadNombre", e.target.value)}
+                error={errores.unidadNombre}
+              />
+            )}
+
+            <Campo
+              etiqueta="Código de barras"
+              ayuda="Opcional. Solo para envasados: gaseosas, velas, galletas."
+              inputMode="numeric"
+              placeholder="Sin código"
+              value={datos.codigoBarras ?? ""}
+              onChange={(e) => cambiar("codigoBarras", e.target.value)}
+              error={errores.codigoBarras}
+              accesorio={
+                !soloLectura && (
+                  <button
+                    type="button"
+                    onClick={() => setEscaneando(true)}
+                    aria-label="Escanear código"
+                    className="grid size-9 place-items-center rounded-[10px] bg-hoja-800 text-crema"
+                  >
+                    <ScanBarcode className="size-[18px]" />
+                  </button>
+                )
+              }
+            />
+          </Bloque>
+
+          <Bloque titulo="Control de stock">
+            <Contador
+              etiqueta="Stock mínimo por sucursal"
+              ayuda="Avisaremos cuando quede menos de esta cantidad."
+              minimo={0}
+              valor={datos.stockMinimo}
+              alCambiar={(valor) => cambiar("stockMinimo", Number.isNaN(valor) ? 0 : Math.max(0, valor))}
+            />
+
+            <div className="divide-y divide-chocolate-100 rounded-2xl px-4 ring-1 ring-chocolate-100 ring-inset">
+              <Interruptor
+                etiqueta="Es perecible"
+                detalle="Se controla por lotes con fecha de vencimiento"
+                activo={datos.perecible}
+                alCambiar={(valor) => cambiar("perecible", valor)}
+              />
+              {producto && (
+                <Interruptor
+                  etiqueta="Disponible para la venta"
+                  detalle="Si lo desactivas, conserva su historial"
+                  activo={activo}
+                  alCambiar={setActivo}
+                />
               )}
             </div>
-          ) : (
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <Campo
-                  etiqueta="Nueva categoría"
-                  autoFocus
-                  placeholder="Ej. Postres fríos"
-                  value={nuevaCategoria}
-                  onChange={(e) => setNuevaCategoria(e.target.value)}
+          </Bloque>
+
+          {/* Al crear: stock con el que empieza en esta ubicación (opcional). */}
+          {!producto && puedeIngresar && (
+            <Bloque titulo={`Stock inicial en ${ubicacion!.nombre}`}>
+              <div className="flex flex-col gap-4 rounded-2xl bg-pistacho-100/40 p-4 ring-1 ring-pistacho-500/20 ring-inset">
+                <Contador
+                  etiqueta="Cantidad que tienes ahora"
+                  ayuda="Opcional. Se registra como un ingreso; luego sumas más desde Inventario."
+                  minimo={0}
+                  valor={stockInicial}
+                  alCambiar={(valor) => setStockInicial(Number.isNaN(valor) ? 0 : Math.max(0, valor))}
                 />
+                <AnimatePresence initial={false}>
+                  {datos.perecible && (
+                    <motion.div
+                      key="vencimiento"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <Campo
+                        etiqueta="Fecha de vencimiento"
+                        type="date"
+                        min={fechaLima(0)}
+                        ayuda={
+                          stockInicial > 0
+                            ? "Es la fecha del lote con el que empiezas."
+                            : "Se usará cuando indiques una cantidad arriba."
+                        }
+                        value={vencimiento}
+                        onChange={(e) => setVencimiento(e.target.value)}
+                      />
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        {ATAJOS_VENCIMIENTO.map((atajo) => (
+                          <button
+                            key={atajo.dias}
+                            type="button"
+                            onClick={() => setVencimiento(fechaLima(atajo.dias))}
+                            className={`presionable h-9 rounded-full text-[13px] font-semibold ring-1 transition-colors ring-inset ${vencimiento === fechaLima(atajo.dias) ? "bg-cereza-50 text-cereza-700 ring-cereza-200" : "bg-white text-chocolate-700 ring-chocolate-200"}`}
+                          >
+                            {atajo.texto}
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {stockInicial > 0 && (
+                  <p className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2.5 text-[13px] text-chocolate-700 ring-1 ring-pistacho-500/20 ring-inset">
+                    <PackagePlus className="size-4 shrink-0 text-pistacho-700" />
+                    <span>
+                      Empiezas con <b className="cifra">{stockInicial}</b>{" "}
+                      {unidadCorta(datos.unidad, datos.unidadNombre)}
+                      {datos.perecible && vencimiento ? <> · vence el {formatoFecha(vencimiento)}</> : " · sin vencimiento"}
+                    </span>
+                  </p>
+                )}
               </div>
-              <Boton onClick={crearCategoria} className="!h-12">
-                Crear
+            </Bloque>
+          )}
+
+          {/* Al editar: stock actual de esta ubicación, con el vencimiento de cada lote. */}
+          {producto && ubicacion && (
+            <Bloque titulo={`Stock actual en ${ubicacion.nombre}`}>
+              <StockActual lotes={lotes} producto={producto} perecible={datos.perecible} />
+            </Bloque>
+          )}
+
+          {/* Al editar: el stock y los vencimientos van por lote, en Inventario. */}
+          {producto && !soloLectura && accion && (
+            <div className="flex items-center gap-3 rounded-2xl bg-harina p-4 ring-1 ring-chocolate-100 ring-inset">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pistacho-100 text-pistacho-700">
+                <PackagePlus className="size-5" />
+              </span>
+              <p className="min-w-0 flex-1 text-sm text-chocolate-600">
+                ¿Llegó más? Regístralo con su fecha de vencimiento.
+              </p>
+              <Boton
+                variante="secundario"
+                tamano="sm"
+                icono={<ArrowDownToLine className="size-4" />}
+                onClick={() => {
+                  alCerrar();
+                  accion.abrir({ tipo: "ingreso", productoId: producto.id });
+                }}
+              >
+                Registrar ingreso
               </Boton>
             </div>
           )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <Campo
-              etiqueta="Precio"
-              prefijo="S/"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={precioTexto}
-              onChange={(e) => setPrecioTexto(e.target.value.replace(/[^\d.,]/g, ""))}
-              error={errores.precio}
-            />
-            <Selector
-              etiqueta="Se vende por"
-              value={datos.unidad}
-              onChange={(e) => cambiar("unidad", e.target.value as Unidad)}
-              opciones={UNIDADES}
-            />
-          </div>
-
-          <Campo
-            etiqueta="Código de barras"
-            ayuda="Opcional. Solo para envasados: gaseosas, velas, galletas."
-            inputMode="numeric"
-            placeholder="Sin código"
-            value={datos.codigoBarras ?? ""}
-            onChange={(e) => cambiar("codigoBarras", e.target.value)}
-            error={errores.codigoBarras}
-            accesorio={
-              !soloLectura && (
-                <button
-                  type="button"
-                  onClick={() => setEscaneando(true)}
-                  aria-label="Escanear código"
-                  className="grid size-9 place-items-center rounded-[10px] bg-hoja-800 text-crema"
-                >
-                  <ScanBarcode className="size-[18px]" />
-                </button>
-              )
-            }
-          />
-
-          <Contador
-            etiqueta="Stock mínimo por sucursal"
-            ayuda="Avisaremos cuando quede menos de esta cantidad."
-            minimo={0}
-            valor={datos.stockMinimo}
-            alCambiar={(valor) => cambiar("stockMinimo", Number.isNaN(valor) ? 0 : Math.max(0, valor))}
-          />
-
-          <div className="divide-y divide-chocolate-100 rounded-2xl px-4 ring-1 ring-chocolate-100 ring-inset">
-            <Interruptor
-              etiqueta="Es perecible"
-              detalle="Se controla por lotes con fecha de vencimiento"
-              activo={datos.perecible}
-              alCambiar={(valor) => cambiar("perecible", valor)}
-            />
-            {producto && (
-              <Interruptor
-                etiqueta="Disponible para la venta"
-                detalle="Si lo desactivas, conserva su historial"
-                activo={activo}
-                alCambiar={setActivo}
-              />
-            )}
-          </div>
 
           <Campo
             etiqueta="Descripción"
@@ -349,5 +537,70 @@ export function FormularioProducto({
         }}
       />
     </>
+  );
+}
+
+/** Stock del producto en la ubicación activa: total y lotes con su vencimiento. */
+function StockActual({
+  lotes,
+  producto,
+  perecible,
+}: {
+  lotes: Lote[] | null;
+  producto: Producto;
+  perecible: boolean;
+}) {
+  if (!lotes) return <div className="h-20 animate-pulse rounded-2xl bg-chocolate-100/60" />;
+
+  const unidad = unidadCorta(producto.unidad, producto.unidadNombre);
+  const total = lotes.reduce((suma, lote) => suma + lote.cantidad, 0);
+  const conStock = lotes.filter((lote) => lote.cantidad > 0);
+  const tono = (lote: Lote) =>
+    lote.estado === "VENCIDO"
+      ? "bg-cereza-50 text-cereza-700"
+      : lote.estado === "POR_VENCER"
+        ? "bg-caramelo-100 text-caramelo-700"
+        : "bg-pistacho-100 text-pistacho-700";
+
+  return (
+    <div className="overflow-hidden rounded-2xl ring-1 ring-chocolate-100 ring-inset">
+      <div className="flex items-center justify-between gap-3 bg-harina px-4 py-3">
+        <div>
+          <p className="text-[13px] text-chocolate-600">Tienes ahora</p>
+          <p className="cifra font-display text-[26px] leading-tight font-semibold text-chocolate-900">
+            {total} <span className="text-base font-medium text-chocolate-500">{unidad}</span>
+          </p>
+        </div>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${total > producto.stockMinimo ? "bg-pistacho-100 text-pistacho-700" : total > 0 ? "bg-caramelo-100 text-caramelo-700" : "bg-cereza-50 text-cereza-700"}`}
+        >
+          {total === 0 ? "Agotado" : total > producto.stockMinimo ? "Stock suficiente" : "Bajo el mínimo"}
+        </span>
+      </div>
+      {perecible && conStock.length > 0 && (
+        <ul className="divide-y divide-chocolate-100">
+          {conStock.map((lote, i) => (
+            <motion.li
+              key={lote.id}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.04, duration: 0.2 }}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm"
+            >
+              <CalendarClock className="size-4 shrink-0 text-chocolate-400" />
+              <span className="min-w-0 flex-1 text-chocolate-700">
+                {lote.vencimiento ? formatoFecha(lote.vencimiento) : "Sin fecha"}
+              </span>
+              <span className="cifra font-semibold text-chocolate-900">
+                {lote.cantidad} {unidad}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${tono(lote)}`}>
+                {textoVencimiento(lote.diasParaVencer)}
+              </span>
+            </motion.li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { ErrorDominio } from "../../../shared/dominio/errores";
 import { normalizarBusqueda, recortar } from "../../../shared/dominio/texto";
 import { normalizarCodigoBarras } from "./codigo-barras";
 
-export const UNIDADES = ["UNIDAD", "PORCION", "KG"] as const;
+export const UNIDADES = ["UNIDAD", "PORCION", "KG", "OTRO"] as const;
 export type Unidad = (typeof UNIDADES)[number];
 
 const PRECIO_MAXIMO = 99_999.99;
@@ -13,6 +13,8 @@ export interface DatosProducto {
   categoriaId: string;
   precio: number;
   unidad?: Unidad;
+  /** Obligatorio solo si la unidad es OTRO. */
+  unidadNombre?: string | null;
   codigoBarras?: string | null;
   perecible?: boolean;
   stockMinimo?: number;
@@ -26,6 +28,7 @@ export interface ProductoValido {
   categoriaId: string;
   precio: number;
   unidad: Unidad;
+  unidadNombre: string | null;
   codigoBarras: string | null;
   perecible: boolean;
   stockMinimo: number;
@@ -60,9 +63,25 @@ export function validarStockMinimo(valor: number): number {
   return valor;
 }
 
+/** R6: con unidad OTRO se nombra la unidad (1 a 20 caracteres); con las demás no se guarda nombre. */
+export function validarUnidad(unidad: Unidad, nombre?: string | null): string | null {
+  if (unidad !== "OTRO") return null;
+  const limpio = nombre ? recortar(nombre) : "";
+  if (limpio.length < 1 || limpio.length > 20) {
+    throw new ErrorDominio(
+      "REGLA",
+      "UNIDAD_INVALIDA",
+      "Escribe el nombre de la unidad (hasta 20 caracteres), por ejemplo: docena.",
+    );
+  }
+  return limpio.toLowerCase();
+}
+
 export function prepararProducto(datos: DatosProducto): ProductoValido {
   const nombre = recortar(datos.nombre);
   const descripcion = datos.descripcion ? recortar(datos.descripcion) : null;
+
+  const unidad = datos.unidad ?? "UNIDAD";
 
   return {
     nombre,
@@ -70,7 +89,8 @@ export function prepararProducto(datos: DatosProducto): ProductoValido {
     descripcion: descripcion || null,
     categoriaId: datos.categoriaId,
     precio: validarPrecio(datos.precio),
-    unidad: datos.unidad ?? "UNIDAD",
+    unidad,
+    unidadNombre: validarUnidad(unidad, datos.unidadNombre),
     codigoBarras: normalizarCodigoBarras(datos.codigoBarras),
     perecible: datos.perecible ?? true,
     stockMinimo: validarStockMinimo(datos.stockMinimo ?? 0),

@@ -4,6 +4,7 @@ import { rango } from "../../../shared/http/paginacion";
 import type {
   CambiosEmpleado,
   Empleado,
+  FiltroPersonal,
   FiltroTurnos,
   IntentoRepository,
   NuevoUsuario,
@@ -108,16 +109,25 @@ export class UsuarioRepositoryPrisma implements UsuarioRepository {
     return aEmpleado(fila);
   }
 
-  async listar(negocioId: string, buscar: string | undefined, paginacion: Paginacion) {
-    const texto = buscar?.trim();
+  async listar(negocioId: string, filtro: FiltroPersonal, paginacion: Paginacion) {
+    const texto = filtro.buscar?.trim();
     const where: Prisma.UsuarioWhereInput = {
       negocioId,
-      ...(texto && {
-        OR: [
-          { nombre: { contains: texto, mode: "insensitive" } },
-          { email: { contains: texto, mode: "insensitive" } },
-        ],
-      }),
+      ...(filtro.rol && { rol: filtro.rol }),
+      AND: [
+        // El administrador trabaja en todas las sucursales.
+        filtro.sucursalId
+          ? { OR: [{ rol: "ADMIN" }, { sucursales: { some: { sucursalId: filtro.sucursalId } } }] }
+          : {},
+        texto
+          ? {
+              OR: [
+                { nombre: { contains: texto, mode: "insensitive" } },
+                { email: { contains: texto, mode: "insensitive" } },
+              ],
+            }
+          : {},
+      ],
     };
 
     const [filas, total] = await Promise.all([
@@ -250,13 +260,6 @@ export class TurnoRepositoryPrisma implements TurnoRepository {
       where: { usuarioId, inicio: { lt: fin }, fin: { gt: inicio } },
       select: { inicio: true, fin: true },
     });
-  }
-
-  async vigente(usuarioId: string, sucursalId: string, instante: Date) {
-    const total = await this.db.turno.count({
-      where: { usuarioId, sucursalId, inicio: { lte: instante }, fin: { gt: instante } },
-    });
-    return total > 0;
   }
 
   async crear(datos: Parameters<TurnoRepository["crear"]>[0]) {

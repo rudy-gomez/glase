@@ -34,9 +34,13 @@ export const esquemaProductos = esquemaPaginacion.extend({
   categoriaId: uuid.optional(),
 });
 
+export const esquemaCajeros = z.object({ sucursalId: uuid.optional() });
+
 export const esquemaListado = esquemaPaginacion.extend({
   sucursalId: uuid.optional(),
   usuarioId: uuid.optional(),
+  metodo: metodo.optional(),
+  buscar: z.string().trim().max(60).optional(),
   estado: z.enum(["CONFIRMADA", "ANULADA"]).optional(),
   desde: fecha.optional(),
   hasta: fecha.optional(),

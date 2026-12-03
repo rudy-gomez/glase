@@ -6,7 +6,14 @@ import { type Seguridad, actorDeNegocio } from "../../acceso";
 import type { AnularVenta } from "../aplicacion/anular-venta";
 import type { ConfirmarVenta } from "../aplicacion/confirmar-venta";
 import type { ConsultarVentas } from "../aplicacion/consultar-ventas";
-import { esquemaAnulacion, esquemaClave, esquemaListado, esquemaProductos, esquemaVenta } from "./ventas.schemas";
+import {
+  esquemaAnulacion,
+  esquemaCajeros,
+  esquemaClave,
+  esquemaListado,
+  esquemaProductos,
+  esquemaVenta,
+} from "./ventas.schemas";
 
 export interface DependenciasVentas {
   confirmarVenta: ConfirmarVenta;
@@ -64,6 +71,38 @@ export function crearRutasVentas(deps: DependenciasVentas, seguridad: Seguridad)
 
       // 201 si se registró ahora; 200 si es un reintento de una venta ya registrada.
       res.status(repetida ? 200 : 201).json(venta);
+    }),
+  );
+
+  router.get(
+    "/ventas/excel",
+    ...con("ventas.registrar"),
+    manejar(async (req, res) => {
+      const { desde, hasta, sucursalId, usuarioId, metodo, buscar, estado } = validar(esquemaListado, req.query);
+      const filtro = { sucursalId, usuarioId, metodo, buscar, estado };
+      const archivo = await deps.consultar.exportar(
+        actorDeNegocio(req),
+        {
+          ...filtro,
+          desde: desde ? inicioDelDia(desde) : undefined,
+          hasta: hasta ? inicioDelDiaSiguiente(hasta) : undefined,
+        },
+        { desde, hasta },
+      );
+      const sufijo = desde || hasta ? `-${desde ?? "inicio"}-a-${hasta ?? "hoy"}` : "";
+      res
+        .type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        .attachment(`ventas-glase${sufijo}.xlsx`)
+        .send(archivo);
+    }),
+  );
+
+  router.get(
+    "/ventas/cajeros",
+    ...con("ventas.registrar"),
+    manejar(async (req, res) => {
+      const { sucursalId } = validar(esquemaCajeros, req.query);
+      res.json({ datos: await deps.consultar.cajeros(actorDeNegocio(req), sucursalId) });
     }),
   );
 

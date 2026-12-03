@@ -1,4 +1,4 @@
-import { api, type Lista, type Pagina } from "@/shared/api/cliente";
+import { api, type Pagina } from "@/shared/api/cliente";
 
 export type Rol = "SUPERADMIN" | "ADMIN" | "EMPLEADO";
 
@@ -52,16 +52,6 @@ export interface Empleado {
   sucursales: SucursalResumen[];
 }
 
-export interface Turno {
-  id: string;
-  usuarioId: string;
-  usuario: string;
-  sucursalId: string;
-  sucursal: string;
-  inicio: string;
-  fin: string;
-}
-
 export const accesoApi = {
   ingresar: (email: string, password: string) => api.post<UsuarioSesion>("/auth/login", { email, password }),
   salir: () => api.post<void>("/auth/logout"),
@@ -69,7 +59,13 @@ export const accesoApi = {
   cambiarPassword: (actual: string, nueva: string) =>
     api.post<void>("/auth/cambiar-password", { actual, nueva }),
 
-  personal: (consulta: { buscar?: string; pagina?: number; porPagina?: number }) =>
+  personal: (consulta: {
+    buscar?: string;
+    rol?: "ADMIN" | "EMPLEADO";
+    sucursalId?: string;
+    pagina?: number;
+    porPagina?: number;
+  }) =>
     api.get<Pagina<Empleado>>("/personal", consulta),
   registrarEmpleado: (datos: { nombre: string; email: string; sucursalIds: string[]; permisos: Permiso[] }) =>
     api.post<{ empleado: Empleado; credencialTemporal: string }>("/personal", datos),
@@ -79,9 +75,4 @@ export const accesoApi = {
   ) => api.patch<Empleado>(`/personal/${id}`, cambios),
   restablecerAcceso: (id: string) => api.post<{ credencialTemporal: string }>(`/personal/${id}/restablecer`),
 
-  turnos: (desde: string, hasta: string, sucursalId?: string) =>
-    api.get<Lista<Turno>>("/turnos", { desde, hasta, sucursalId }),
-  programarTurno: (datos: { usuarioId: string; sucursalId: string; inicio: string; fin: string }) =>
-    api.post<Turno>("/turnos", datos),
-  eliminarTurno: (id: string) => api.delete<void>(`/turnos/${id}`),
 };

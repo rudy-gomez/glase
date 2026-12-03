@@ -1,7 +1,7 @@
 import type { ActorDeNegocio } from "../../../shared/dominio/actor";
 import { type Paginacion, paginar } from "../../../shared/http/paginacion";
 import { turnoNoEncontrado } from "../dominio/errores";
-import type { TurnoRepository, UsuarioRepository } from "./puertos";
+import type { FiltroPersonal, TurnoRepository, UsuarioRepository } from "./puertos";
 
 /** Consultas de personal y turnos (solo lectura, más la eliminación de un turno). */
 export class ConsultarPersonal {
@@ -10,8 +10,8 @@ export class ConsultarPersonal {
     private readonly turnos: TurnoRepository,
   ) {}
 
-  async listar(negocioId: string, buscar: string | undefined, paginacion: Paginacion) {
-    const { datos, total } = await this.usuarios.listar(negocioId, buscar, paginacion);
+  async listar(negocioId: string, filtro: FiltroPersonal, paginacion: Paginacion) {
+    const { datos, total } = await this.usuarios.listar(negocioId, filtro, paginacion);
     return paginar(datos, total, paginacion);
   }
 

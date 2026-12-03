@@ -108,6 +108,61 @@ export class ConsultasReportesPrisma implements ConsultasReportes {
     return filas.map((fila) => ({ nombre: fila.nombre, unidades: numero(fila.unidades) }));
   }
 
+  async ventasPorCategoria({ negocioId, inicio, fin, sucursalId }: FiltroReporte) {
+    const filas = await this.db.$queryRaw<{ categoria: string; unidades: bigint; total: Prisma.Decimal }[]>`
+      SELECT c.nombre AS categoria, SUM(l.cantidad) AS unidades, SUM(l.subtotal) AS total
+      FROM "LineaVenta" l
+      JOIN "Venta" v ON v.id = l."ventaId"
+      JOIN "Producto" p ON p.id = l."productoId"
+      JOIN "Categoria" c ON c.id = p."categoriaId"
+      WHERE v."negocioId" = ${negocioId}::uuid AND v.estado = 'CONFIRMADA'
+        AND v."creadaEn" >= ${inicio} AND v."creadaEn" < ${fin}
+        ${this.porSucursal(Prisma.sql`v."sucursalId"`, sucursalId)}
+      GROUP BY c.nombre
+      ORDER BY SUM(l.subtotal) DESC, c.nombre ASC
+    `;
+    return filas.map((fila) => ({
+      categoria: fila.categoria,
+      unidades: numero(fila.unidades),
+      total: numero(fila.total),
+    }));
+  }
+
+  async resumenPorSucursal({ negocioId, inicio, fin }: FiltroReporte) {
+    const filas = await this.db.$queryRaw<
+      { sucursalId: string; nombre: string; cantidad: bigint; total: Prisma.Decimal | null; anuladas: bigint }[]
+    >`
+      SELECT s.id AS "sucursalId", s.nombre,
+             COUNT(v.id) FILTER (WHERE v.estado = 'CONFIRMADA') AS cantidad,
+             SUM(v.total) FILTER (WHERE v.estado = 'CONFIRMADA') AS total,
+             COUNT(v.id) FILTER (WHERE v.estado = 'ANULADA') AS anuladas
+      FROM "Sucursal" s
+      LEFT JOIN "Venta" v ON v."sucursalId" = s.id
+        AND v."creadaEn" >= ${inicio} AND v."creadaEn" < ${fin}
+      WHERE s."negocioId" = ${negocioId}::uuid AND s.activa
+      GROUP BY s.id, s.nombre
+      ORDER BY SUM(v.total) FILTER (WHERE v.estado = 'CONFIRMADA') DESC NULLS LAST, s.nombre ASC
+    `;
+    return filas.map((fila) => ({
+      sucursalId: fila.sucursalId,
+      nombre: fila.nombre,
+      cantidad: numero(fila.cantidad),
+      total: numero(fila.total),
+      anuladas: numero(fila.anuladas),
+    }));
+  }
+
+  async ventasPorDiaYSucursal({ negocioId, inicio, fin }: FiltroReporte) {
+    const filas = await this.db.$queryRaw<{ sucursalId: string; fecha: string; total: Prisma.Decimal }[]>`
+      SELECT "sucursalId", ${DIA_LIMA(Prisma.sql`"creadaEn"`)} AS fecha, SUM(total) AS total
+      FROM "Venta"
+      WHERE "negocioId" = ${negocioId}::uuid AND estado = 'CONFIRMADA'
+        AND "creadaEn" >= ${inicio} AND "creadaEn" < ${fin}
+      GROUP BY 1, 2
+    `;
+    return filas.map((fila) => ({ sucursalId: fila.sucursalId, fecha: fila.fecha, total: numero(fila.total) }));
+  }
+
   async ventas({ negocioId, inicio, fin, sucursalId }: FiltroReporte): Promise<VentaDelReporte[]> {
     const filas = await this.db.$queryRaw<
       {

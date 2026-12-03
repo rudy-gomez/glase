@@ -35,6 +35,14 @@ export interface ConsultasReportes {
     limite: number,
   ): Promise<{ productoId: string; nombre: string; unidades: number; total: number }[]>;
   mermasPorProducto(filtro: FiltroReporte): Promise<{ nombre: string; unidades: number }[]>;
+  /** Ventas confirmadas por categoría de producto. */
+  ventasPorCategoria(filtro: FiltroReporte): Promise<{ categoria: string; unidades: number; total: number }[]>;
+  /** Todas las sucursales activas del negocio con sus ventas del periodo (ignora el filtro de sucursal). */
+  resumenPorSucursal(
+    filtro: FiltroReporte,
+  ): Promise<{ sucursalId: string; nombre: string; cantidad: number; total: number; anuladas: number }[]>;
+  /** Total vendido por día y sucursal (ignora el filtro de sucursal). */
+  ventasPorDiaYSucursal(filtro: FiltroReporte): Promise<{ sucursalId: string; fecha: string; total: number }[]>;
   ventas(filtro: FiltroReporte): Promise<VentaDelReporte[]>;
 }
 

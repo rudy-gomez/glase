@@ -16,7 +16,7 @@ Leyenda: **[x]** terminada · **[ ]** pendiente · cada tarea indica su RF y su 
 ## Fase 3 · Casos de uso
 
 - [x] **T506** `RegistrarCaja` con nombre único por sucursal. *(CA-06.1)*
-- [x] **T507** `AbrirSesion` con turno vigente, caja libre y una sesión por persona. *(CA-06.2 a CA-06.5)*
+- [x] **T507** `AbrirSesion` con caja libre y una sesión por persona. *(CA-06.2 a CA-06.5)*
 - [x] **T508** `CerrarSesion` con bloqueo, esperado y diferencia. *(CA-06.7, CA-06.8)*
 - [x] **T509** `RegistrarRetiro` (retiro o entrega) sin superar el efectivo. *(CA-07.1 a CA-07.3)*
 - [x] **T510** Consultas: cajas, sesión actual, historial y detalle. *(CA-06.6, CA-06.9)*

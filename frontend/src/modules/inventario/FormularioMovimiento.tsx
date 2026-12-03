@@ -23,6 +23,8 @@ const OPERACIONES = {
     corto: "Ingreso",
     ayuda: "Llegó producción o compra",
     icono: ArrowDownToLine,
+    activo:
+      "bg-pistacho-100/80 text-pistacho-700 ring-2 ring-pistacho-500 shadow-[0_10px_24px_-14px_rgb(46_154_107/0.6)]",
     permiso: "inventario.ingresar",
     motivos: ["Producción del día", "Compra a proveedor", "Devolución"],
   },
@@ -31,6 +33,8 @@ const OPERACIONES = {
     corto: "Merma",
     ayuda: "Algo se perdió o dañó",
     icono: ArrowUpFromLine,
+    activo:
+      "bg-cereza-50 text-cereza-700 ring-2 ring-cereza-500 shadow-[0_10px_24px_-14px_rgb(185_83_31/0.6)]",
     permiso: "inventario.merma",
     motivos: ["Caída o daño", "Mal estado", "Degustación", "Error de producción"],
   },
@@ -39,6 +43,8 @@ const OPERACIONES = {
     corto: "Ajuste",
     ayuda: "El conteo no coincide",
     icono: RefreshCcw,
+    activo:
+      "bg-arandano-100/70 text-arandano-600 ring-2 ring-arandano-600 shadow-[0_10px_24px_-14px_rgb(75_88_196/0.6)]",
     permiso: "inventario.ajustar",
     motivos: ["Conteo de cierre", "Conteo semanal", "Corrección de registro"],
   },
@@ -112,6 +118,15 @@ export function FormularioMovimiento({
     [abierto, producto, texto],
   );
 
+  // Stock en esta ubicación de los productos listados, para elegir con información.
+  const stock = useConsulta(
+    abierto && !producto && ubicacion
+      ? () => inventarioApi.existencias({ ubicacionId: ubicacion.id, buscar: texto, porPagina: 50 })
+      : null,
+    [abierto, producto, texto, ubicacion?.id],
+  );
+  const disponible = new Map((stock.datos?.datos ?? []).map((e) => [e.producto.id, e]));
+
   const config = OPERACIONES[tipo];
   const entra = tipo === "ingreso" || (tipo === "ajuste" && sumar);
   const pideVencimiento = Boolean(producto?.perecible) && entra;
@@ -170,16 +185,21 @@ export function FormularioMovimiento({
         titulo={config.titulo}
         subtitulo={ubicacion ? `En ${ubicacion.nombre}` : undefined}
         pie={
-          <Boton
-            tamano="lg"
-            ancho
-            onClick={registrar}
-            cargando={guardando}
-            disabled={!listo}
-            icono={<Check className="size-5" />}
-          >
-            Registrar {config.corto.toLowerCase()}
-          </Boton>
+          <>
+            <Boton tamano="lg" variante="secundario" className="w-2/5" onClick={alCerrar}>
+              Cancelar
+            </Boton>
+            <Boton
+              tamano="lg"
+              className="flex-1"
+              onClick={registrar}
+              cargando={guardando}
+              disabled={!listo}
+              icono={<Check className="size-5" />}
+            >
+              Guardar {config.corto.toLowerCase()}
+            </Boton>
+          </>
         }
       >
         <div className="flex flex-col gap-6">
@@ -187,7 +207,7 @@ export function FormularioMovimiento({
           {permitidas.length > 1 && (
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tipo de registro">
               {permitidas.map((opcion) => {
-                const { icono: Icono, corto, ayuda } = OPERACIONES[opcion];
+                const { icono: Icono, corto, ayuda, activo: estiloActivo } = OPERACIONES[opcion];
                 const activo = opcion === tipo;
                 return (
                   <button
@@ -196,16 +216,16 @@ export function FormularioMovimiento({
                     role="radio"
                     aria-checked={activo}
                     onClick={() => setTipo(opcion)}
-                    className={`presionable flex flex-col items-start gap-2 rounded-2xl p-3 text-left ring-1 transition-colors ring-inset ${activo ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200 hover:bg-harina"}`}
+                    className={`presionable flex flex-col items-start gap-2 rounded-2xl p-3 text-left ring-inset transition-all duration-200 ${activo ? estiloActivo : "bg-white ring-1 ring-chocolate-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-panel)]"}`}
                   >
-                    <Icono className={`size-5 ${activo ? "text-cereza-500" : "text-chocolate-500"}`} />
+                    <Icono className={`size-5 ${activo ? "" : "text-chocolate-500"}`} strokeWidth={2.2} />
                     <span>
-                      <span className="block text-sm font-semibold">{corto}</span>
                       <span
-                        className={`hidden text-xs sm:block ${activo ? "text-crema/60" : "text-chocolate-500"}`}
+                        className={`block text-[15px] font-semibold ${activo ? "" : "text-chocolate-900"}`}
                       >
-                        {ayuda}
+                        {corto}
                       </span>
+                      <span className="hidden text-xs leading-snug text-chocolate-500 sm:block">{ayuda}</span>
                     </span>
                   </button>
                 );
@@ -261,19 +281,19 @@ export function FormularioMovimiento({
                   type="button"
                   onClick={() => setEscaneando(true)}
                   aria-label="Escanear código de barras"
-                  className="presionable grid size-12 place-items-center rounded-[var(--radius-control)] bg-hoja-800 text-crema"
+                  className="presionable grid size-12 place-items-center rounded-[var(--radius-control)] bg-hoja-100 text-hoja-800 ring-1 ring-hoja-700/20 ring-inset hover:bg-hoja-100/70"
                 >
                   <ScanBarcode className="size-5" />
                 </button>
               </div>
 
-              <ul className="-mx-2 flex flex-col">
+              <ul className="flex max-h-64 flex-col overflow-y-auto rounded-2xl bg-white p-1.5 shadow-[var(--shadow-panel)] ring-1 ring-chocolate-100">
                 {(resultados.datos?.datos ?? []).map((opcion) => (
                   <li key={opcion.id}>
                     <button
                       type="button"
                       onClick={() => setProducto(opcion)}
-                      className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-harina active:bg-chocolate-100"
+                      className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-harina active:bg-chocolate-100"
                     >
                       <FotoProducto
                         productoId={opcion.id}
@@ -282,9 +302,22 @@ export function FormularioMovimiento({
                         className="size-10"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{opcion.nombre}</span>
+                        <span className="block truncate font-semibold">{opcion.nombre}</span>
                         <span className="block text-sm text-chocolate-500">{opcion.categoria.nombre}</span>
                       </span>
+                      {disponible.has(opcion.id) && (
+                        <span
+                          className={`cifra shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            disponible.get(opcion.id)!.estado === "AGOTADO"
+                              ? "bg-cereza-100 text-cereza-700"
+                              : disponible.get(opcion.id)!.estado === "BAJO_MINIMO"
+                                ? "bg-caramelo-100 text-caramelo-700"
+                                : "bg-chocolate-100 text-chocolate-700"
+                          }`}
+                        >
+                          Stock: {disponible.get(opcion.id)!.disponible}
+                        </span>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -312,7 +345,7 @@ export function FormularioMovimiento({
                       role="radio"
                       aria-checked={sumar === opcion.valor}
                       onClick={() => setSumar(opcion.valor)}
-                      className={`presionable h-11 rounded-[var(--radius-control)] text-sm font-semibold ring-1 transition-colors ring-inset ${sumar === opcion.valor ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200"}`}
+                      className={`presionable h-11 rounded-[var(--radius-control)] text-sm font-semibold ring-1 transition-colors ring-inset ${sumar === opcion.valor ? "bg-hoja-100 text-hoja-900 ring-2 ring-hoja-700" : "ring-chocolate-200"}`}
                     >
                       {opcion.texto}
                     </button>
@@ -359,7 +392,7 @@ export function FormularioMovimiento({
                       key={sugerido}
                       type="button"
                       onClick={() => setMotivo(sugerido)}
-                      className={`presionable rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors ring-inset ${motivo === sugerido ? "bg-hoja-800 text-crema ring-hoja-800" : "text-chocolate-700 ring-chocolate-200"}`}
+                      className={`presionable rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors ring-inset ${motivo === sugerido ? "bg-hoja-100 text-hoja-900 ring-2 ring-hoja-700" : "text-chocolate-700 ring-chocolate-200"}`}
                     >
                       {sugerido}
                     </button>

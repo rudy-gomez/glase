@@ -25,6 +25,7 @@
   --color-chocolate-900: #1c2420;
   --color-chocolate-800: #29332e;
   --color-chocolate-700: #3c4842;
+  --color-chocolate-600: #515d57;
   --color-chocolate-500: #67736c;
   --color-chocolate-400: #949e98;
   --color-chocolate-300: #c6cdc8;
@@ -81,17 +82,33 @@
 }
 
 /*
- * Bloque verde con curvas suaves de luz: evita el bloque plano y seco.
- * Se usa en las bandas de resumen y en las tarjetas destacadas.
+ * Bloque destacado claro: blanco con un brillo durazno en la esquina.
+ * Reemplaza a los bloques verdes sólidos en caja, reportes y planes.
  */
-.superficie-hoja {
-  background-color: var(--color-hoja-800);
-  background-image:
-    radial-gradient(130% 120% at 105% -10%, rgb(255 255 255 / 0.09) 0 34%, transparent 34.4%),
-    radial-gradient(90% 80% at 110% 110%, rgb(170 214 186 / 0.1) 0 30%, transparent 30.4%),
-    radial-gradient(70% 90% at -15% 120%, rgb(255 255 255 / 0.05) 0 38%, transparent 38.4%);
-  color: var(--color-crema);
+.superficie-calida {
+  background:
+    radial-gradient(90% 130% at 100% 0%, rgb(249 230 216 / 0.95) 0 22%, transparent 62%),
+    radial-gradient(60% 90% at 0% 100%, rgb(226 238 231 / 0.55) 0 18%, transparent 60%),
+    linear-gradient(135deg, #ffffff 0%, #fdf8f3 100%);
+  border: 1px solid #f1e6da;
+  color: var(--color-chocolate-900);
 }
+
+/* Tarjetas con sombra suave que se elevan al pasar el cursor. */
+.tarjeta {
+  border-radius: var(--radius-panel);
+  background: #fff;
+  border: 1px solid rgb(240 234 226 / 0.9);
+  box-shadow: var(--shadow-panel);
+  transition:
+    transform 220ms var(--ease-salida),
+    box-shadow 220ms var(--ease-salida);
+}
+.tarjeta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 24px 48px -26px rgb(120 70 40 / 0.28);
+}
+
 .app-lateral nav a[aria-current="page"] {
   box-shadow: 0 10px 24px -15px rgb(185 83 31 / 0.3);
 }
@@ -179,22 +196,22 @@
   color: #1c2420;
   font-weight: 650;
 }
-.dashboard-grid > section {
+.dashboard-grid > div > section {
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+    transform 220ms var(--ease-salida),
+    box-shadow 220ms var(--ease-salida);
 }
-.dashboard-grid > section:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 24px 48px -24px rgb(28 52 41 / 0.25);
+.dashboard-grid > div > section:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 26px 50px -26px rgb(120 70 40 / 0.3);
 }
-.dashboard-grid > section > header {
+.dashboard-grid section > header {
   padding: 16px 18px 0;
 }
-.dashboard-grid > section > header h2 {
+.dashboard-grid section > header h2 {
   font-size: 20px;
 }
-.dashboard-grid > section > header p {
+.dashboard-grid section > header p {
   font-size: 13px;
   line-height: 1.35;
 }
@@ -266,6 +283,30 @@
   h2,
   h3 {
     @apply font-display tracking-[-0.02em] text-balance;
+  }
+
+  /* Manito en todo lo que se puede pulsar; "no permitido" si está desactivado. */
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  [role="radio"],
+  [role="checkbox"],
+  [role="switch"],
+  [role="option"],
+  [role="menuitem"],
+  summary,
+  select:not(:disabled),
+  label:has(input[type="checkbox"], input[type="radio"]),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
   }
 
   /* Cifras alineadas en tablas, contadores e indicadores. */
@@ -353,5 +394,74 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Reporte de caja: al imprimir (o guardar como PDF) sale solo la hoja del reporte. */
+/* Destello que recorre el resaltado del menú mientras carga el módulo. */
+.brillo-carga {
+  animation: brillo-carga 0.9s ease-in-out infinite;
+}
+@keyframes brillo-carga {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .hoja-reporte,
+  .hoja-reporte * {
+    visibility: visible !important;
+  }
+  .reporte-caja {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .hoja-reporte {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .no-imprimir {
+    display: none !important;
+  }
+  /* Las capas del visor no recortan ni desplazan la hoja al imprimir. */
+  .visor-capa {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    transform: none !important;
+    zoom: 1 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  .reporte-caja.visor-capa {
+    position: absolute !important;
+  }
+  /* Comprobante de venta: ancho de ticket. */
+  .hoja-reporte.hoja-ticket {
+    width: 80mm !important;
   }
 }

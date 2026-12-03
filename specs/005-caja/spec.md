@@ -6,7 +6,7 @@
 
 | Historia | Requisito | Qué cubre esta spec |
 |---|---|---|
-| HU06 | RF08 | Abrir una sesión de caja vinculada al empleado, la sucursal y su turno, con fondo inicial. |
+| HU06 | RF08 | Abrir una sesión de caja vinculada al empleado y la sucursal, con fondo inicial; la sesión es su turno de atención. |
 | HU06 | RF11 | Cerrar la sesión con efectivo contado y diferencia frente a lo esperado. |
 | HU07 | RF12 | Registrar retiros y entregas de efectivo con importe, responsable y receptor. |
 
@@ -40,7 +40,7 @@ El administrador tiene todos los permisos.
 - **Entonces** la caja queda disponible para abrir sesiones; un nombre repetido en la misma sucursal se rechaza con `409 CAJA_DUPLICADA`.
 
 **CA-06.2 Abrir sesión**
-- **Dado** un empleado con permiso `caja.operar`, asignado a la sucursal Centro y con un turno vigente en ella
+- **Dado** un empleado con permiso `caja.operar`, asignado a la sucursal Centro
 - **Cuando** abre la "Caja 1" con un fondo inicial de S/ 100.00
 - **Entonces** se crea una sesión abierta con su nombre, la hora de apertura y el fondo inicial.
 
@@ -54,10 +54,10 @@ El administrador tiene todos los permisos.
 - **Cuando** intenta abrir otra caja
 - **Entonces** se rechaza con `409 SESION_YA_ABIERTA`.
 
-**CA-06.5 Fuera de turno**
-- **Dado** un empleado sin turno vigente en la sucursal de la caja
-- **Cuando** intenta abrir una sesión
-- **Entonces** se rechaza con `422 FUERA_DE_TURNO`. El administrador no requiere turno.
+**CA-06.5 Quién está atendiendo**
+- **Dado** la "Caja 1" abierta por Luis a las 07:00
+- **Cuando** otra persona de la sucursal consulta las cajas
+- **Entonces** ve que la caja está ocupada por Luis desde las 07:00 y no puede abrirla. No hace falta programar turnos: la sesión de caja registra quién atendió y de qué hora a qué hora.
 
 **CA-06.6 Sesión actual**
 - **Dado** un usuario con una sesión abierta
@@ -102,7 +102,7 @@ El administrador tiene todos los permisos.
 |---|---|
 | R1 | Importes con dos decimales, mayores a 0; el fondo inicial puede ser 0. |
 | R2 | Una caja tiene como máximo una sesión abierta; un usuario, como máximo una. |
-| R3 | Un empleado solo abre cajas de sus sucursales y dentro de un turno vigente. |
+| R3 | Un empleado solo abre cajas de sus sucursales; su sesión de caja es su turno (quién atiende y de qué hora a qué hora). |
 | R4 | Retiros y entregas exigen receptor (3–80 caracteres) y motivo (3–120). |
 | R5 | Una sesión cerrada no admite ventas, retiros ni devoluciones. |
 | R6 | Los movimientos de efectivo y las sesiones cerradas no se editan ni se eliminan. |

@@ -55,6 +55,7 @@ function aProducto(fila: FilaProducto): Producto {
     categoria: fila.categoria,
     precio: fila.precio.toNumber(),
     unidad: fila.unidad,
+    unidadNombre: fila.unidadNombre,
     codigoBarras: fila.codigoBarras,
     perecible: fila.perecible,
     stockMinimo: fila.stockMinimo,

@@ -20,9 +20,6 @@ export const sesionYaAbierta = () =>
 export const sesionNoAbierta = () =>
   conflicto("SESION_NO_ABIERTA", "No hay una sesión de caja abierta. Abre tu caja para continuar.");
 
-export const fueraDeTurno = () =>
-  reglaIncumplida("FUERA_DE_TURNO", "Solo puedes abrir caja durante tu turno en esta sucursal.");
-
 export const sucursalInactiva = () =>
   reglaIncumplida("SUCURSAL_INACTIVA", "La sucursal está inactiva y no puede abrir cajas.");
 

@@ -111,8 +111,14 @@ export function crearRutasAcceso(casos: CasosDeUsoAcceso, seguridad: Seguridad, 
     "/personal",
     ...soloAdmin,
     manejar(async (req, res) => {
-      const { buscar, ...paginacion } = validar(esquemaListaPersonal, req.query);
-      res.json(await casos.consultarPersonal.listar(actorDeNegocio(req).negocioId, buscar, paginacion));
+      const { buscar, rol, sucursalId, ...paginacion } = validar(esquemaListaPersonal, req.query);
+      res.json(
+        await casos.consultarPersonal.listar(
+          actorDeNegocio(req).negocioId,
+          { buscar, rol, sucursalId },
+          paginacion,
+        ),
+      );
     }),
   );
 

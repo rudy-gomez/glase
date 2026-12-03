@@ -95,6 +95,11 @@ paths:
       summary: Listar personal del negocio
       parameters:
         - { $ref: "#/components/parameters/Buscar" }
+        - { name: rol, in: query, schema: { type: string, enum: [ADMIN, EMPLEADO] } }
+        - name: sucursalId
+          in: query
+          description: Personas que trabajan en esa sucursal (los administradores siempre aparecen).
+          schema: { type: string, format: uuid }
         - { $ref: "#/components/parameters/Pagina" }
         - { $ref: "#/components/parameters/PorPagina" }
       responses:

@@ -56,10 +56,9 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     },
   });
 
-  // Caja conoce sucursales y turnos solo por los contratos de Plataforma y Acceso.
+  // Caja conoce las sucursales solo por el contrato de Plataforma.
   const caja = crearModuloCaja(prisma, {
     sucursales: { sucursalesActivas: plataforma.sucursalesActivas },
-    turnos: { tieneTurnoVigente: acceso.tieneTurnoVigente },
   });
 
   // Ventas une venta, stock y cobro en una sola transacción usando los contratos de cada módulo.

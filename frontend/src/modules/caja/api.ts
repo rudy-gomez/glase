@@ -57,6 +57,7 @@ export interface FiltroSesiones {
   desde?: string;
   hasta?: string;
   pagina?: number;
+  porPagina?: number;
 }
 
 export const cajaApi = {

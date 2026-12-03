@@ -1,6 +1,6 @@
 import { api, type Lista, type Pagina, urlApi } from "@/shared/api/cliente";
 
-export type Unidad = "UNIDAD" | "PORCION" | "KG";
+export type Unidad = "UNIDAD" | "PORCION" | "KG" | "OTRO";
 export type OrdenProductos = "nombre" | "precio" | "categoria" | "reciente";
 
 export interface Categoria {
@@ -16,6 +16,8 @@ export interface Producto {
   categoria: { id: string; nombre: string };
   precio: number;
   unidad: Unidad;
+  /** Nombre de la unidad cuando es OTRO (ej. docena). */
+  unidadNombre: string | null;
   codigoBarras: string | null;
   perecible: boolean;
   stockMinimo: number;
@@ -29,6 +31,7 @@ export interface DatosProducto {
   categoriaId: string;
   precio: number;
   unidad: Unidad;
+  unidadNombre?: string | null;
   codigoBarras?: string | null;
   perecible: boolean;
   stockMinimo: number;

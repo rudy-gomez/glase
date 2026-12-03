@@ -5,22 +5,6 @@ let escenario: Escenario;
 let cajaId: string;
 let cajeroId: string;
 
-const HORA = 3_600_000;
-
-/** Turno del cajero que empezó hace una hora y termina en cuatro. */
-async function turnoEnCurso(sucursalId = escenario.negocioA.sucursalId) {
-  const ahora = Date.now();
-  await prisma.turno.create({
-    data: {
-      negocioId: escenario.negocioA.id,
-      usuarioId: cajeroId,
-      sucursalId,
-      inicio: new Date(ahora - HORA),
-      fin: new Date(ahora + 4 * HORA),
-    },
-  });
-}
-
 async function abrir(agente: Awaited<ReturnType<typeof ingresar>>, fondoInicial = 100, caja = cajaId) {
   return agente.post("/api/v1/caja/sesiones").send({ cajaId: caja, fondoInicial });
 }
@@ -92,8 +76,7 @@ describe("API · Caja · cajas", () => {
 });
 
 describe("API · Caja · abrir sesión", () => {
-  it("abre la caja con su fondo dentro del turno (CA-06.2)", async () => {
-    await turnoEnCurso();
+  it("abre la caja con su fondo (CA-06.2)", async () => {
     const cajero = await ingresar("cajero@a.pe");
 
     const respuesta = await abrir(cajero, 100);
@@ -109,7 +92,6 @@ describe("API · Caja · abrir sesión", () => {
   });
 
   it("rechaza abrir una caja ocupada (CA-06.3)", async () => {
-    await turnoEnCurso();
     const adminA = await ingresar("admin@a.pe");
     await abrir(adminA);
 
@@ -133,19 +115,21 @@ describe("API · Caja · abrir sesión", () => {
     expect(respuesta.body.error.codigo).toBe("SESION_YA_ABIERTA");
   });
 
-  it("el empleado no abre caja fuera de su turno; el administrador sí (CA-06.5)", async () => {
+  it("el empleado abre su caja sin turno programado; la caja ocupada muestra quién atiende (CA-06.5)", async () => {
     const cajero = await ingresar("cajero@a.pe");
-    const fuera = await abrir(cajero);
-
-    expect(fuera.status).toBe(422);
-    expect(fuera.body.error.codigo).toBe("FUERA_DE_TURNO");
+    expect((await abrir(cajero)).status).toBe(201);
 
     const adminA = await ingresar("admin@a.pe");
-    expect((await abrir(adminA)).status).toBe(201);
+    const ocupada = await abrir(adminA);
+    expect(ocupada.status).toBe(409);
+    expect(ocupada.body.error.codigo).toBe("CAJA_OCUPADA");
+
+    const cajas = await adminA.get("/api/v1/cajas");
+    const caja = cajas.body.datos.find((c: { id: string }) => c.id === cajaId);
+    expect(caja.sesionAbierta.responsable).toBeTruthy();
   });
 
   it("dos aperturas simultáneas de la misma caja: solo una se acepta (R2)", async () => {
-    await turnoEnCurso();
     const [adminA, cajero] = await Promise.all([ingresar("admin@a.pe"), ingresar("cajero@a.pe")]);
 
     const respuestas = await Promise.all([abrir(adminA), abrir(cajero)]);
@@ -165,7 +149,6 @@ describe("API · Caja · abrir sesión", () => {
 
 describe("API · Caja · retiros y cierre", () => {
   it("muestra la sesión actual con cobros y efectivo esperado (CA-06.6)", async () => {
-    await turnoEnCurso();
     const cajero = await ingresar("cajero@a.pe");
     const { body: sesion } = await abrir(cajero, 100);
     await cobroEnEfectivo(sesion.id, 250);
@@ -219,7 +202,6 @@ describe("API · Caja · retiros y cierre", () => {
   });
 
   it("el cajero sin permiso caja.retirar no retira", async () => {
-    await turnoEnCurso();
     const cajero = await ingresar("cajero@a.pe");
     const { body: sesion } = await abrir(cajero);
 
@@ -267,7 +249,6 @@ describe("API · Caja · retiros y cierre", () => {
   });
 
   it("otro empleado no cierra la sesión ajena; el administrador sí (CA-06.8)", async () => {
-    await turnoEnCurso();
     const cajero = await ingresar("cajero@a.pe");
     const { body: sesion } = await abrir(cajero);
 
@@ -287,7 +268,6 @@ describe("API · Caja · retiros y cierre", () => {
 
 describe("API · Caja · historial y aislamiento", () => {
   it("lista sesiones con diferencias; el empleado solo ve las suyas (CA-06.9)", async () => {
-    await turnoEnCurso();
     const adminA = await ingresar("admin@a.pe");
     const otra = await adminA
       .post("/api/v1/cajas")
