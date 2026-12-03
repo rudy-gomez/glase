@@ -194,12 +194,12 @@ components:
           example:
             error: { codigo: "CAJA_OCUPADA", mensaje: "La caja ya está abierta por otra persona." }
     ReglaCaja:
-      description: "`FUERA_DE_TURNO`, `SUCURSAL_INACTIVA`, `CAJA_INACTIVA` o `EFECTIVO_INSUFICIENTE`."
+      description: "`SUCURSAL_INACTIVA`, `CAJA_INACTIVA` o `EFECTIVO_INSUFICIENTE`."
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
           example:
-            error: { codigo: "FUERA_DE_TURNO", mensaje: "Solo puedes abrir caja durante tu turno." }
+            error: { codigo: "CAJA_INACTIVA", mensaje: "La caja está desactivada." }
 
   schemas:
     Caja:

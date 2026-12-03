@@ -1,17 +1,17 @@
 "use client";
 
-import { ArrowDownToLine, Landmark, LockKeyhole, Plus, Wallet } from "lucide-react";
-import { useState } from "react";
+import { Check, Info, Landmark, Lock, PlayCircle, Plus, UsersRound, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
 import { ErrorApi } from "@/shared/api/cliente";
 import { formatoFechaHora, formatoHora, formatoSoles } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
 import { useSesion } from "@/shared/sesion/SesionProvider";
+import { sonarExito } from "@/shared/sonidos";
 import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
 import { Campo, Selector } from "@/shared/ui/Campos";
 import {
-  CifraAnimada,
-  Encabezado,
+  Avatar,
   EstadoVacio,
   Insignia,
   ListaEsqueleto,
@@ -22,17 +22,12 @@ import {
 } from "@/shared/ui/Elementos";
 import { Panel } from "@/shared/ui/Panel";
 import { plataformaApi } from "../plataforma/api";
-import { cajaApi, type MovimientoCaja, type SesionCaja, textoMetodo } from "./api";
+import { MiCajaVista } from "./MiCajaVista";
+import { SesionesNegocio } from "./SesionesNegocio";
+import styles from "./MiCajaVista.module.css";
+import { type Caja, cajaApi, type SesionCaja } from "./api";
 
 type Vista = "caja" | "historial";
-
-const TIPO_MOVIMIENTO: Record<MovimientoCaja["tipo"], string> = {
-  COBRO: "Cobro",
-  VUELTO: "Vuelto",
-  RETIRO: "Retiro",
-  ENTREGA: "Entrega",
-  DEVOLUCION: "Devolución",
-};
 
 /** Lee un importe escrito con coma o punto: "12,50" → 12.5. */
 const leerImporte = (texto: string) => Number(texto.replace(",", "."));
@@ -46,40 +41,57 @@ export function PantallaCaja() {
   const refrescar = () => setVersion((v) => v + 1);
 
   return (
-    <>
-      <Encabezado
-        titulo="Caja"
-        subtitulo="Abre tu caja con el fondo inicial, registra retiros y ciérrala contando el efectivo."
-      />
+    <div className={styles.pagina}>
+      <header className={styles.cabecera}>
+        <h1>Caja</h1>
+        <p>Abre, gestiona y cierra la caja de tu negocio, controlando el efectivo y los medios de cobro de la sesión.</p>
+      </header>
 
-      <Pestanas
-        id="vista-caja"
-        valor={vista}
-        alCambiar={setVista}
-        opciones={[
-          { valor: "caja", texto: "Mi caja" },
-          { valor: "historial", texto: usuario?.rol === "ADMIN" ? "Sesiones del negocio" : "Mis sesiones" },
-        ]}
-      />
+      <div className={styles.pestanas} role="tablist" aria-label="Vistas de caja">
+        <button type="button" role="tab" aria-selected={vista === "caja"} onClick={() => setVista("caja")}>Mi caja</button>
+        <button type="button" role="tab" aria-selected={vista === "historial"} onClick={() => setVista("historial")}>
+          {usuario?.rol === "ADMIN" ? "Sesiones del negocio" : "Mis sesiones"}
+        </button>
+      </div>
 
-      <div className="mt-6">
+      <div>
         {vista === "historial" ? (
-          <HistorialSesiones version={version} />
+          <SesionesNegocio version={version} />
         ) : !actual.datos ? (
           <ListaEsqueleto filas={3} />
         ) : actual.datos.sesion ? (
-          <SesionAbierta sesion={actual.datos.sesion} puedeRetirar={puede("caja.retirar")} alCambiar={refrescar} />
+          <SesionAbierta
+            sesion={actual.datos.sesion}
+            puedeRetirar={puede("caja.retirar")}
+            alCambiar={refrescar}
+          />
         ) : (
           <AbrirCaja esAdmin={usuario?.rol === "ADMIN"} alAbrir={refrescar} />
         )}
       </div>
-    </>
+    </div>
   );
 }
 
 // ─────────────────────────────── Abrir caja ───────────────────────────────
 
+const FONDOS_RAPIDOS = [0, 50, 100, 200];
+
+/** Minutos u horas desde que abrió: "hace 25 min", "hace 2 h". */
+function haceCuanto(desde: string) {
+  const minutos = Math.max(0, Math.round((Date.now() - Date.parse(desde)) / 60_000));
+  if (minutos < 60) return `hace ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  return resto ? `hace ${horas} h ${resto} min` : `hace ${horas} h`;
+}
+
+/**
+ * Empezar el turno es abrir la caja: queda registrado quién atiende y desde qué hora.
+ * Las cajas ocupadas muestran quién las tiene, así nadie intenta abrirlas otra vez.
+ */
 function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void }) {
+  const { usuario } = useSesion();
   const avisar = useAvisos();
   const [version, setVersion] = useState(0);
   const cajas = useConsulta(() => cajaApi.cajas(), [version]);
@@ -89,8 +101,17 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
   const [enviando, setEnviando] = useState(false);
   const [nueva, setNueva] = useState(false);
 
-  const libres = (cajas.datos?.datos ?? []).filter((caja) => caja.activa && !caja.sesionAbierta);
-  const seleccion = elegida ?? libres[0]?.id ?? null;
+  // Se actualiza solo cada 30 s para ver quién abre o cierra su caja.
+  useEffect(() => {
+    const intervalo = setInterval(() => setVersion((v) => v + 1), 30_000);
+    return () => clearInterval(intervalo);
+  }, []);
+
+  const todas = cajas.datos?.datos ?? [];
+  const libres = todas.filter((caja) => caja.activa && !caja.sesionAbierta);
+  const ocupadas = todas.filter((caja) => caja.sesionAbierta);
+  const seleccion = libres.some((c) => c.id === elegida) ? elegida : (libres[0]?.id ?? null);
+  const cajaElegida = libres.find((c) => c.id === seleccion);
 
   async function abrir() {
     if (!seleccion) return;
@@ -98,10 +119,12 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
     setError(undefined);
     try {
       await cajaApi.abrir(seleccion, leerImporte(fondo));
+      sonarExito();
       avisar("Caja abierta. ¡Buen turno!");
       alAbrir();
     } catch (e) {
       setError(e instanceof ErrorApi ? e.message : "No se pudo abrir la caja.");
+      setVersion((v) => v + 1);
     } finally {
       setEnviando(false);
     }
@@ -110,81 +133,147 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
   if (!cajas.datos) return <ListaEsqueleto filas={3} />;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-      <Seccion
-        titulo="Elige una caja"
-        descripcion="Solo puedes abrir una caja libre de tu sucursal."
-        accion={
-          esAdmin && (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <section className="overflow-hidden rounded-[28px] bg-superficie shadow-[0_18px_40px_-30px_rgb(60_30_10/0.5)] ring-1 ring-chocolate-100">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-chocolate-100 bg-gradient-to-r from-cereza-50 to-transparent px-6 py-5">
+          <div className="flex items-center gap-3.5">
+            <span className="grid size-12 place-items-center rounded-2xl bg-cereza-500 text-white shadow-[0_10px_22px_-12px_rgb(210_106_50/0.95)]">
+              <PlayCircle className="size-6" />
+            </span>
+            <div>
+              <h2 className="font-display text-2xl font-semibold tracking-[-0.02em]">Empieza tu turno</h2>
+              <p className="text-sm text-chocolate-600">
+                Abre una caja libre: así queda registrado que <strong>{usuario?.nombre.split(" ")[0]}</strong>{" "}
+                atiende desde ahora.
+              </p>
+            </div>
+          </div>
+          {esAdmin && (
             <Boton variante="secundario" tamano="sm" icono={<Plus className="size-4" />} onClick={() => setNueva(true)}>
               Nueva caja
             </Boton>
-          )
-        }
-      >
-        {cajas.datos.datos.length === 0 ? (
-          <EstadoVacio
-            compacto
-            icono={<Landmark />}
-            titulo="Aún no hay cajas"
-            texto={esAdmin ? "Registra la primera caja de tu sucursal." : "Pide al administrador que registre una caja."}
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {cajas.datos.datos.map((caja) => {
-              const libre = caja.activa && !caja.sesionAbierta;
-              const activa = libre && caja.id === seleccion;
-              return (
-                <button
-                  key={caja.id}
-                  type="button"
-                  disabled={!libre}
-                  onClick={() => setElegida(caja.id)}
-                  aria-pressed={activa}
-                  className={`presionable flex flex-col items-start rounded-2xl p-4 text-left ring-1 ring-inset transition-shadow disabled:opacity-60 ${
-                    activa ? "bg-cereza-50 ring-2 ring-cereza-500" : "bg-superficie ring-chocolate-200 hover:bg-harina"
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="font-semibold">{caja.nombre}</span>
-                    {caja.sesionAbierta ? (
-                      <Insignia tono="aviso" punto>
-                        En uso
-                      </Insignia>
-                    ) : (
-                      <Insignia tono="exito" punto>
-                        Libre
-                      </Insignia>
-                    )}
-                  </div>
-                  <span className="mt-1 text-sm text-chocolate-500">{caja.sucursal.nombre}</span>
-                  {caja.sesionAbierta && (
-                    <span className="mt-2 text-xs text-chocolate-500">
-                      {caja.sesionAbierta.responsable} · desde {formatoHora(caja.sesionAbierta.abiertaEn)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </Seccion>
+          )}
+        </header>
 
-      <Seccion titulo="Fondo inicial" descripcion="Efectivo con el que empiezas para dar vuelto.">
-        <div className="flex flex-col gap-4">
-          <Campo
-            etiqueta="Fondo en efectivo"
-            prefijo="S/"
-            inputMode="decimal"
-            value={fondo}
-            onChange={(e) => setFondo(e.target.value)}
-            error={error}
-          />
-          <Boton ancho tamano="lg" cargando={enviando} disabled={!seleccion} onClick={abrir} icono={<Wallet className="size-5" />}>
-            Abrir caja
+        <div className="flex flex-col gap-7 p-6">
+          {/* Paso 1 */}
+          <div>
+            <h3 className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold text-chocolate-800">
+              <span className="cifra grid size-6 place-items-center rounded-full bg-hoja-800 text-xs text-white">1</span>
+              Elige tu caja
+            </h3>
+            {todas.length === 0 ? (
+              <EstadoVacio
+                compacto
+                icono={<Landmark />}
+                titulo="Aún no hay cajas"
+                texto={esAdmin ? "Registra la primera caja de tu sucursal." : "Pide al administrador que registre una caja."}
+              />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {todas.map((caja) => {
+                  const libre = caja.activa && !caja.sesionAbierta;
+                  const activa = libre && caja.id === seleccion;
+                  return (
+                    <button
+                      key={caja.id}
+                      type="button"
+                      disabled={!libre}
+                      onClick={() => setElegida(caja.id)}
+                      aria-pressed={activa}
+                      className={`presionable relative flex min-h-28 flex-col items-start rounded-2xl p-4 text-left ring-1 transition-shadow ring-inset disabled:cursor-not-allowed ${
+                        activa
+                          ? "bg-cereza-50 ring-2 ring-cereza-500"
+                          : libre
+                            ? "bg-superficie ring-chocolate-200 hover:bg-harina"
+                            : "bg-harina ring-chocolate-100"
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 font-semibold">
+                          <Landmark className={`size-4 ${activa ? "text-cereza-600" : "text-chocolate-400"}`} />
+                          {caja.nombre}
+                        </span>
+                        {activa && (
+                          <span className="grid size-5 place-items-center rounded-full bg-cereza-500 text-white">
+                            <Check className="size-3.5" />
+                          </span>
+                        )}
+                      </div>
+                      <span className="mt-0.5 text-sm text-chocolate-500">{caja.sucursal.nombre}</span>
+                      <span className="mt-auto pt-3">
+                        {caja.sesionAbierta ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-caramelo-700">
+                            <Lock className="size-3.5" />
+                            {caja.sesionAbierta.responsable} · desde {formatoHora(caja.sesionAbierta.abiertaEn)}
+                          </span>
+                        ) : !caja.activa ? (
+                          <Insignia>Desactivada</Insignia>
+                        ) : (
+                          <Insignia tono="exito" punto>
+                            Libre
+                          </Insignia>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {todas.length > 0 && libres.length === 0 && (
+              <p className="mt-3 rounded-xl bg-caramelo-100 px-4 py-3 text-sm text-caramelo-700">
+                Todas las cajas están siendo atendidas. Espera a que alguien cierre la suya.
+              </p>
+            )}
+          </div>
+
+          {/* Paso 2 */}
+          <div className={libres.length === 0 ? "pointer-events-none opacity-50" : ""}>
+            <h3 className="mb-1 flex items-center gap-2 font-sans text-sm font-semibold text-chocolate-800">
+              <span className="cifra grid size-6 place-items-center rounded-full bg-hoja-800 text-xs text-white">2</span>
+              ¿Con cuánto efectivo empiezas?
+            </h3>
+            <p className="mb-3 pl-8 text-[13px] text-chocolate-500">El fondo es el sencillo para dar vuelto.</p>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,220px)_1fr] sm:items-start">
+              <Campo
+                etiqueta="Fondo en efectivo"
+                prefijo="S/"
+                inputMode="decimal"
+                value={fondo}
+                onChange={(e) => setFondo(e.target.value)}
+                error={error}
+              />
+              <div className="flex flex-wrap gap-2 sm:pt-7">
+                {FONDOS_RAPIDOS.map((monto) => (
+                  <button
+                    key={monto}
+                    type="button"
+                    onClick={() => setFondo(String(monto))}
+                    className={`presionable cifra h-10 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ring-inset ${
+                      leerImporte(fondo) === monto ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200 hover:bg-harina"
+                    }`}
+                  >
+                    {monto === 0 ? "Sin fondo" : formatoSoles(monto)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <Boton
+            ancho
+            tamano="lg"
+            cargando={enviando}
+            disabled={!seleccion}
+            onClick={abrir}
+            icono={<Wallet className="size-5" />}
+          >
+            {cajaElegida ? `Abrir ${cajaElegida.nombre} y empezar mi turno` : "Abrir caja"}
           </Boton>
         </div>
-      </Seccion>
+      </section>
+
+      <QuienAtiende ocupadas={ocupadas} />
 
       {esAdmin && (
         <NuevaCaja
@@ -201,8 +290,67 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
   );
 }
 
-function NuevaCaja({ abierto, alCerrar, alGuardar }: { abierto: boolean; alCerrar: () => void; alGuardar: () => void }) {
-  const sucursales = useConsulta(() => (abierto ? plataformaApi.sucursales() : Promise.resolve(null)), [abierto]);
+/** Quién está atendiendo ahora en las cajas de tu sucursal. */
+function QuienAtiende({ ocupadas }: { ocupadas: Caja[] }) {
+  return (
+    <aside className="rounded-[28px] bg-superficie p-5 ring-1 ring-chocolate-100">
+      <h3 className="flex items-center gap-2 font-sans text-base font-semibold">
+        <span className="relative flex size-2.5">
+          {ocupadas.length > 0 && (
+            <span className="absolute inset-0 animate-ping rounded-full bg-pistacho-500 opacity-60" />
+          )}
+          <span className={`relative size-2.5 rounded-full ${ocupadas.length ? "bg-pistacho-500" : "bg-chocolate-300"}`} />
+        </span>
+        Atendiendo ahora
+      </h3>
+      {ocupadas.length === 0 ? (
+        <div className="mt-4 flex flex-col items-center rounded-2xl bg-harina px-4 py-7 text-center">
+          <span className="mb-2 grid size-11 place-items-center rounded-2xl bg-superficie text-chocolate-400">
+            <UsersRound className="size-5" />
+          </span>
+          <p className="text-sm font-semibold">Nadie está atendiendo</p>
+          <p className="mt-0.5 text-[13px] text-chocolate-500">Sé el primero en abrir caja hoy.</p>
+        </div>
+      ) : (
+        <ul className="mt-4 flex flex-col gap-2.5">
+          {ocupadas.map((caja) => (
+            <li key={caja.id} className="flex items-center gap-3 rounded-2xl bg-pistacho-100/50 p-3 ring-1 ring-pistacho-100">
+              <Avatar nombre={caja.sesionAbierta!.responsable} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{caja.sesionAbierta!.responsable}</p>
+                <p className="truncate text-[13px] text-chocolate-600">
+                  {caja.nombre} · {caja.sucursal.nombre}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="cifra text-sm font-semibold">{formatoHora(caja.sesionAbierta!.abiertaEn)}</p>
+                <p className="text-[11px] text-chocolate-500">{haceCuanto(caja.sesionAbierta!.abiertaEn)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-4 flex gap-2 text-xs leading-relaxed text-chocolate-500">
+        <Info className="mt-px size-3.5 shrink-0" />
+        Tu turno empieza al abrir la caja y termina al cerrarla. No hace falta programarlo.
+      </p>
+    </aside>
+  );
+}
+
+function NuevaCaja({
+  abierto,
+  alCerrar,
+  alGuardar,
+}: {
+  abierto: boolean;
+  alCerrar: () => void;
+  alGuardar: () => void;
+}) {
+  const sucursales = useConsulta(
+    () => (abierto ? plataformaApi.sucursales() : Promise.resolve(null)),
+    [abierto],
+  );
   const [sucursalId, setSucursalId] = useState("");
   const [nombre, setNombre] = useState("Caja 1");
   const [error, setError] = useState<string>();
@@ -232,7 +380,12 @@ function NuevaCaja({ abierto, alCerrar, alGuardar }: { abierto: boolean; alCerra
       titulo="Nueva caja"
       subtitulo="Un punto de cobro dentro de una sucursal."
       pie={
-        <Boton ancho cargando={enviando} disabled={!opciones.length || nombre.trim().length < 2} onClick={guardar}>
+        <Boton
+          ancho
+          cargando={enviando}
+          disabled={!opciones.length || nombre.trim().length < 2}
+          onClick={guardar}
+        >
           Registrar caja
         </Boton>
       }
@@ -244,13 +397,69 @@ function NuevaCaja({ abierto, alCerrar, alGuardar }: { abierto: boolean; alCerra
           value={sucursalId || opciones[0]?.valor || ""}
           onChange={(e) => setSucursalId(e.target.value)}
         />
-        <Campo etiqueta="Nombre" value={nombre} maxLength={40} onChange={(e) => setNombre(e.target.value)} error={error} />
+        <Campo
+          etiqueta="Nombre"
+          value={nombre}
+          maxLength={40}
+          onChange={(e) => setNombre(e.target.value)}
+          error={error}
+        />
       </div>
     </Panel>
   );
 }
 
 // ─────────────────────────────── Sesión abierta ───────────────────────────────
+
+/** Quiénes más tienen su caja abierta ahora (tus compañeros de sucursal; el administrador ve todo). */
+function EnTurnoAhora({ sesion }: { sesion: SesionCaja }) {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const intervalo = setInterval(() => setVersion((v) => v + 1), 30_000);
+    return () => clearInterval(intervalo);
+  }, []);
+  const cajas = useConsulta(() => cajaApi.cajas(), [version]);
+  if (!cajas.datos) return null;
+
+  const abiertas = cajas.datos.datos
+    .filter((caja) => caja.sesionAbierta)
+    .sort((a, b) => (a.id === sesion.caja.id ? -1 : b.id === sesion.caja.id ? 1 : 0));
+  const otros = abiertas.filter((caja) => caja.id !== sesion.caja.id);
+
+  return (
+    <section className="mb-4 flex flex-wrap items-center gap-2.5 rounded-2xl bg-superficie px-4 py-3 ring-1 ring-chocolate-100">
+      <span className="flex items-center gap-2 text-sm font-semibold text-chocolate-800">
+        <span className="relative flex size-2.5">
+          <span className="absolute inset-0 animate-ping rounded-full bg-pistacho-500 opacity-60" />
+          <span className="relative size-2.5 rounded-full bg-pistacho-500" />
+        </span>
+        Atendiendo ahora
+      </span>
+      {abiertas.map((caja) => {
+        const tuya = caja.id === sesion.caja.id;
+        return (
+          <span
+            key={caja.id}
+            className={`flex w-full items-center gap-2 rounded-2xl py-1 pr-3 pl-1 text-[13px] ring-1 ring-inset sm:inline-flex sm:w-auto sm:rounded-full ${
+              tuya ? "bg-cereza-50 ring-cereza-200" : "bg-pistacho-100/60 ring-pistacho-100"
+            }`}
+          >
+            <Avatar nombre={caja.sesionAbierta!.responsable} tamano="sm" />
+            <span className="shrink-0 font-semibold">{tuya ? "Tú" : caja.sesionAbierta!.responsable}</span>
+            <span className="min-w-0 truncate text-chocolate-500">
+              {caja.nombre} · {caja.sucursal.nombre} · desde {formatoHora(caja.sesionAbierta!.abiertaEn)}
+            </span>
+          </span>
+        );
+      })}
+      {otros.length === 0 && (
+        <span className="text-[13px] text-chocolate-500">
+          Nadie más tiene su caja abierta en {sesion.sucursal.nombre} ahora.
+        </span>
+      )}
+    </section>
+  );
+}
 
 function SesionAbierta({
   sesion,
@@ -263,110 +472,16 @@ function SesionAbierta({
 }) {
   const [accion, setAccion] = useState<"retiro" | "cierre" | null>(null);
   const detalle = useConsulta(() => cajaApi.detalle(sesion.id), [sesion]);
-  const cobrado = sesion.porMetodo.reduce((total, m) => total + m.cobros - m.devoluciones, 0);
-
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-      <div className="flex min-w-0 flex-col gap-6">
-        {/* Banda oscura: lo que debería haber en el cajón ahora mismo. */}
-        <section className="superficie-hoja rounded-[var(--radius-panel)] p-6 shadow-[var(--shadow-panel)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm text-crema/70">
-                {sesion.caja.nombre} · {sesion.sucursal.nombre}
-              </p>
-              <p className="text-sm text-crema/70">Abierta a las {formatoHora(sesion.abiertaEn)}</p>
-            </div>
-            <Insignia tono="exito" punto>
-              Abierta
-            </Insignia>
-          </div>
-          <p className="mt-6 text-sm text-crema/70">Efectivo esperado en caja</p>
-          <p className="font-display text-[44px] leading-none font-bold">
-            <CifraAnimada valor={sesion.efectivoEsperado} formato={formatoSoles} />
-          </p>
-          <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-crema/15 pt-4 sm:grid-cols-4">
-            {[
-              ["Fondo", formatoSoles(sesion.fondoInicial)],
-              ["Ventas", String(sesion.ventas)],
-              ["Vuelto dado", formatoSoles(sesion.vuelto)],
-              ["Retiros", formatoSoles(sesion.retiros)],
-            ].map(([nombre, valor]) => (
-              <div key={nombre}>
-                <dt className="text-xs text-crema/60">{nombre}</dt>
-                <dd className="cifra mt-0.5 font-semibold">{valor}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <Seccion titulo="Movimientos de la sesión" sinRelleno>
-          {!detalle.datos ? (
-            <div className="p-6">
-              <ListaEsqueleto filas={3} />
-            </div>
-          ) : detalle.datos.movimientos.length === 0 ? (
-            <EstadoVacio compacto icono={<Wallet />} titulo="Sin movimientos" texto="Aquí verás cobros, vueltos y retiros." />
-          ) : (
-            <ul className="divide-y divide-chocolate-100">
-              {[...detalle.datos.movimientos].reverse().map((movimiento) => (
-                <li key={movimiento.id} className="flex items-center gap-3 px-6 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">
-                      {TIPO_MOVIMIENTO[movimiento.tipo]} · {textoMetodo(movimiento.metodo)}
-                    </p>
-                    <p className="truncate text-sm text-chocolate-500">
-                      {formatoHora(movimiento.creadoEn)} · {movimiento.responsable}
-                      {movimiento.receptor && ` → ${movimiento.receptor}`}
-                      {movimiento.motivo && ` · ${movimiento.motivo}`}
-                    </p>
-                  </div>
-                  <span
-                    className={`cifra font-semibold ${movimiento.importe < 0 ? "text-cereza-700" : "text-pistacho-700"}`}
-                  >
-                    {movimiento.importe > 0 && "+"}
-                    {formatoSoles(movimiento.importe)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Seccion>
-      </div>
-
-      <div className="flex flex-col gap-6">
-        <Seccion titulo="Cobrado por método" descripcion={`Total neto: ${formatoSoles(cobrado)}`}>
-          {sesion.porMetodo.length === 0 ? (
-            <p className="text-sm text-chocolate-500">Todavía no hay cobros.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {sesion.porMetodo.map((total) => (
-                <li key={total.metodo} className="flex justify-between text-[15px]">
-                  <span>{textoMetodo(total.metodo)}</span>
-                  <span className="cifra font-semibold">
-                    {formatoSoles(total.cobros)}
-                    {total.devoluciones > 0 && (
-                      <span className="ml-2 text-sm font-normal text-cereza-700">−{formatoSoles(total.devoluciones)}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Seccion>
-
-        <div className="flex flex-col gap-3">
-          {puedeRetirar && (
-            <Boton variante="secundario" ancho icono={<ArrowDownToLine className="size-[18px]" />} onClick={() => setAccion("retiro")}>
-              Retiro o entrega de efectivo
-            </Boton>
-          )}
-          <Boton variante="oscuro" ancho tamano="lg" icono={<LockKeyhole className="size-5" />} onClick={() => setAccion("cierre")}>
-            Cerrar caja
-          </Boton>
-        </div>
-      </div>
-
+    <>
+      <EnTurnoAhora sesion={sesion} />
+      <MiCajaVista
+        sesion={sesion}
+        movimientos={detalle.datos?.movimientos ?? null}
+        puedeRetirar={puedeRetirar}
+        alRetirar={() => setAccion("retiro")}
+        alCerrar={() => setAccion("cierre")}
+      />
       <Retiro
         abierto={accion === "retiro"}
         sesion={sesion}
@@ -385,7 +500,7 @@ function SesionAbierta({
           alCambiar();
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -432,7 +547,12 @@ function Retiro({
       titulo="Retiro o entrega de efectivo"
       subtitulo={`En caja hay ${formatoSoles(sesion.efectivoEsperado)} en efectivo.`}
       pie={
-        <Boton ancho cargando={enviando} onClick={guardar} disabled={!importe || receptor.trim().length < 3 || motivo.trim().length < 3}>
+        <Boton
+          ancho
+          cargando={enviando}
+          onClick={guardar}
+          disabled={!importe || receptor.trim().length < 3 || motivo.trim().length < 3}
+        >
           Registrar
         </Boton>
       }
@@ -447,7 +567,13 @@ function Retiro({
             { valor: "ENTREGA", texto: "Entrega" },
           ]}
         />
-        <Campo etiqueta="Importe" prefijo="S/" inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} />
+        <Campo
+          etiqueta="Importe"
+          prefijo="S/"
+          inputMode="decimal"
+          value={importe}
+          onChange={(e) => setImporte(e.target.value)}
+        />
         <Campo
           etiqueta="¿Quién lo recibe?"
           value={receptor}
@@ -484,7 +610,8 @@ function Cierre({
   const [enviando, setEnviando] = useState(false);
 
   const valor = leerImporte(contado);
-  const diferencia = contado === "" || Number.isNaN(valor) ? null : Math.round((valor - sesion.efectivoEsperado) * 100) / 100;
+  const diferencia =
+    contado === "" || Number.isNaN(valor) ? null : Math.round((valor - sesion.efectivoEsperado) * 100) / 100;
 
   async function cerrar() {
     setEnviando(true);
@@ -492,7 +619,11 @@ function Cierre({
     try {
       const cerrada = await cajaApi.cerrar(sesion.id, valor);
       const d = cerrada.diferencia ?? 0;
-      avisar(d === 0 ? "Caja cerrada y cuadrada." : `Caja cerrada con ${d > 0 ? "sobrante" : "faltante"} de ${formatoSoles(Math.abs(d))}.`);
+      avisar(
+        d === 0
+          ? "Caja cerrada y cuadrada."
+          : `Caja cerrada con ${d > 0 ? "sobrante" : "faltante"} de ${formatoSoles(Math.abs(d))}.`,
+      );
       setContado("");
       alGuardar();
     } catch (e) {
@@ -542,71 +673,5 @@ function Cierre({
         )}
       </div>
     </Panel>
-  );
-}
-
-// ─────────────────────────────── Historial ───────────────────────────────
-
-function HistorialSesiones({ version }: { version: number }) {
-  const [pagina, setPagina] = useState(1);
-  const sesiones = useConsulta(() => cajaApi.sesiones({ pagina }), [pagina, version]);
-
-  const tonoDiferencia = (d: number | null) => (d === null ? "neutro" : d === 0 ? "exito" : d > 0 ? "info" : "alerta");
-
-  return (
-    <Seccion sinRelleno>
-      {!sesiones.datos ? (
-        <div className="p-6">
-          <ListaEsqueleto />
-        </div>
-      ) : sesiones.datos.total === 0 ? (
-        <EstadoVacio icono={<Landmark />} titulo="Aún no hay sesiones" texto="Cuando abras y cierres una caja, aparecerá aquí." />
-      ) : (
-        <>
-          <div className={tabla.contenedor}>
-            <table className={tabla.tabla}>
-              <thead className={tabla.encabezado}>
-                <tr>
-                  <th>Caja</th>
-                  <th>Responsable</th>
-                  <th>Apertura</th>
-                  <th className="text-right">Esperado</th>
-                  <th className="text-right">Contado</th>
-                  <th className="text-right">Diferencia</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sesiones.datos.datos.map((sesion) => (
-                  <tr key={sesion.id} className={tabla.fila}>
-                    <td>
-                      <p className="font-semibold">{sesion.caja.nombre}</p>
-                      <p className="text-sm text-chocolate-500">{sesion.sucursal.nombre}</p>
-                    </td>
-                    <td>{sesion.responsable.nombre}</td>
-                    <td className="cifra text-sm">{formatoFechaHora(sesion.abiertaEn)}</td>
-                    <td className="cifra text-right">{formatoSoles(sesion.efectivoEsperado)}</td>
-                    <td className="cifra text-right">
-                      {sesion.efectivoContado === null ? "—" : formatoSoles(sesion.efectivoContado)}
-                    </td>
-                    <td className="text-right">
-                      {sesion.estado === "ABIERTA" ? (
-                        <Insignia tono="aviso" punto>
-                          Abierta
-                        </Insignia>
-                      ) : (
-                        <Insignia tono={tonoDiferencia(sesion.diferencia)}>
-                          {sesion.diferencia === 0 ? "Cuadra" : formatoSoles(sesion.diferencia ?? 0)}
-                        </Insignia>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Paginacion {...sesiones.datos} alCambiar={setPagina} nombre="sesiones" />
-        </>
-      )}
-    </Seccion>
   );
 }

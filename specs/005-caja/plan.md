@@ -15,7 +15,7 @@ caja/
 │   ├── importe.ts                 Importes en céntimos (sin errores de redondeo)
 │   └── errores.ts
 ├── aplicacion/
-│   ├── puertos.ts                 CajaRepository, ContextoCaja, TurnosConsulta
+│   ├── puertos.ts                 CajaRepository, ContextoCaja, SucursalesConsulta
 │   ├── registrar-caja.ts
 │   ├── abrir-sesion.ts
 │   ├── cerrar-sesion.ts
@@ -62,7 +62,7 @@ Ruta ─▶ Zod ─▶ CerrarSesion
 | Importes como `DECIMAL(10,2)` en la base y céntimos enteros en el dominio. | Sin errores de punto flotante (0.1 + 0.2). |
 | Movimientos de caja con signo: entra positivo, sale negativo. | El efectivo esperado es una suma; no hay casos especiales. |
 | Índices únicos parciales: una sesión abierta por caja y una por usuario. | La base de datos impide dos aperturas simultáneas aunque falle el código (R2). |
-| Turno vigente consultado a Acceso por su contrato. | Caja no lee la tabla de turnos (constitución, principio I). |
+| El turno es la sesión de caja; no se consulta a Acceso. | Menos pasos para el empleado y sin acoplar Caja a Acceso (constitución, principio I). |
 | La diferencia se guarda al cerrar. | Queda como evidencia aunque luego cambie una regla (R7, AC07). |
 
 ## Pruebas
