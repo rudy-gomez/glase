@@ -28,6 +28,11 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
   // Se arrastra solo desde la cabecera, para no pelear con el desplazamiento del contenido.
   const arrastre = useDragControls();
   const contenedor = useRef<HTMLElement>(null);
+  // La función de cierre puede cambiar en cada render (al escribir en un campo);
+  // se guarda aparte para que el efecto de abajo corra solo al abrir y cerrar,
+  // y no le robe el foco al campo en el que se está escribiendo.
+  const cerrar = useRef(alCerrar);
+  cerrar.current = alCerrar;
 
   // Mientras está abierto: el fondo no se desplaza, Escape cierra y el foco entra al panel.
   useEffect(() => {
@@ -38,7 +43,7 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
     document.body.style.overflow = "hidden";
     requestAnimationFrame(() => contenedor.current?.focus());
 
-    const conEscape = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
+    const conEscape = (e: KeyboardEvent) => e.key === "Escape" && cerrar.current();
     window.addEventListener("keydown", conEscape);
 
     return () => {
@@ -46,11 +51,28 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
       window.removeEventListener("keydown", conEscape);
       enfocadoAntes?.focus?.();
     };
-  }, [abierto, alCerrar]);
+  }, [abierto]);
 
+  // Entra con un resorte suave y sale más rápido, acelerando: así se siente liviano.
   const movimiento = esMovil
-    ? { initial: { y: "100%" }, animate: { y: 0 }, exit: { y: "100%" } }
-    : { initial: { x: "100%" }, animate: { x: 0 }, exit: { x: "100%" } };
+    ? {
+        initial: { y: "100%" },
+        animate: { y: 0, transition: { type: "spring" as const, duration: 0.5, bounce: 0.12 } },
+        exit: { y: "100%", transition: { duration: 0.26, ease: [0.4, 0, 1, 1] as const } },
+      }
+    : {
+        initial: { x: "calc(100% + 32px)", opacity: 0.6 },
+        animate: {
+          x: 0,
+          opacity: 1,
+          transition: { type: "spring" as const, duration: 0.55, bounce: 0.14 },
+        },
+        exit: {
+          x: "calc(100% + 32px)",
+          opacity: 0.6,
+          transition: { duration: 0.28, ease: [0.4, 0, 1, 1] as const },
+        },
+      };
 
   return (
     <Portal>
@@ -58,11 +80,11 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
         {abierto && (
           <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={titulo}>
             <motion.div
-              className="absolute inset-0 bg-chocolate-950/40"
+              className="absolute inset-0 bg-chocolate-950/30 backdrop-blur-[3px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.25 }}
               onClick={alCerrar}
             />
 
@@ -70,7 +92,6 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
               ref={contenedor}
               tabIndex={-1}
               {...movimiento}
-              transition={{ duration: 0.34, ease: [0.32, 0.72, 0, 1] }}
               drag={esMovil ? "y" : false}
               dragListener={false}
               dragControls={arrastre}
@@ -82,12 +103,12 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
               className={`flex flex-col bg-superficie outline-none ${
                 esMovil
                   ? "absolute inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[24px] shadow-[0_-16px_40px_-16px_rgb(28_13_8/0.4)]"
-                  : `absolute inset-y-0 right-0 shadow-2xl ${ancho === "lg" ? "w-[580px]" : "w-[460px]"}`
+                  : `absolute inset-y-3 right-3 overflow-hidden rounded-[28px] shadow-[-30px_0_80px_-24px_rgb(60_30_10/0.45),0_0_0_1px_rgb(255_255_255/0.7)] ${ancho === "lg" ? "w-[600px]" : "w-[480px]"}`
               }`}
             >
               <header
                 onPointerDown={(e) => esMovil && arrastre.start(e)}
-                className="flex touch-none flex-col border-b border-chocolate-100 px-5 pt-2.5 pb-4 lg:touch-auto lg:px-7 lg:pt-6"
+                className="relative flex touch-none flex-col overflow-hidden border-b border-chocolate-100 bg-[radial-gradient(120%_140%_at_100%_0%,rgb(249_230_216/0.85)_0,transparent_55%)] px-5 pt-2.5 pb-4 lg:touch-auto lg:px-7 lg:pt-6"
               >
                 {esMovil && (
                   <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-chocolate-200" aria-hidden />
@@ -108,10 +129,16 @@ export function Panel({ abierto, alCerrar, titulo, subtitulo, children, pie, anc
                 </div>
               </header>
 
-              <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 lg:px-7">{children}</div>
+              <motion.div
+                className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 lg:px-7"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0, transition: { delay: 0.12, duration: 0.3 } }}
+              >
+                {children}
+              </motion.div>
 
               {pie && (
-                <footer className="zona-segura-abajo border-t border-chocolate-100 bg-superficie px-5 pt-3 pb-3 lg:px-7 lg:pb-6">
+                <footer className="zona-segura-abajo border-t border-chocolate-100 bg-harina/60 px-5 pt-3 pb-3 lg:px-7 lg:py-5">
                   <div className="flex gap-3">{pie}</div>
                 </footer>
               )}
