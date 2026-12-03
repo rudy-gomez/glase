@@ -28,6 +28,8 @@ export const COLOR_MOVIMIENTO: Record<TipoMovimiento, { tono: Tono; color: strin
   MERMA: { tono: "alerta", color: "var(--color-cereza-600)" },
   AJUSTE: { tono: "info", color: "var(--color-arandano-600)" },
   BAJA_VENCIMIENTO: { tono: "aviso", color: "var(--color-caramelo-500)" },
+  VENTA: { tono: "neutro", color: "var(--color-hoja-600)" },
+  ANULACION_VENTA: { tono: "neutro", color: "var(--color-chocolate-400)" },
 };
 
 /** Cantidad con signo y color: verde si entra, cereza si sale. */
