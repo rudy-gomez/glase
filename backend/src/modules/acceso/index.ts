@@ -67,8 +67,5 @@ export function crearModuloAcceso(prisma: PrismaClient, opciones: OpcionesAcceso
     seguridad,
     registrarEmpleado,
     revocarSesionesDelNegocio: (negocioId: string) => sesiones.revocarDelNegocio(negocioId),
-    /** Lo usa Caja: un empleado abre caja solo durante su turno (spec 005, R3). */
-    tieneTurnoVigente: (usuarioId: string, sucursalId: string, instante: Date) =>
-      turnos.vigente(usuarioId, sucursalId, instante),
   };
 }

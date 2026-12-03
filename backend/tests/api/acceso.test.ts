@@ -150,6 +150,21 @@ describe("API · Acceso · personal y turnos", () => {
     expect(respuesta.body.datos.map((p: { email: string }) => p.email)).toEqual(["admin@b.pe"]);
   });
 
+  it("filtra el personal por rol y por sucursal", async () => {
+    const adminA = await ingresar("admin@a.pe");
+    const correos = (r: { body: { datos: { email: string }[] } }) => r.body.datos.map((p) => p.email);
+
+    const empleados = await adminA.get("/api/v1/personal").query({ rol: "EMPLEADO" });
+    expect(empleados.status).toBe(200);
+    expect(correos(empleados)).toContain("empleado@a.pe");
+    expect(correos(empleados)).not.toContain("admin@a.pe");
+
+    const deLaSucursal = await adminA
+      .get("/api/v1/personal")
+      .query({ sucursalId: escenario.negocioA.sucursalId, buscar: "a.pe" });
+    expect(correos(deLaSucursal)).toEqual(expect.arrayContaining(["admin@a.pe", "empleado@a.pe"]));
+  });
+
   it("un empleado no puede gestionar personal", async () => {
     const empleado = await ingresar("empleado@a.pe");
     expect((await empleado.get("/api/v1/personal")).status).toBe(403);

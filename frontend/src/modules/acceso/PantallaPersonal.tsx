@@ -1,66 +1,71 @@
 "use client";
 
-import { CalendarPlus, ChevronRight, Clock, Trash2, UserPlus, UsersRound } from "lucide-react";
-import { useMemo, useState } from "react";
-import { ErrorApi } from "@/shared/api/cliente";
-import { fechaLima, formatoHora } from "@/shared/formato";
-import { useConsulta, useDiferido } from "@/shared/hooks/useConsulta";
+import { ChevronRight, Search, ShieldCheck, Store, UserPlus, UsersRound } from "lucide-react";
+import { motion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
+import { useConsulta } from "@/shared/hooks/useConsulta";
 import { BotonFlotante } from "@/shared/layout/BotonFlotante";
 import { useSesion } from "@/shared/sesion/SesionProvider";
-import { useAvisos } from "@/shared/ui/Avisos";
-import { Boton } from "@/shared/ui/Boton";
-import { Buscador } from "@/shared/ui/Buscador";
-import { Campo, Selector } from "@/shared/ui/Campos";
+import { SelectorConIcono } from "@/shared/ui/CamposFiltro";
 import { MostrarCredencial } from "@/shared/ui/Credencial";
 import {
   Avatar,
-  Encabezado,
   EstadoVacio,
   Insignia,
   ListaEsqueleto,
   Paginacion,
   Pestanas,
   Seccion,
+  tabla,
 } from "@/shared/ui/Elementos";
-import { Panel } from "@/shared/ui/Panel";
-import { accesoApi, type Empleado, PERMISOS, type Turno } from "./api";
+import { accesoApi, type Empleado, PERMISOS } from "./api";
+import { AtencionSemana, useAtencionDeLaSemana } from "./Atencion";
 import { FormularioEmpleado } from "./FormularioEmpleado";
+import { PastillaRol, VISUAL_PERMISO } from "./permisosVisual";
+import { type Atencion, diaDe, horasCortas, horasDe, lunesDe, sumarDias } from "./semana";
 
-type Pestana = "equipo" | "turnos";
+type Pestana = "equipo" | "atencion";
 
-const nombreDia = new Intl.DateTimeFormat("es-PE", { weekday: "short", timeZone: "UTC" });
-const numeroDia = new Intl.DateTimeFormat("es-PE", { day: "numeric", timeZone: "UTC" });
-const diaDeTurno = (turno: Turno) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date(turno.inicio));
-
-/** RF03 · Quién trabaja, dónde, qué puede hacer y en qué horario. */
+/** RF03 · Quién trabaja, dónde, qué puede hacer y quién atendió. */
 export function PantallaPersonal() {
   const [pestana, setPestana] = useState<Pestana>("equipo");
   const [credencial, setCredencial] = useState<{ email: string; clave: string } | null>(null);
   const [formulario, setFormulario] = useState<{ empleado: Empleado | null } | null>(null);
-  const [programando, setProgramando] = useState(false);
   const [version, setVersion] = useState(0);
+
+  const agregar = () => setFormulario({ empleado: null });
 
   return (
     <>
-      <Encabezado
-        titulo="Equipo"
-        subtitulo="Quién trabaja, en qué sucursal, qué puede hacer y en qué horario."
-        acciones={
-          pestana === "equipo" ? (
-            <Boton
-              icono={<UserPlus className="size-[18px]" />}
-              onClick={() => setFormulario({ empleado: null })}
+      {/* Banda superior con foto, como en Ventas y Reportes. */}
+      <section className="inicio-cabecera -mx-4 -mt-5 mb-5 sm:-mx-6 lg:-mx-10 lg:-mt-9">
+        <motion.div
+          className="mx-auto max-w-[1320px] px-4 pt-6 pb-7 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+        >
+          <div className="flex items-center gap-3">
+            <UsersRound className="size-7 text-cereza-500 lg:size-8" strokeWidth={1.8} />
+            <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.04em] lg:text-[44px]">
+              Equipo
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <p className="mt-1 text-sm text-chocolate-600 lg:text-[15px]">
+              Quién trabaja, en qué sucursal, qué puede hacer y quién atendió.
+            </p>
+            <button
+              type="button"
+              onClick={agregar}
+              hidden={pestana !== "equipo"}
+              className="presionable hidden h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-cereza-500 px-5 font-semibold text-white shadow-[0_12px_26px_-14px_rgb(210_106_50/0.95)] hover:bg-cereza-600 lg:inline-flex"
             >
-              Agregar persona
-            </Boton>
-          ) : (
-            <Boton icono={<CalendarPlus className="size-[18px]" />} onClick={() => setProgramando(true)}>
-              Programar turno
-            </Boton>
-          )
-        }
-      />
+              <UserPlus className="size-5" /> Agregar persona
+            </button>
+          </div>
+        </motion.div>
+      </section>
 
       <Pestanas
         id="equipo"
@@ -68,7 +73,7 @@ export function PantallaPersonal() {
         alCambiar={setPestana}
         opciones={[
           { valor: "equipo", texto: "Personas" },
-          { valor: "turnos", texto: "Turnos de la semana" },
+          { valor: "atencion", texto: "Quién atendió" },
         ]}
       />
 
@@ -76,15 +81,13 @@ export function PantallaPersonal() {
         {pestana === "equipo" ? (
           <ListaEquipo version={version} alElegir={(empleado) => setFormulario({ empleado })} />
         ) : (
-          <SemanaTurnos version={version} alCambiar={() => setVersion((v) => v + 1)} />
+          <AtencionSemana />
         )}
       </div>
 
-      <BotonFlotante
-        icono={pestana === "equipo" ? <UserPlus className="size-5" /> : <CalendarPlus className="size-5" />}
-        texto={pestana === "equipo" ? "Persona" : "Turno"}
-        alPulsar={() => (pestana === "equipo" ? setFormulario({ empleado: null }) : setProgramando(true))}
-      />
+      {pestana === "equipo" && (
+        <BotonFlotante icono={<UserPlus className="size-5" />} texto="Persona" alPulsar={agregar} />
+      )}
 
       <FormularioEmpleado
         abierto={formulario !== null}
@@ -96,12 +99,6 @@ export function PantallaPersonal() {
         }}
       />
 
-      <ProgramarTurno
-        abierto={programando}
-        alCerrar={() => setProgramando(false)}
-        alGuardar={() => setVersion((v) => v + 1)}
-      />
-
       <MostrarCredencial credencial={credencial} alCerrar={() => setCredencial(null)} />
     </>
   );
@@ -110,76 +107,173 @@ export function PantallaPersonal() {
 // ───────────────────────────── Personas ─────────────────────────────
 
 function ListaEquipo({ version, alElegir }: { version: number; alElegir: (empleado: Empleado) => void }) {
+  const { usuario } = useSesion();
+  const [texto, setTexto] = useState("");
   const [buscar, setBuscar] = useState("");
+  const [rol, setRol] = useState<"" | "ADMIN" | "EMPLEADO">("");
+  const [sucursalId, setSucursalId] = useState("");
   const [pagina, setPagina] = useState(1);
-  const texto = useDiferido(buscar);
+
+  // La búsqueda espera a que dejes de escribir.
+  useEffect(() => {
+    const espera = setTimeout(() => {
+      setBuscar(texto.trim());
+      setPagina(1);
+    }, 300);
+    return () => clearTimeout(espera);
+  }, [texto]);
 
   const personal = useConsulta(
-    () => accesoApi.personal({ buscar: texto, pagina, porPagina: 12 }),
-    [texto, pagina, version],
+    () =>
+      accesoApi.personal({
+        buscar: buscar || undefined,
+        rol: rol || undefined,
+        sucursalId: sucursalId || undefined,
+        pagina,
+        porPagina: 12,
+      }),
+    [buscar, rol, sucursalId, pagina, version],
   );
+
+  // Cajas que abrió cada persona esta semana, para la columna «Atendió esta semana».
+  const lunes = useMemo(() => lunesDe(), []);
+  const atenciones = useAtencionDeLaSemana(lunes);
+  const semanaDe = (usuarioId: string) => (atenciones ?? []).filter((a) => a.usuarioId === usuarioId);
+
   const lista = personal.datos;
+  const hayFiltros = Boolean(texto || rol || sucursalId);
 
   return (
     <>
-      <div className="mb-4">
-        <Buscador
-          valor={buscar}
+      {/* Barra de filtros */}
+      <div className="mb-4 grid grid-cols-1 gap-2.5 rounded-2xl bg-superficie p-3 shadow-[0_12px_30px_-24px_rgb(60_30_10/0.45)] ring-1 ring-chocolate-100 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <label className="relative sm:col-span-2 lg:col-span-1">
+          <span className="sr-only">Buscar por nombre o correo</span>
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-chocolate-400" />
+          <input
+            type="search"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Buscar por nombre o correo…"
+            maxLength={80}
+            className="h-10 w-full rounded-[10px] bg-superficie pr-3 pl-9 text-sm ring-1 ring-chocolate-200 ring-inset placeholder:text-chocolate-400 focus:ring-2 focus:ring-cereza-500 focus:outline-none"
+          />
+        </label>
+        <SelectorConIcono
+          etiqueta="Rol"
+          icono={<ShieldCheck className="size-4" />}
+          valor={rol}
           alCambiar={(v) => {
-            setBuscar(v);
+            setRol(v as typeof rol);
             setPagina(1);
           }}
-          etiqueta="Buscar persona"
-          placeholder="Buscar por nombre o correo"
+          opciones={[
+            { valor: "", texto: "Todos los roles" },
+            { valor: "ADMIN", texto: "Administrador" },
+            { valor: "EMPLEADO", texto: "Empleado" },
+          ]}
         />
+        <SelectorConIcono
+          etiqueta="Sucursal"
+          icono={<Store className="size-4" />}
+          valor={sucursalId}
+          alCambiar={(v) => {
+            setSucursalId(v);
+            setPagina(1);
+          }}
+          opciones={[
+            { valor: "", texto: "Todas las sucursales" },
+            ...(usuario?.sucursales ?? []).map((s) => ({ valor: s.id, texto: s.nombre })),
+          ]}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setTexto("");
+            setRol("");
+            setSucursalId("");
+            setPagina(1);
+          }}
+          disabled={!hayFiltros}
+          className="h-10 rounded-[10px] px-4 text-sm font-semibold text-cereza-700 hover:bg-cereza-50 disabled:pointer-events-none disabled:opacity-0 max-lg:disabled:hidden"
+        >
+          Limpiar
+        </button>
       </div>
 
       <Seccion sinRelleno>
         {!lista ? (
           <ListaEsqueleto filas={4} />
         ) : lista.datos.length === 0 ? (
-          <EstadoVacio
-            icono={<UsersRound />}
-            titulo="Sin resultados"
-            texto="No hay personas con ese nombre o correo."
-          />
+          <EstadoVacio icono={<UsersRound />} titulo="Sin resultados" texto="No hay personas con esos filtros." />
         ) : (
           <>
-            <ul className="divide-y divide-chocolate-100">
+            {/* Escritorio: tabla; un clic en la fila abre su ficha. */}
+            <div className={`hidden lg:block ${tabla.contenedor}`}>
+              <table className={`${tabla.tabla} [&_td]:pr-6 [&_th]:pr-6`}>
+                <thead className={tabla.encabezado}>
+                  <tr>
+                    <th>Persona</th>
+                    <th>Sucursal</th>
+                    <th>Rol</th>
+                    <th>Permisos principales</th>
+                    <th>Atendió esta semana</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lista.datos.map((empleado) => (
+                    <tr
+                      key={empleado.id}
+                      className={`${tabla.fila} ${empleado.activo ? "" : "opacity-60"}`}
+                      onClick={() => alElegir(empleado)}
+                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && alElegir(empleado)}
+                      tabIndex={0}
+                      aria-label={`Abrir la ficha de ${empleado.nombre}`}
+                    >
+                      <td>
+                        <Persona empleado={empleado} />
+                      </td>
+                      <td>
+                        <Sucursales empleado={empleado} />
+                      </td>
+                      <td>
+                        <PastillaRol rol={empleado.rol} />
+                      </td>
+                      <td>
+                        <PermisosPrincipales empleado={empleado} />
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-between gap-3">
+                          <TurnoSemanal turnos={semanaDe(empleado.id)} lunes={lunes} cargando={!atenciones} />
+                          <ChevronRight className="size-4 shrink-0 text-chocolate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-chocolate-500" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Celular: tarjetas */}
+            <ul className="divide-y divide-chocolate-100 lg:hidden">
               {lista.datos.map((empleado) => (
                 <li key={empleado.id}>
                   <button
                     type="button"
                     onClick={() => alElegir(empleado)}
-                    className={`flex w-full items-center gap-4 px-4 py-4 text-left transition-colors hover:bg-harina lg:px-6 ${empleado.activo ? "" : "opacity-60"}`}
+                    className={`flex w-full flex-col gap-3 px-4 py-4 text-left transition-colors hover:bg-harina ${empleado.activo ? "" : "opacity-60"}`}
                   >
-                    <Avatar nombre={empleado.nombre} />
-                    <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[1.2fr_1fr_1.4fr] lg:items-center lg:gap-6">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2 truncate font-medium">
-                          {empleado.nombre}
-                          {!empleado.activo && <Insignia>Inactivo</Insignia>}
-                        </p>
-                        <p className="truncate text-sm text-chocolate-500">{empleado.email}</p>
+                    <div className="flex w-full items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <Persona empleado={empleado} />
                       </div>
-                      <p className="mt-1 text-sm text-chocolate-700 lg:mt-0">
-                        {empleado.rol === "ADMIN"
-                          ? "Todas las sucursales"
-                          : empleado.sucursales.map((s) => s.nombre).join(", ")}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5 lg:mt-0">
-                        {empleado.rol === "ADMIN" ? (
-                          <Insignia tono="oscuro">Administrador</Insignia>
-                        ) : empleado.permisos.length === 0 ? (
-                          <Insignia>Sin permisos</Insignia>
-                        ) : (
-                          PERMISOS.filter((p) => empleado.permisos.includes(p.clave)).map((p) => (
-                            <Insignia key={p.clave}>{p.titulo}</Insignia>
-                          ))
-                        )}
-                      </div>
+                      <PastillaRol rol={empleado.rol} />
                     </div>
-                    <ChevronRight className="size-5 shrink-0 text-chocolate-400" />
+                    <PermisosPrincipales empleado={empleado} />
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <Sucursales empleado={empleado} />
+                      <TurnoSemanal turnos={semanaDe(empleado.id)} lunes={lunes} cargando={!atenciones} />
+                    </div>
                   </button>
                 </li>
               ))}
@@ -192,216 +286,107 @@ function ListaEquipo({ version, alElegir }: { version: number; alElegir: (emplea
   );
 }
 
-// ───────────────────────────── Turnos ─────────────────────────────
-
-function SemanaTurnos({ version, alCambiar }: { version: number; alCambiar: () => void }) {
-  const avisar = useAvisos();
-  const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => fechaLima(i)), []);
-  const [dia, setDia] = useState(dias[0]!);
-
-  const turnos = useConsulta(
-    () => accesoApi.turnos(`${dias[0]}T00:00:00-05:00`, `${dias[6]}T23:59:59-05:00`),
-    [version],
-  );
-  const delDia = (fecha: string) => (turnos.datos?.datos ?? []).filter((t) => diaDeTurno(t) === fecha);
-
-  async function eliminar(turno: Turno) {
-    try {
-      await accesoApi.eliminarTurno(turno.id);
-      avisar("Turno eliminado");
-      alCambiar();
-    } catch (err) {
-      avisar(err instanceof ErrorApi ? err.message : "No se pudo eliminar.", "error");
-    }
-  }
-
-  const filaTurno = (turno: Turno, compacta = false) => (
-    <li
-      key={turno.id}
-      className={`group flex gap-2 rounded-xl bg-superficie p-3 ring-1 ring-chocolate-100 ring-inset ${compacta ? "flex-col" : "items-center"}`}
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        {!compacta && <Avatar nombre={turno.usuario} tamano="sm" />}
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{turno.usuario}</p>
-          <p className="cifra flex items-center gap-1 text-[13px] text-chocolate-500">
-            <Clock className="size-3.5" />
-            {formatoHora(turno.inicio)}–{formatoHora(turno.fin)}
-          </p>
-          <p className="truncate text-xs text-chocolate-500">{turno.sucursal}</p>
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={() => eliminar(turno)}
-        aria-label={`Eliminar el turno de ${turno.usuario}`}
-        className={`grid size-8 place-items-center rounded-lg text-chocolate-400 hover:bg-cereza-50 hover:text-cereza-700 ${compacta ? "self-end lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100" : ""}`}
-      >
-        <Trash2 className="size-4" />
-      </button>
-    </li>
-  );
-
+function Persona({ empleado }: { empleado: Empleado }) {
   return (
-    <>
-      {/* Celular: tira de días y los turnos del día elegido */}
-      <div className="lg:hidden">
-        <div className="sin-barra -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {dias.map((fecha) => {
-            const fechaUtc = new Date(`${fecha}T12:00:00Z`);
-            const elegido = fecha === dia;
-            const cuenta = delDia(fecha).length;
-            return (
-              <button
-                key={fecha}
-                type="button"
-                aria-pressed={elegido}
-                onClick={() => setDia(fecha)}
-                className={`presionable flex w-14 shrink-0 flex-col items-center rounded-2xl py-2.5 ring-1 transition-colors ring-inset ${elegido ? "bg-hoja-800 text-crema ring-hoja-800" : "bg-superficie ring-chocolate-100"}`}
-              >
-                <span className={`text-xs font-medium ${elegido ? "text-crema/70" : "text-chocolate-500"}`}>
-                  {nombreDia.format(fechaUtc)}
-                </span>
-                <span className="cifra font-display text-xl font-semibold">{numeroDia.format(fechaUtc)}</span>
-                <span
-                  className={`mt-1 size-1.5 rounded-full ${cuenta ? "bg-cereza-500" : "bg-transparent"}`}
-                />
-              </button>
-            );
-          })}
-        </div>
-        <ul className="mt-4 flex flex-col gap-2">
-          {delDia(dia).map((turno) => filaTurno(turno))}
-          {turnos.datos && delDia(dia).length === 0 && (
-            <li className="rounded-2xl bg-superficie p-4 text-sm text-chocolate-500 ring-1 ring-chocolate-100 ring-inset">
-              No hay turnos programados este día.
-            </li>
-          )}
-        </ul>
+    <div className="flex min-w-0 items-center gap-3">
+      <Avatar nombre={empleado.nombre} />
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 font-semibold text-chocolate-900">
+          <span className="truncate">{empleado.nombre}</span>
+          {!empleado.activo && <Insignia>Inactivo</Insignia>}
+        </p>
+        <p className="truncate text-sm text-chocolate-500">{empleado.email}</p>
       </div>
-
-      {/* Escritorio: la semana completa */}
-      <div className="hidden grid-cols-7 gap-3 lg:grid">
-        {dias.map((fecha, i) => {
-          const fechaUtc = new Date(`${fecha}T12:00:00Z`);
-          return (
-            <section key={fecha} className="min-h-56 rounded-[var(--radius-panel)] bg-harina-200/70 p-2.5">
-              <h3 className="mb-2.5 flex items-baseline gap-1.5 px-1 font-sans text-sm">
-                <span className="font-semibold first-letter:uppercase">{nombreDia.format(fechaUtc)}</span>
-                <span className="cifra text-chocolate-500">{numeroDia.format(fechaUtc)}</span>
-                {i === 0 && <span className="ml-auto text-xs font-semibold text-cereza-700">Hoy</span>}
-              </h3>
-              <ul className="flex flex-col gap-2">{delDia(fecha).map((turno) => filaTurno(turno, true))}</ul>
-            </section>
-          );
-        })}
-      </div>
-    </>
+    </div>
   );
 }
 
-function ProgramarTurno({
-  abierto,
-  alCerrar,
-  alGuardar,
-}: {
-  abierto: boolean;
-  alCerrar: () => void;
-  alGuardar: () => void;
-}) {
-  const { usuario } = useSesion();
-  const avisar = useAvisos();
-
-  const empleados = useConsulta(abierto ? () => accesoApi.personal({ porPagina: 100 }) : null, [abierto]);
-  const [usuarioId, setUsuarioId] = useState("");
-  const [sucursalId, setSucursalId] = useState("");
-  const [fecha, setFecha] = useState(fechaLima());
-  const [inicio, setInicio] = useState("07:00");
-  const [fin, setFin] = useState("15:00");
-  const [guardando, setGuardando] = useState(false);
-
-  const activos = (empleados.datos?.datos ?? []).filter((e) => e.activo && e.rol === "EMPLEADO");
-  const elegido = activos.find((e) => e.id === usuarioId);
-  const sucursales = elegido?.sucursales ?? usuario?.sucursales ?? [];
-
-  async function guardar() {
-    setGuardando(true);
-    try {
-      await accesoApi.programarTurno({
-        usuarioId,
-        sucursalId: sucursalId || sucursales[0]!.id,
-        inicio: `${fecha}T${inicio}:00-05:00`,
-        fin: `${fecha}T${fin}:00-05:00`,
-      });
-      avisar("Turno programado");
-      alGuardar();
-      alCerrar();
-    } catch (err) {
-      avisar(err instanceof ErrorApi ? err.message : "No se pudo programar.", "error");
-    } finally {
-      setGuardando(false);
-    }
-  }
-
+function Sucursales({ empleado }: { empleado: Empleado }) {
+  if (empleado.rol === "ADMIN")
+    return (
+      <span className="inline-flex items-center gap-1.5 text-sm text-chocolate-700">
+        <Store className="size-4 text-chocolate-400" /> Todas
+      </span>
+    );
+  const [primera, ...resto] = empleado.sucursales;
   return (
-    <Panel
-      abierto={abierto}
-      alCerrar={alCerrar}
-      titulo="Programar turno"
-      subtitulo="No puede cruzarse con otro turno de la misma persona."
-      pie={
-        <Boton tamano="lg" ancho onClick={guardar} cargando={guardando} disabled={!usuarioId}>
-          Programar turno
-        </Boton>
-      }
+    <span
+      className="inline-flex items-center gap-1.5 text-sm text-chocolate-700"
+      title={empleado.sucursales.map((s) => s.nombre).join(", ")}
     >
-      <div className="flex flex-col gap-4">
-        <Selector
-          etiqueta="Persona"
-          vacio="Elige a quién"
-          value={usuarioId}
-          onChange={(e) => {
-            setUsuarioId(e.target.value);
-            setSucursalId("");
-          }}
-          opciones={activos.map((e) => ({ valor: e.id, texto: e.nombre }))}
-        />
-        <Selector
-          etiqueta="Sucursal"
-          value={sucursalId || sucursales[0]?.id || ""}
-          onChange={(e) => setSucursalId(e.target.value)}
-          opciones={sucursales.map((s) => ({ valor: s.id, texto: s.nombre }))}
-        />
-        <Campo
-          etiqueta="Día"
-          type="date"
-          min={fechaLima()}
-          value={fecha}
-          onChange={(e) => setFecha(e.target.value)}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Campo etiqueta="Entra" type="time" value={inicio} onChange={(e) => setInicio(e.target.value)} />
-          <Campo etiqueta="Sale" type="time" value={fin} onChange={(e) => setFin(e.target.value)} />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {[
-            { texto: "Mañana", inicio: "07:00", fin: "15:00" },
-            { texto: "Tarde", inicio: "14:00", fin: "22:00" },
-          ].map((atajo) => (
-            <button
-              key={atajo.texto}
-              type="button"
-              onClick={() => {
-                setInicio(atajo.inicio);
-                setFin(atajo.fin);
-              }}
-              className={`presionable h-9 rounded-full px-4 text-[13px] font-semibold ring-1 transition-colors ring-inset ${inicio === atajo.inicio && fin === atajo.fin ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200"}`}
+      <Store className="size-4 shrink-0 text-chocolate-400" />
+      <span className="max-w-40 truncate">{primera?.nombre ?? "Sin sucursal"}</span>
+      {resto.length > 0 && (
+        <span className="cifra rounded-full bg-chocolate-100 px-1.5 text-xs font-semibold text-chocolate-600">
+          +{resto.length}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function PermisosPrincipales({ empleado }: { empleado: Empleado }) {
+  if (empleado.rol === "ADMIN")
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-arandano-100 px-2.5 py-1 text-xs font-semibold text-arandano-600">
+        <ShieldCheck className="size-3.5" /> Acceso total
+      </span>
+    );
+
+  const suyos = PERMISOS.filter((p) => empleado.permisos.includes(p.clave));
+  if (suyos.length === 0) return <span className="text-sm text-chocolate-400">Sin permisos</span>;
+
+  const visibles = suyos.slice(0, 3);
+  const resto = suyos.slice(3);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {visibles.map((p) => (
+        <span
+          key={p.clave}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap [&>svg]:size-3.5 ${VISUAL_PERMISO[p.clave].tono}`}
+        >
+          {VISUAL_PERMISO[p.clave].icono}
+          {p.titulo}
+        </span>
+      ))}
+      {resto.length > 0 && (
+        <span
+          className="cifra rounded-full bg-chocolate-100 px-2 py-1 text-xs font-semibold text-chocolate-600"
+          title={resto.map((p) => p.titulo).join(", ")}
+        >
+          +{resto.length}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const LETRAS = ["L", "M", "M", "J", "V", "S", "D"];
+
+/** Los 7 días de la semana: en verde los que abrió caja, con sus horas atendidas. */
+function TurnoSemanal({ turnos, lunes, cargando }: { turnos: Atencion[]; lunes: string; cargando: boolean }) {
+  const dias = turnos.map(diaDe);
+  const horas = turnos.reduce((suma, t) => suma + horasDe(t), 0);
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="flex gap-[3px]" aria-hidden>
+        {LETRAS.map((letra, i) => {
+          const conTurno = dias.includes(sumarDias(lunes, i));
+          return (
+            <span
+              key={i}
+              className={`grid size-[18px] place-items-center rounded-[5px] text-[9px] font-bold ${
+                conTurno ? "bg-pistacho-500 text-white" : "bg-chocolate-100 text-chocolate-400"
+              }`}
             >
-              {atajo.texto} · {atajo.inicio}–{atajo.fin}
-            </button>
-          ))}
-        </div>
+              {letra}
+            </span>
+          );
+        })}
       </div>
-    </Panel>
+      <span className="cifra text-xs whitespace-nowrap text-chocolate-500">
+        {cargando ? "…" : turnos.length === 0 ? "Sin turnos" : `${horasCortas(horas)} h`}
+      </span>
+    </div>
   );
 }

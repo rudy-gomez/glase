@@ -35,6 +35,8 @@ export const esquemaEdicionEmpleado = z
 
 export const esquemaListaPersonal = esquemaPaginacion.extend({
   buscar: z.string().trim().max(80).optional(),
+  rol: z.enum(["ADMIN", "EMPLEADO"]).optional(),
+  sucursalId: z.string().uuid().optional(),
 });
 
 export const esquemaNuevoTurno = z.object({
