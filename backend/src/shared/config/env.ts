@@ -27,8 +27,14 @@ export const env = {
   /** Caché de búsqueda del catálogo por réplica (30 s por defecto; 0 la desactiva). */
   cacheCatalogoMs: Number(process.env.CACHE_CATALOGO_MS ?? 30_000),
   imagenes: {
-    driver: process.env.IMAGENES_DRIVER === "r2" ? "r2" : "local",
+    driver: (["r2", "azure"].includes(process.env.IMAGENES_DRIVER ?? "")
+      ? process.env.IMAGENES_DRIVER
+      : "local") as "local" | "r2" | "azure",
     carpetaLocal: process.env.IMAGENES_CARPETA ?? "uploads",
+    azure: {
+      cadenaConexion: process.env.AZURE_STORAGE_CONNECTION_STRING ?? "",
+      contenedor: process.env.AZURE_STORAGE_CONTAINER ?? "fotos",
+    },
     r2: {
       accountId: process.env.R2_ACCOUNT_ID ?? "",
       accessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",

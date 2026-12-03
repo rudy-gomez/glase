@@ -212,6 +212,23 @@ Resultado de las pruebas de carga ([evidencias](evidencias/README.md#ac01-y-ac03
 
 - **Caché del catálogo** en la API (30 s, variable `CACHE_CATALOGO_MS`): ver [base de datos y caché](base-de-datos-y-cache.md).
 
+## Paso 12 · Fotos de productos en Azure Blob Storage
+
+Las réplicas de la API no comparten disco y el disco de un contenedor se borra en cada despliegue, así que las fotos se guardan en **Azure Blob Storage**. El entorno de Container Apps es de tipo *express* y no admite montar Azure Files, por eso se usa Blob con su propio adaptador (`ImagenesAzure`, patrón Adapter); el caso de uso `SubirFoto` no cambia.
+
+```bash
+az storage account create -n glasefotos -g rg-glase -l chilecentral --sku Standard_LRS \
+  --kind StorageV2 --min-tls-version TLS1_2 --allow-blob-public-access false
+az storage container create --name fotos --connection-string "<cadena>" --public-access off
+
+az containerapp secret set -n glase-api -g rg-glase --secrets "fotos-conexion=<cadena>"
+az containerapp update -n glase-api -g rg-glase --set-env-vars \
+  IMAGENES_DRIVER=azure AZURE_STORAGE_CONTAINER=fotos \
+  AZURE_STORAGE_CONNECTION_STRING=secretref:fotos-conexion
+```
+
+**Por qué:** el contenedor es privado y la cadena de conexión vive como secreto de la Container App; las fotos solo se entregan a través de la API, con la sesión del negocio dueño. Costo: centavos al mes.
+
 ## Monitoreo
 
 UptimeRobot consulta `https://<glase-web>/health` cada 5 minutos y envía un correo si el sistema o la base de datos dejan de responder. Los registros de cada contenedor se ven en Azure con:
