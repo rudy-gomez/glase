@@ -67,6 +67,37 @@ components:
             ticketPromedio: { type: number, example: 50 }
             anuladas: { type: integer, example: 1 }
             totalAnulado: { type: number, example: 20 }
+        anterior:
+          description: Periodo anterior de la misma duración, para calcular la variación.
+          type: object
+          properties:
+            desde: { type: string, format: date }
+            hasta: { type: string, format: date }
+            cantidad: { type: integer }
+            total: { type: number }
+            ticketPromedio: { type: number }
+            anuladas: { type: integer }
+        porCategoria:
+          type: array
+          items:
+            type: object
+            properties:
+              categoria: { type: string, example: "Tortas" }
+              unidades: { type: integer }
+              total: { type: number }
+        porSucursal:
+          description: Comparativa de todas las sucursales activas del negocio (no depende del filtro de sucursal).
+          type: array
+          items:
+            type: object
+            properties:
+              sucursalId: { type: string, format: uuid }
+              nombre: { type: string }
+              cantidad: { type: integer }
+              total: { type: number }
+              ticketPromedio: { type: number }
+              anuladas: { type: integer }
+              porDia: { type: array, description: Total vendido por día, alineado con porDia., items: { type: number } }
         porDia:
           type: array
           items:

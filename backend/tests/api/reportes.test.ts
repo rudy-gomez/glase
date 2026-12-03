@@ -99,6 +99,15 @@ describe("API · Reportes", () => {
     expect(centro.body.ventas.cantidad).toBe(1);
     expect(norte.body.ventas.cantidad).toBe(0);
     expect(norte.body.porMetodo).toEqual([]);
+
+    // La comparativa muestra todas las sucursales, aunque se filtre por una.
+    expect(norte.body.porSucursal).toHaveLength(2);
+    const [primera, segunda] = norte.body.porSucursal;
+    expect(primera).toMatchObject({ sucursalId: escenario.negocioA.sucursalId, cantidad: 1, total: 45, ticketPromedio: 45 });
+    expect(segunda).toMatchObject({ sucursalId: escenario.negocioA.otraSucursalId, cantidad: 0, total: 0 });
+    expect(primera.porDia).toHaveLength(centro.body.porDia.length);
+    expect(centro.body.porCategoria[0]).toMatchObject({ unidades: 1, total: 45 });
+    expect(centro.body.anterior).toMatchObject({ cantidad: 0, total: 0 });
   });
 
   it("exporta un Excel con sus cuatro hojas (CA-08.7)", async () => {
