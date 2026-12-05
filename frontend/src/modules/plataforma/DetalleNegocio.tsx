@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, CirclePlay, Mail, Receipt } from "lucide-react";
+import { Ban, CirclePlay, Mail, Receipt, SlidersHorizontal } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { ErrorApi } from "@/shared/api/cliente";
@@ -8,7 +8,7 @@ import { fechaLima, formatoFecha, formatoSoles } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
 import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
-import { Campo, Selector } from "@/shared/ui/Campos";
+import { Campo, Contador, Selector } from "@/shared/ui/Campos";
 import { Esqueleto, Medidor } from "@/shared/ui/Elementos";
 import { Panel } from "@/shared/ui/Panel";
 import { METODOS_PAGO, type MetodoPago, plataformaApi, TEXTO_METODO } from "./api";
@@ -28,6 +28,7 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
   const avisar = useAvisos();
   const [version, setVersion] = useState(0);
   const [registrando, setRegistrando] = useState(false);
+  const [ajustando, setAjustando] = useState(false);
 
   const negocio = useConsulta(negocioId ? () => plataformaApi.negocio(negocioId) : null, [
     negocioId,
@@ -35,7 +36,10 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
   ]);
   const planes = useConsulta(negocioId ? () => plataformaApi.planes() : null, [negocioId]);
 
-  useEffect(() => setRegistrando(false), [negocioId]);
+  useEffect(() => {
+    setRegistrando(false);
+    setAjustando(false);
+  }, [negocioId]);
 
   const n = negocio.datos;
   const refrescar = () => {
@@ -148,7 +152,17 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
 
           {/* Uso del plan */}
           <section>
-            <h3 className="mb-3 font-sans text-sm font-semibold text-chocolate-800">Uso del plan</h3>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h3 className="font-sans text-sm font-semibold text-chocolate-800">Uso del plan</h3>
+              <Boton
+                variante="secundario"
+                tamano="sm"
+                icono={<SlidersHorizontal className="size-4" />}
+                onClick={() => setAjustando(!ajustando)}
+              >
+                Ajustar límites
+              </Boton>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {[
                 { texto: "Sucursales", valor: n.sucursales, limite: n.limiteSucursales },
@@ -169,6 +183,29 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
                 </div>
               ))}
             </div>
+            <AnimatePresence initial={false}>
+              {ajustando && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+                  className="overflow-hidden"
+                >
+                  <AjusteLimites
+                    negocioId={n.id}
+                    sucursales={n.sucursales}
+                    usuarios={n.usuarios}
+                    limiteSucursales={n.limiteSucursales}
+                    limiteUsuarios={n.limiteUsuarios}
+                    alTerminar={() => {
+                      setAjustando(false);
+                      refrescar();
+                    }}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <div className="mt-4">
               <Selector
                 etiqueta="Cambiar de plan"
@@ -234,6 +271,79 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
         </div>
       )}
     </Panel>
+  );
+}
+
+/**
+ * CA-01.3 · Límites propios del negocio, por encima o por debajo de su plan
+ * (por ejemplo, una sucursal extra acordada). Nunca menos de lo que ya usa.
+ */
+function AjusteLimites({
+  negocioId,
+  sucursales,
+  usuarios,
+  limiteSucursales,
+  limiteUsuarios,
+  alTerminar,
+}: {
+  negocioId: string;
+  sucursales: number;
+  usuarios: number;
+  limiteSucursales: number;
+  limiteUsuarios: number;
+  alTerminar: () => void;
+}) {
+  const avisar = useAvisos();
+  const [maxSucursales, setMaxSucursales] = useState(limiteSucursales);
+  const [maxUsuarios, setMaxUsuarios] = useState(limiteUsuarios);
+  const [guardando, setGuardando] = useState(false);
+  const sinCambios = maxSucursales === limiteSucursales && maxUsuarios === limiteUsuarios;
+
+  async function guardar() {
+    setGuardando(true);
+    try {
+      await plataformaApi.editarNegocio(negocioId, {
+        limiteSucursales: maxSucursales,
+        limiteUsuarios: maxUsuarios,
+      });
+      avisar(`Límites guardados: ${maxSucursales} sucursales y ${maxUsuarios} usuarios`);
+      alTerminar();
+    } catch (err) {
+      avisar(err instanceof ErrorApi ? err.message : "No se pudieron guardar los límites.", "error");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <section className="mt-4 flex flex-col gap-4 rounded-[var(--radius-panel)] bg-harina p-4 ring-1 ring-chocolate-100 ring-inset">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Contador
+          etiqueta="Máximo de sucursales"
+          valor={maxSucursales}
+          alCambiar={setMaxSucursales}
+          minimo={Math.max(1, sucursales)}
+          ayuda={`Ya tiene ${sucursales}.`}
+        />
+        <Contador
+          etiqueta="Máximo de usuarios"
+          valor={maxUsuarios}
+          alCambiar={setMaxUsuarios}
+          minimo={Math.max(1, usuarios)}
+          ayuda={`Ya tiene ${usuarios}.`}
+        />
+      </div>
+      <p className="text-[13px] leading-5 text-chocolate-500">
+        Solo cambia a este negocio. Si luego le cambias de plan, se aplicarán los límites del nuevo plan.
+      </p>
+      <Boton
+        onClick={guardar}
+        cargando={guardando}
+        disabled={sinCambios || Number.isNaN(maxSucursales) || Number.isNaN(maxUsuarios)}
+      >
+        Guardar límites
+      </Boton>
+    </section>
   );
 }
 
