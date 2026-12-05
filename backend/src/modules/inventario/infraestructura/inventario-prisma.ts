@@ -265,6 +265,7 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
         codigoBarras: string | null;
         tieneFoto: boolean;
         disponible: number;
+        vencido: number;
         total: bigint;
       }[]
     >`
@@ -272,6 +273,7 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
       SELECT p.id, p.nombre, c.nombre AS categoria, p.precio, p."codigoBarras",
              (p."fotoKey" IS NOT NULL) AS "tieneFoto",
              (COALESCE(s.existencia, 0) - COALESCE(s.vencido, 0))::int AS disponible,
+             COALESCE(s.vencido, 0)::int AS vencido,
              COUNT(*) OVER () AS total
       FROM "Producto" p
       JOIN "Categoria" c ON c.id = p."categoriaId"

@@ -554,6 +554,9 @@ function StockActual({
 
   const unidad = unidadCorta(producto.unidad, producto.unidadNombre);
   const total = lotes.reduce((suma, lote) => suma + lote.cantidad, 0);
+  // Lo vencido sigue en el lote, pero no se puede vender: se da de baja en Inventario.
+  const vencido = lotes.filter((lote) => lote.estado === "VENCIDO").reduce((suma, lote) => suma + lote.cantidad, 0);
+  const disponible = total - vencido;
   const conStock = lotes.filter((lote) => lote.cantidad > 0);
   const tono = (lote: Lote) =>
     lote.estado === "VENCIDO"
@@ -566,17 +569,34 @@ function StockActual({
     <div className="overflow-hidden rounded-2xl ring-1 ring-chocolate-100 ring-inset">
       <div className="flex items-center justify-between gap-3 bg-harina px-4 py-3">
         <div>
-          <p className="text-[13px] text-chocolate-600">Tienes ahora</p>
+          <p className="text-[13px] text-chocolate-600">Disponible para vender</p>
           <p className="cifra font-display text-[26px] leading-tight font-semibold text-chocolate-900">
-            {total} <span className="text-base font-medium text-chocolate-500">{unidad}</span>
+            {disponible} <span className="text-base font-medium text-chocolate-500">{unidad}</span>
           </p>
         </div>
         <span
-          className={`rounded-full px-3 py-1 text-xs font-semibold ${total > producto.stockMinimo ? "bg-pistacho-100 text-pistacho-700" : total > 0 ? "bg-caramelo-100 text-caramelo-700" : "bg-cereza-50 text-cereza-700"}`}
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${disponible <= 0 ? "bg-cereza-50 text-cereza-700" : disponible >= producto.stockMinimo ? "bg-pistacho-100 text-pistacho-700" : "bg-caramelo-100 text-caramelo-700"}`}
         >
-          {total === 0 ? "Agotado" : total > producto.stockMinimo ? "Stock suficiente" : "Bajo el mínimo"}
+          {disponible <= 0
+            ? vencido > 0
+              ? "Todo vencido"
+              : "Agotado"
+            : disponible >= producto.stockMinimo
+              ? "Stock suficiente"
+              : "Bajo el mínimo"}
         </span>
       </div>
+      {vencido > 0 && (
+        <p className="flex items-start gap-2 border-t border-cereza-100 bg-cereza-50 px-4 py-2.5 text-[13px] leading-5 text-cereza-700">
+          <CalendarClock className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <strong className="font-semibold">
+              {vencido} {unidad} vencidas
+            </strong>{" "}
+            no se pueden vender. Dalas de baja en Inventario → Vencimientos.
+          </span>
+        </p>
+      )}
       {perecible && conStock.length > 0 && (
         <ul className="divide-y divide-chocolate-100">
           {conStock.map((lote, i) => (

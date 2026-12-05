@@ -225,6 +225,7 @@ components:
         codigoBarras: { type: string, nullable: true }
         tieneFoto: { type: boolean }
         disponible: { type: integer, example: 5 }
+        vencido: { type: integer, example: 0, description: Unidades vencidas aún sin dar de baja; no se venden. }
 
     LineaVenta:
       type: object

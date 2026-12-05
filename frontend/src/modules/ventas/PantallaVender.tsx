@@ -328,7 +328,7 @@ export function PantallaVender() {
                       <span className="mt-auto flex items-end justify-between gap-2 px-1 pt-1.5 pb-0.5">
                         <span className="cifra text-[17px] font-bold">{formatoSoles(producto.precio)}</span>
                         {agotado ? (
-                          <Insignia tono="alerta">Agotado</Insignia>
+                          <Insignia tono="alerta">{producto.vencido > 0 ? "Vencido" : "Agotado"}</Insignia>
                         ) : (
                           <span
                             className={`text-xs ${producto.disponible <= 5 ? "font-semibold text-caramelo-700" : "text-chocolate-500"}`}

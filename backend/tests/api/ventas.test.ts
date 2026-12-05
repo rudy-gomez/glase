@@ -75,7 +75,7 @@ describe("API · Ventas · productos para vender", () => {
 
     const { body } = await adminA.get("/api/v1/ventas/productos?buscar=torta");
 
-    expect(body.datos).toEqual([expect.objectContaining({ id: tortaId, precio: 45, disponible: 5 })]);
+    expect(body.datos).toEqual([expect.objectContaining({ id: tortaId, precio: 45, disponible: 5, vencido: 4 })]);
   });
 
   it("sin caja abierta no hay productos para vender (CA-06.16)", async () => {
