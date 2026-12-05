@@ -172,6 +172,8 @@ export interface ProductoParaVenta {
   codigoBarras: string | null;
   tieneFoto: boolean;
   disponible: number;
+  /** Unidades vencidas aún sin dar de baja: no se venden, pero explican un «agotado». */
+  vencido: number;
 }
 
 export interface ConsultasInventario {

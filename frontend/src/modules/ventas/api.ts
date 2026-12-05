@@ -9,6 +9,7 @@ export interface ProductoVenta {
   codigoBarras: string | null;
   tieneFoto: boolean;
   disponible: number;
+  vencido: number;
 }
 
 export interface VentaResumen {
@@ -66,7 +67,8 @@ export const ventasApi = {
   ) => api.post<Venta>("/ventas", datos, { "Idempotency-Key": clave }),
 
   /** Quienes registraron ventas: para filtrar por personal. */
-  cajeros: () => api.get<{ datos: { id: string; nombre: string }[] }>("/ventas/cajeros"),
+  cajeros: (sucursalId?: string) =>
+    api.get<{ datos: { id: string; nombre: string }[] }>("/ventas/cajeros", { sucursalId }),
   /** Enlace directo de descarga del Excel con los filtros: el navegador envía la cookie de sesión. */
   urlExcel: (filtro: Omit<FiltroVentas, "pagina">) => conConsulta(urlApi("/ventas/excel"), { ...filtro }),
   listar: (filtro: FiltroVentas) => api.get<Pagina<VentaResumen>>("/ventas", { ...filtro }),
