@@ -35,7 +35,11 @@ export interface Carta {
   productos: ProductoCarta[];
 }
 
-export type EstadoPedido = "PENDIENTE" | "ATENDIDO" | "DESCARTADO" | "VENCIDO";
+/**
+ * PENDIENTE: enviado, esperando que lo acepten (vence a los 15 minutos).
+ * EN_PREPARACION y LISTO: aceptado. COBRADO: su mesa ya pagó.
+ */
+export type EstadoPedido = "PENDIENTE" | "EN_PREPARACION" | "LISTO" | "COBRADO" | "DESCARTADO" | "VENCIDO";
 
 export interface PedidoMesa {
   id: string;

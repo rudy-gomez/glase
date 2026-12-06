@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PaginaTienda } from "@/modules/tienda/PaginaTienda";
-import { enlaceDeTienda } from "@/modules/tienda/rutas";
+import { rutaDeTienda } from "@/modules/tienda/rutas";
 import { Isotipo } from "@/shared/ui/Logo";
 
 /**
@@ -12,9 +12,9 @@ import { Isotipo } from "@/shared/ui/Logo";
  */
 export default function NoEncontrada() {
   const ruta = usePathname();
-  const enlace = enlaceDeTienda(ruta);
+  const tienda = rutaDeTienda(ruta);
 
-  if (enlace) return <PaginaTienda slug={enlace} />;
+  if (tienda) return <PaginaTienda slug={tienda.enlace} vista={tienda.vista} />;
 
   return (
     <div className="grid min-h-dvh place-items-center bg-harina px-6 text-center text-chocolate-900">

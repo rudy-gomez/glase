@@ -3,7 +3,7 @@
  * esas rutas caen en la página «no encontrada», que muestra la tienda si el
  * enlace tiene el formato correcto y no es una página del sistema.
  */
-const FORMATO = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
+const FORMATO = /^\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/carta)?\/?$/;
 
 // Las mismas palabras que reserva la API (dominio/enlace.ts).
 const RESERVADAS = new Set([
@@ -40,9 +40,17 @@ const RESERVADAS = new Set([
   "app",
 ]);
 
-/** Enlace de tienda de una ruta, o null si no lo es. */
-export function enlaceDeTienda(ruta: string): string | null {
+export type VistaTienda = "sitio" | "carta";
+
+/** Enlace y vista de una ruta de tienda (`/<enlace>/` o `/<enlace>/carta/`), o null si no lo es. */
+export function rutaDeTienda(ruta: string): { enlace: string; vista: VistaTienda } | null {
   const coincide = FORMATO.exec(ruta);
   const enlace = coincide?.[1];
-  return enlace && enlace.length >= 3 && enlace.length <= 40 && !RESERVADAS.has(enlace) ? enlace : null;
+  if (!enlace || enlace.length < 3 || enlace.length > 40 || RESERVADAS.has(enlace)) return null;
+  return { enlace, vista: coincide[2] ? "carta" : "sitio" };
+}
+
+/** Enlace de tienda de una ruta, o null si no lo es. */
+export function enlaceDeTienda(ruta: string): string | null {
+  return rutaDeTienda(ruta)?.enlace ?? null;
 }

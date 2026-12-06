@@ -229,7 +229,7 @@ export function crearRutasTienda(
         return;
       }
       if (!resultado.token) {
-        res.redirect(302, `${opciones.urlWeb}/${resultado.slug}/?mesa=inactiva`);
+        res.redirect(302, `${opciones.urlWeb}/${resultado.slug}/carta/?mesa=inactiva`);
         return;
       }
 
@@ -240,7 +240,7 @@ export function crearRutasTienda(
         path: "/api/v1/publico",
         maxAge: MINUTOS_PASE * 60_000,
       });
-      res.redirect(302, `${opciones.urlWeb}/${resultado.slug}/`);
+      res.redirect(302, `${opciones.urlWeb}/${resultado.slug}/carta/`);
     }),
   );
 

@@ -195,7 +195,7 @@ describe("API · Tienda · QR de la mesa y pase de 15 minutos", () => {
     const { cliente, respuesta } = await escanear();
 
     expect(respuesta.status).toBe(302);
-    expect(respuesta.headers.location).toBe("/dulce-a/");
+    expect(respuesta.headers.location).toBe("/dulce-a/carta/");
     expect(respuesta.headers["set-cookie"]?.[0]).toMatch(/glase_mesa=.+HttpOnly/);
 
     const { body } = await cliente.get("/api/v1/publico/mesa");
@@ -239,7 +239,7 @@ describe("API · Tienda · QR de la mesa y pase de 15 minutos", () => {
     const mesa = await prisma.mesa.findUniqueOrThrow({ where: { id: mesaId } });
     await adminA.patch(`/api/v1/mesas/${mesaId}`).send({ activa: false });
     const inactiva = await escanear(mesa.codigo);
-    expect(inactiva.respuesta.headers.location).toBe("/dulce-a/?mesa=inactiva");
+    expect(inactiva.respuesta.headers.location).toBe("/dulce-a/carta/?mesa=inactiva");
     expect(inactiva.respuesta.headers["set-cookie"]).toBeUndefined();
   });
 });
