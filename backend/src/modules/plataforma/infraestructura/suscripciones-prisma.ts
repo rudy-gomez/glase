@@ -26,6 +26,7 @@ function aPlan({ _count, ...fila }: FilaPlan): Plan {
     precioMensual: fila.precioMensual.toNumber(),
     limiteSucursales: fila.limiteSucursales,
     limiteUsuarios: fila.limiteUsuarios,
+    incluyeTienda: fila.incluyeTienda,
     activo: fila.activo,
     negocios: _count.negocios,
   };
@@ -93,6 +94,7 @@ function aNegocioSuscripcion(fila: FilaNegocio): NegocioSuscripcion {
     suscripcionVence: aTextoFecha(fila.suscripcionVence),
     limiteSucursales: fila.limiteSucursales,
     limiteUsuarios: fila.limiteUsuarios,
+    tiendaHabilitada: fila.tiendaHabilitada,
     sucursales: fila._count.sucursales,
     usuarios: fila._count.usuarios,
     administrador: admin ?? null,

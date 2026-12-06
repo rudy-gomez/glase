@@ -1,6 +1,7 @@
 import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import type { AlmacenImagenes } from "../aplicacion/puertos";
 import type { FormatoImagen } from "../dominio/imagen";
+import type { TipoModelo } from "../dominio/modelo3d";
 
 interface ConfiguracionR2 {
   accountId: string;
@@ -24,7 +25,7 @@ export class ImagenesR2 implements AlmacenImagenes {
     });
   }
 
-  async guardar(clave: string, contenido: Buffer, tipo: FormatoImagen) {
+  async guardar(clave: string, contenido: Buffer, tipo: FormatoImagen | TipoModelo) {
     await this.cliente.send(
       new PutObjectCommand({ Bucket: this.config.bucket, Key: clave, Body: contenido, ContentType: tipo }),
     );

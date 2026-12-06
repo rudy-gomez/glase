@@ -60,6 +60,7 @@ function aProducto(fila: FilaProducto): Producto {
     perecible: fila.perecible,
     stockMinimo: fila.stockMinimo,
     tieneFoto: fila.fotoKey !== null,
+    tieneModelo: fila.modeloKey !== null,
     activo: fila.activo,
   };
 }
@@ -147,6 +148,20 @@ export class ProductoRepositoryPrisma implements ProductoRepository {
     const fila = await this.db.producto.update({
       where: { id, negocioId },
       data: { fotoKey: clave },
+      include: conCategoria,
+    });
+    return aProducto(fila);
+  }
+
+  async claveDeModelo(negocioId: string, id: string) {
+    const fila = await this.db.producto.findFirst({ where: { id, negocioId }, select: { modeloKey: true } });
+    return fila?.modeloKey ?? null;
+  }
+
+  async guardarClaveModelo(negocioId: string, id: string, clave: string | null) {
+    const fila = await this.db.producto.update({
+      where: { id, negocioId },
+      data: { modeloKey: clave },
       include: conCategoria,
     });
     return aProducto(fila);

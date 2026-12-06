@@ -21,6 +21,8 @@ export interface OpcionesApp {
   cacheCatalogoMs?: number;
   /** Ingreso con Google (opcional). */
   google?: VerificadorGoogle | null;
+  /** Dirección de la interfaz para volver del QR de la mesa. */
+  urlWeb?: string;
 }
 
 /**

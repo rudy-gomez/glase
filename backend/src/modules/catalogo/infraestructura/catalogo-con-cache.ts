@@ -36,6 +36,10 @@ export class ProductoRepositoryConCache implements ProductoRepository {
     return this.repositorio.claveDeFoto(negocioId, id);
   }
 
+  claveDeModelo(negocioId: string, id: string) {
+    return this.repositorio.claveDeModelo(negocioId, id);
+  }
+
   // Toda escritura borra la caché del negocio: la siguiente búsqueda ya ve el cambio.
 
   async crear(...argumentos: Parameters<ProductoRepository["crear"]>) {
@@ -52,6 +56,12 @@ export class ProductoRepositoryConCache implements ProductoRepository {
 
   async guardarClaveFoto(...argumentos: Parameters<ProductoRepository["guardarClaveFoto"]>) {
     const producto = await this.repositorio.guardarClaveFoto(...argumentos);
+    this.cache.invalidar(`${argumentos[0]}:`);
+    return producto;
+  }
+
+  async guardarClaveModelo(...argumentos: Parameters<ProductoRepository["guardarClaveModelo"]>) {
+    const producto = await this.repositorio.guardarClaveModelo(...argumentos);
     this.cache.invalidar(`${argumentos[0]}:`);
     return producto;
   }

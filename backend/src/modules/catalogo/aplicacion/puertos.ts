@@ -1,5 +1,6 @@
 import type { Paginacion } from "../../../shared/http/paginacion";
 import type { FormatoImagen } from "../dominio/imagen";
+import type { TipoModelo } from "../dominio/modelo3d";
 import type { ProductoValido, Unidad } from "../dominio/producto";
 
 export interface Categoria {
@@ -20,6 +21,7 @@ export interface Producto {
   perecible: boolean;
   stockMinimo: number;
   tieneFoto: boolean;
+  tieneModelo: boolean;
   activo: boolean;
 }
 
@@ -57,10 +59,12 @@ export interface ProductoRepository {
   ): Promise<Producto>;
   claveDeFoto(negocioId: string, id: string): Promise<string | null>;
   guardarClaveFoto(negocioId: string, id: string, clave: string): Promise<Producto>;
+  claveDeModelo(negocioId: string, id: string): Promise<string | null>;
+  guardarClaveModelo(negocioId: string, id: string, clave: string | null): Promise<Producto>;
 }
 
 /** Puerto de almacenamiento de fotos: disco en desarrollo, Cloudflare R2 en producción. */
 export interface AlmacenImagenes {
-  guardar(clave: string, contenido: Buffer, tipo: FormatoImagen): Promise<void>;
+  guardar(clave: string, contenido: Buffer, tipo: FormatoImagen | TipoModelo): Promise<void>;
   obtener(clave: string): Promise<{ contenido: Buffer; tipo: string } | null>;
 }

@@ -2,7 +2,7 @@ import { negocioNoEncontrado, planNoDisponible } from "../dominio/errores";
 import { verificarNuevoLimite } from "../dominio/negocio";
 import type { AltaDeAdministrador, CambiosNegocio, NegocioRepository, PlanRepository } from "./puertos";
 
-/** CA-01.3: suspende o reactiva un negocio, cambia su plan o ajusta sus límites. */
+/** CA-01.3: suspende o reactiva un negocio, cambia su plan, ajusta sus límites o sus módulos. */
 export class CambiarEstadoNegocio {
   constructor(
     private readonly negocios: NegocioRepository,
@@ -23,6 +23,7 @@ export class CambiarEstadoNegocio {
 
       aplicar.limiteSucursales ??= plan.limiteSucursales;
       aplicar.limiteUsuarios ??= plan.limiteUsuarios;
+      aplicar.tiendaHabilitada ??= plan.incluyeTienda;
     }
 
     if (aplicar.limiteSucursales !== undefined) {

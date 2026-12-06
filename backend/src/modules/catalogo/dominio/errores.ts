@@ -12,3 +12,6 @@ export const codigoEnUso = () =>
   conflicto("CODIGO_EN_USO", "Otro producto del negocio ya usa ese código de barras.");
 
 export const fotoNoEncontrada = () => noEncontrado("FOTO_NO_ENCONTRADA", "El producto no tiene foto.");
+
+export const modeloNoEncontrado = () =>
+  noEncontrado("MODELO_NO_ENCONTRADO", "El producto no tiene modelo 3D.");

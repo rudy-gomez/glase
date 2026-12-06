@@ -5,11 +5,12 @@
 import type { PrismaClient } from "@prisma/client";
 import { crearModuloAcceso, type VerificadorGoogle } from "./modules/acceso";
 import { crearModuloCaja } from "./modules/caja";
-import { crearModuloCatalogo } from "./modules/catalogo";
+import { crearModuloCatalogo, detectarFormatoImagen } from "./modules/catalogo";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
 import { crearModuloInventario } from "./modules/inventario";
 import { crearModuloPlataforma } from "./modules/plataforma";
 import { crearModuloReportes } from "./modules/reportes";
+import { crearModuloTienda } from "./modules/tienda";
 import { crearModuloVentas } from "./modules/ventas";
 
 export interface OpcionesComposicion {
@@ -20,6 +21,8 @@ export interface OpcionesComposicion {
   cacheCatalogoMs?: number;
   /** Ingreso con Google (opcional). */
   google?: VerificadorGoogle | null;
+  /** Dirección de la interfaz para volver del QR; vacía si comparten sitio (producción). */
+  urlWeb?: string;
 }
 
 export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposicion) {
@@ -74,6 +77,14 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     cajaEn: caja.paraVentas,
   });
 
+  // La tienda conoce sucursales y la atención abierta solo por los contratos de Plataforma y Caja.
+  const tienda = crearModuloTienda(prisma, {
+    sucursales: { sucursalesActivas: plataforma.sucursalesActivas },
+    atencion: { cajaAbiertaEn: caja.cajaAbiertaEn },
+    almacen: opciones.almacenImagenes,
+    detectarImagen: detectarFormatoImagen,
+  });
+
   return {
     routers: [
       acceso.router,
@@ -83,6 +94,10 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
       caja.crearRouter(acceso.seguridad),
       ventas.crearRouter(acceso.seguridad),
       crearModuloReportes(prisma).crearRouter(acceso.seguridad),
+      tienda.crearRouter(acceso.seguridad, {
+        produccion: opciones.produccion,
+        urlWeb: opciones.urlWeb ?? "",
+      }),
     ],
   };
 }

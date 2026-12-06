@@ -31,6 +31,14 @@ export function crearModuloCaja(prisma: PrismaClient, { sucursales }: Dependenci
     /** Operaciones de caja conectadas a la transacción `tx` de otro módulo. */
     paraVentas: (tx: TransaccionPrisma) => crearCajaParaVentas(new ContextoCajaPrisma(tx)),
 
+    /** Hay atención en la sucursal si alguna de sus cajas tiene una sesión abierta (Tienda). */
+    cajaAbiertaEn: async (negocioId: string, sucursalId: string) => {
+      const abiertas = await prisma.sesionCaja.count({
+        where: { negocioId, cerradaEn: null, caja: { sucursalId } },
+      });
+      return abiertas > 0;
+    },
+
     /** Sesión abierta del usuario, sin bloquearla (para consultas de Ventas). */
     sesionAbiertaDe: async (negocioId: string, usuarioId: string) => {
       const id = await cajas.sesionAbiertaDeUsuario(negocioId, usuarioId);

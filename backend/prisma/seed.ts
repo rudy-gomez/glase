@@ -193,6 +193,7 @@ async function main() {
       precioMensual: 249,
       limiteSucursales: 10,
       limiteUsuarios: 80,
+      incluyeTienda: true,
     },
   });
 
@@ -203,6 +204,8 @@ async function main() {
       planId: crece.id,
       limiteSucursales: crece.limiteSucursales,
       limiteUsuarios: crece.limiteUsuarios,
+      // Módulo adicional activado por el superadministrador.
+      tiendaHabilitada: true,
       suscripcionInicio: fecha(-150),
       suscripcionVence: fecha(-150),
     },
@@ -230,6 +233,31 @@ async function main() {
   await prisma.ubicacion.create({
     data: { negocioId: negocio.id, nombre: "Taller central", tipo: "ALMACEN" },
   });
+
+  // ── Tienda virtual y mesas con QR ──
+  await prisma.tienda.create({
+    data: {
+      negocioId: negocio.id,
+      slug: "dulce-ayacucho",
+      descripcion: "Tortas, postres y bocaditos hechos cada mañana en Huamanga. Pide desde tu mesa.",
+      colorMarca: "#1b4636",
+      direccion: "Jr. 28 de Julio 145, Huamanga",
+      horario: "Lun a sáb · 8:00 a. m. – 9:00 p. m.",
+      instagram: "dulceayacucho",
+      publicada: true,
+    },
+  });
+  const codigos = ["DULCE2M01", "DULCE2M02", "DULCE2M03", "DULCE2M04", "SJBTA2M01", "SJBTA2M02"];
+  for (const [i, codigo] of codigos.entries()) {
+    await prisma.mesa.create({
+      data: {
+        negocioId: negocio.id,
+        sucursalId: i < 4 ? centro.id : sanJuan.id,
+        nombre: `Mesa ${(i % 4) + 1}`,
+        codigo,
+      },
+    });
+  }
 
   const maria = await prisma.usuario.create({
     data: {

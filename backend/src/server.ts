@@ -18,6 +18,7 @@ const app = crearApp(prisma, {
   corsRedLocal: env.corsRedLocal,
   almacenImagenes,
   cacheCatalogoMs: env.cacheCatalogoMs,
+  urlWeb: env.urlWeb,
   google: env.googleClientId ? new VerificadorGoogleJwt(env.googleClientId) : null,
 });
 

@@ -38,8 +38,11 @@ export const manejadorDeErrores: ErrorRequestHandler = (err, req, res, _next) =>
   }
 
   if (err instanceof MulterError) {
+    const esModelo = req.path.endsWith("/modelo");
     res.status(422).json({
-      error: { codigo: "IMAGEN_INVALIDA", mensaje: "La imagen debe pesar como máximo 5 MB." },
+      error: esModelo
+        ? { codigo: "MODELO_INVALIDO", mensaje: "El modelo 3D debe pesar como máximo 15 MB." }
+        : { codigo: "IMAGEN_INVALIDA", mensaje: "La imagen debe pesar como máximo 5 MB." },
     });
     return;
   }

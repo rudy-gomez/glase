@@ -8,6 +8,7 @@ export interface Negocio {
   estado: EstadoNegocio;
   limiteSucursales: number;
   limiteUsuarios: number;
+  tiendaHabilitada: boolean;
   planId: string | null;
   /** Fechas "AAAA-MM-DD". */
   suscripcionInicio: string | null;
@@ -20,6 +21,7 @@ export interface CambiosNegocio {
   estado?: EstadoNegocio;
   limiteSucursales?: number;
   limiteUsuarios?: number;
+  tiendaHabilitada?: boolean;
   planId?: string;
 }
 
@@ -27,6 +29,7 @@ export interface NuevoNegocio {
   nombre: string;
   limiteSucursales: number;
   limiteUsuarios: number;
+  tiendaHabilitada: boolean;
   planId: string;
   suscripcionInicio: string;
   suscripcionVence: string;
@@ -99,6 +102,7 @@ export interface Plan {
   precioMensual: number;
   limiteSucursales: number;
   limiteUsuarios: number;
+  incluyeTienda: boolean;
   activo: boolean;
   /** Negocios que tienen este plan. */
   negocios: number;
@@ -110,6 +114,7 @@ export interface DatosPlan {
   precioMensual: number;
   limiteSucursales: number;
   limiteUsuarios: number;
+  incluyeTienda?: boolean;
   activo?: boolean;
 }
 
@@ -131,6 +136,7 @@ export interface NegocioSuscripcion {
   suscripcionVence: string | null;
   limiteSucursales: number;
   limiteUsuarios: number;
+  tiendaHabilitada: boolean;
   sucursales: number;
   usuarios: number;
   administrador: { nombre: string; email: string } | null;

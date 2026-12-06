@@ -39,6 +39,7 @@ export class RegistrarNegocio {
       planId: plan.id,
       limiteSucursales: plan.limiteSucursales,
       limiteUsuarios: plan.limiteUsuarios,
+      tiendaHabilitada: plan.incluyeTienda,
       suscripcionInicio: hoy,
       suscripcionVence: sumarDias(hoy, datos.diasPrueba),
     });

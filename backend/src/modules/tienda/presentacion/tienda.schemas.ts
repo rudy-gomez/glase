@@ -1,0 +1,71 @@
+import { z } from "zod";
+
+const textoOpcional = (maximo: number) =>
+  z
+    .string()
+    .trim()
+    .max(maximo)
+    .nullish()
+    .transform((valor) => valor || null);
+
+export const esquemaTienda = z.object({
+  slug: z.string().trim().toLowerCase().min(3, "Usa al menos 3 caracteres.").max(40),
+  descripcion: textoOpcional(300),
+  colorMarca: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color no válido."),
+  whatsapp: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((valor) => (valor ? valor.replace(/[^\d]/g, "") : null))
+    .refine(
+      (valor) => valor === null || (valor.length >= 9 && valor.length <= 15),
+      "Número de WhatsApp no válido.",
+    ),
+  direccion: textoOpcional(120),
+  horario: textoOpcional(120),
+  instagram: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((valor) => (valor ? valor.replace(/^@/, "") : null))
+    .refine(
+      (valor) => valor === null || /^[A-Za-z0-9._]{1,30}$/.test(valor),
+      "Usuario de Instagram no válido.",
+    ),
+  publicada: z.boolean(),
+});
+
+export const esquemaImagen = z.object({ imagen: z.enum(["logo", "portada"]) });
+
+export const esquemaNuevaMesa = z.object({
+  sucursalId: z.string().uuid(),
+  nombre: z.string().trim().min(1, "Escribe el nombre de la mesa.").max(30),
+});
+
+export const esquemaCambiosMesa = z
+  .object({ nombre: z.string().trim().min(1).max(30).optional(), activa: z.boolean().optional() })
+  .refine((cambios) => Object.keys(cambios).length > 0, "No hay cambios.");
+
+export const esquemaFiltroMesas = z.object({ sucursalId: z.string().uuid().optional() });
+
+export const esquemaSlug = z.object({ slug: z.string().trim().toLowerCase().max(40) });
+
+export const esquemaArchivoProducto = z.object({
+  slug: z.string().trim().toLowerCase().max(40),
+  id: z.string().uuid(),
+});
+
+export const esquemaCodigoMesa = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9]{6,16}$/),
+});
+
+export const esquemaPedido = z.object({
+  lineas: z
+    .array(z.object({ productoId: z.string().uuid(), cantidad: z.number().int().min(1).max(50) }))
+    .min(1, "Agrega al menos un producto.")
+    .max(30),
+  nota: z.string().trim().max(140).optional(),
+});

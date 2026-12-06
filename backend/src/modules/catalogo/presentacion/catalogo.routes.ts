@@ -7,8 +7,9 @@ import type { BuscarProductos } from "../aplicacion/buscar-productos";
 import type { EditarProducto } from "../aplicacion/editar-producto";
 import type { CategoriaRepository } from "../aplicacion/puertos";
 import type { RegistrarCategoria, RegistrarProducto } from "../aplicacion/registrar-producto";
-import type { ObtenerFoto, SubirFoto } from "../aplicacion/subir-foto";
+import type { GestionarModelo, ObtenerFoto, SubirFoto } from "../aplicacion/subir-foto";
 import { TAMANO_MAXIMO_IMAGEN } from "../dominio/imagen";
+import { TAMANO_MAXIMO_MODELO } from "../dominio/modelo3d";
 import {
   esquemaCodigo,
   esquemaEdicionProducto,
@@ -24,6 +25,7 @@ export interface DependenciasCatalogo {
   registrarCategoria: RegistrarCategoria;
   subirFoto: SubirFoto;
   obtenerFoto: ObtenerFoto;
+  modelo: GestionarModelo;
   categorias: CategoriaRepository;
 }
 
@@ -31,6 +33,11 @@ export interface DependenciasCatalogo {
 const recibirFoto = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: TAMANO_MAXIMO_IMAGEN, files: 1 },
+});
+
+const recibirModelo = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: TAMANO_MAXIMO_MODELO, files: 1 },
 });
 
 export function crearRutasCatalogo(deps: DependenciasCatalogo, seguridad: Seguridad) {
@@ -134,6 +141,41 @@ export function crearRutasCatalogo(deps: DependenciasCatalogo, seguridad: Seguri
       // Caché privada del navegador: la foto es de este negocio.
       res.setHeader("Cache-Control", "private, max-age=3600");
       res.type(foto.tipo).send(foto.contenido);
+    }),
+  );
+
+  // ─────────────────────────── Modelo 3D ───────────────────────────
+
+  router.put(
+    "/productos/:id/modelo",
+    ...gestiona,
+    recibirModelo.single("modelo"),
+    manejar(async (req, res) => {
+      const { id } = validar(esquemaId, req.params);
+      const contenido = req.file?.buffer ?? Buffer.alloc(0);
+
+      res.json(await deps.modelo.subir(actorDeNegocio(req).negocioId, id, contenido));
+    }),
+  );
+
+  router.delete(
+    "/productos/:id/modelo",
+    ...gestiona,
+    manejar(async (req, res) => {
+      const { id } = validar(esquemaId, req.params);
+      res.json(await deps.modelo.quitar(actorDeNegocio(req).negocioId, id));
+    }),
+  );
+
+  router.get(
+    "/productos/:id/modelo",
+    ...delNegocio,
+    manejar(async (req, res) => {
+      const { id } = validar(esquemaId, req.params);
+      const modelo = await deps.modelo.obtener(actorDeNegocio(req).negocioId, id);
+
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.type(modelo.tipo).send(modelo.contenido);
     }),
   );
 

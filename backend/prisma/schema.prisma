@@ -28,6 +28,8 @@ model Negocio {
   estado            EstadoNegocio @default(ACTIVO)
   limiteSucursales  Int           @default(3)
   limiteUsuarios    Int           @default(20)
+  /// Módulo Tienda virtual y pedidos en mesa (lo habilita el superadministrador).
+  tiendaHabilitada  Boolean       @default(false)
   planId            String?       @db.Uuid
   suscripcionInicio DateTime?     @db.Date
   suscripcionVence  DateTime?     @db.Date
@@ -40,6 +42,9 @@ model Negocio {
   usuarios    Usuario[]
   categorias  Categoria[]
   productos   Producto[]
+  tienda      Tienda?
+  mesas       Mesa[]
+  pedidos     Pedido[]
 }
 
 model Sucursal {
@@ -56,6 +61,8 @@ model Sucursal {
   turnos    Turno[]
   cajas     Caja[]
   ventas    Venta[]
+  mesas     Mesa[]
+  pedidos   Pedido[]
 
   @@unique([negocioId, nombre])
 }
@@ -95,6 +102,8 @@ model Plan {
   precioMensual    Decimal  @db.Decimal(10, 2)
   limiteSucursales Int
   limiteUsuarios   Int
+  /// Incluye la tienda virtual y los pedidos en mesa.
+  incluyeTienda    Boolean  @default(false)
   activo           Boolean  @default(true)
   creadoEn         DateTime @default(now())
 
@@ -244,6 +253,8 @@ model Producto {
   perecible      Boolean  @default(true)
   stockMinimo    Int      @default(0)
   fotoKey        String?
+  /// Modelo 3D (.glb) para verlo en la carta y en realidad aumentada.
+  modeloKey      String?
   activo         Boolean  @default(true)
   creadoEn       DateTime @default(now())
 
@@ -447,4 +458,99 @@ model PagoVenta {
 model ContadorVenta {
   negocioId String @id @db.Uuid
   ultimo    Int
+}
+
+// ─────────────────────── Tienda virtual y pedidos en mesa ───────────────────────
+
+/// Página pública del negocio: glase.app/<slug>.
+model Tienda {
+  negocioId     String   @id @db.Uuid
+  slug          String   @unique
+  descripcion   String?
+  colorMarca    String   @default("#1b4636")
+  whatsapp      String?
+  direccion     String?
+  horario       String?
+  instagram     String?
+  logoKey       String?
+  portadaKey    String?
+  publicada     Boolean  @default(false)
+  actualizadaEn DateTime @updatedAt
+
+  negocio Negocio @relation(fields: [negocioId], references: [id])
+}
+
+/// Mesa con su QR fijo; el código se puede regenerar si el QR se filtra.
+model Mesa {
+  id         String   @id @default(uuid()) @db.Uuid
+  negocioId  String   @db.Uuid
+  sucursalId String   @db.Uuid
+  nombre     String
+  codigo     String   @unique
+  activa     Boolean  @default(true)
+  creadoEn   DateTime @default(now())
+
+  negocio  Negocio    @relation(fields: [negocioId], references: [id])
+  sucursal Sucursal   @relation(fields: [sucursalId], references: [id])
+  pases    PaseMesa[]
+  pedidos  Pedido[]
+
+  @@unique([sucursalId, nombre])
+  @@index([negocioId])
+}
+
+/// Permiso de 15 minutos para pedir, entregado al escanear el QR de la mesa.
+model PaseMesa {
+  id        String   @id @default(uuid()) @db.Uuid
+  mesaId    String   @db.Uuid
+  tokenHash String   @unique
+  expiraEn  DateTime
+  creadoEn  DateTime @default(now())
+
+  mesa    Mesa     @relation(fields: [mesaId], references: [id], onDelete: Cascade)
+  pedidos Pedido[]
+
+  @@index([expiraEn])
+}
+
+enum EstadoPedido {
+  PENDIENTE
+  ATENDIDO
+  DESCARTADO
+}
+
+/// Pedido desde la mesa. No es una venta: no mueve stock ni caja hasta cobrarse en Vender.
+model Pedido {
+  id            String       @id @default(uuid()) @db.Uuid
+  negocioId     String       @db.Uuid
+  sucursalId    String       @db.Uuid
+  mesaId        String       @db.Uuid
+  paseId        String?      @db.Uuid
+  estado        EstadoPedido @default(PENDIENTE)
+  nota          String?
+  total         Decimal      @db.Decimal(10, 2)
+  creadoEn      DateTime     @default(now())
+  /// Un pedido pendiente que nadie atiende vence solo.
+  venceEn       DateTime
+  atendidoEn    DateTime?
+  atendidoPorId String?      @db.Uuid
+
+  negocio  Negocio       @relation(fields: [negocioId], references: [id])
+  sucursal Sucursal      @relation(fields: [sucursalId], references: [id])
+  mesa     Mesa          @relation(fields: [mesaId], references: [id])
+  pase     PaseMesa?     @relation(fields: [paseId], references: [id], onDelete: SetNull)
+  lineas   LineaPedido[]
+
+  @@index([negocioId, sucursalId, estado, venceEn])
+}
+
+model LineaPedido {
+  id         String  @id @default(uuid()) @db.Uuid
+  pedidoId   String  @db.Uuid
+  productoId String  @db.Uuid
+  nombre     String
+  precio     Decimal @db.Decimal(10, 2)
+  cantidad   Int
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
 }

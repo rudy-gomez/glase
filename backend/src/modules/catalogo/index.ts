@@ -9,13 +9,15 @@ import { EditarProducto } from "./aplicacion/editar-producto";
 import type { AlmacenImagenes, Producto } from "./aplicacion/puertos";
 export { ImagenesAzure } from "./infraestructura/imagenes-azure";
 import { RegistrarCategoria, RegistrarProducto } from "./aplicacion/registrar-producto";
-import { ObtenerFoto, SubirFoto } from "./aplicacion/subir-foto";
+import { GestionarModelo, ObtenerFoto, SubirFoto } from "./aplicacion/subir-foto";
 import { CacheMemoria } from "../../shared/cache/cache-memoria";
 import { CategoriaRepositoryConCache, ProductoRepositoryConCache } from "./infraestructura/catalogo-con-cache";
 import { CategoriaRepositoryPrisma, ProductoRepositoryPrisma } from "./infraestructura/catalogo-prisma";
 import { crearRutasCatalogo } from "./presentacion/catalogo.routes";
 
 export type { Producto };
+/** Validación de imágenes por firma binaria, compartida con la Tienda. */
+export { detectarFormatoImagen } from "./dominio/imagen";
 export { ImagenesLocal } from "./infraestructura/imagenes-local";
 export { ImagenesR2 } from "./infraestructura/imagenes-r2";
 
@@ -38,6 +40,7 @@ export function crearModuloCatalogo(prisma: PrismaClient, almacen: AlmacenImagen
           registrarCategoria: new RegistrarCategoria(categorias),
           subirFoto: new SubirFoto(productos, almacen),
           obtenerFoto: new ObtenerFoto(productos, almacen),
+          modelo: new GestionarModelo(productos, almacen),
           categorias,
         },
         seguridad,

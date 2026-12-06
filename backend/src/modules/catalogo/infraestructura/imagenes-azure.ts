@@ -1,6 +1,7 @@
 import { BlobServiceClient, type ContainerClient } from "@azure/storage-blob";
 import type { AlmacenImagenes } from "../aplicacion/puertos";
 import type { FormatoImagen } from "../dominio/imagen";
+import type { TipoModelo } from "../dominio/modelo3d";
 
 interface ConfiguracionAzure {
   cadenaConexion: string;
@@ -22,7 +23,7 @@ export class ImagenesAzure implements AlmacenImagenes {
     );
   }
 
-  async guardar(clave: string, contenido: Buffer, tipo: FormatoImagen) {
+  async guardar(clave: string, contenido: Buffer, tipo: FormatoImagen | TipoModelo) {
     await this.contenedor
       .getBlockBlobClient(clave)
       .uploadData(contenido, { blobHTTPHeaders: { blobContentType: tipo } });

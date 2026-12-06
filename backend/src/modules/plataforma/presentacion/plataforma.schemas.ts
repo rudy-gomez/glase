@@ -25,6 +25,7 @@ export const esquemaCambiosNegocio = z
     planId: z.string().uuid().optional(),
     limiteSucursales: limiteSucursales.optional(),
     limiteUsuarios: limiteUsuarios.optional(),
+    tiendaHabilitada: z.boolean().optional(),
   })
   .strict();
 
@@ -56,6 +57,7 @@ const camposPlan = {
   precioMensual: z.number().min(0).max(100_000),
   limiteSucursales,
   limiteUsuarios,
+  incluyeTienda: z.boolean().optional(),
   activo: z.boolean().optional(),
 };
 

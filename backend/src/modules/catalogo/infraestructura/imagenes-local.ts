@@ -2,8 +2,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import type { AlmacenImagenes } from "../aplicacion/puertos";
 import type { FormatoImagen } from "../dominio/imagen";
+import type { TipoModelo } from "../dominio/modelo3d";
 
-const TIPOS: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+const TIPOS: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".glb": "model/gltf-binary",
+};
 
 /** Adaptador para desarrollo: guarda las fotos en una carpeta del proyecto. */
 export class ImagenesLocal implements AlmacenImagenes {
@@ -13,7 +19,7 @@ export class ImagenesLocal implements AlmacenImagenes {
     this.raiz = resolve(carpeta);
   }
 
-  async guardar(clave: string, contenido: Buffer, _tipo: FormatoImagen) {
+  async guardar(clave: string, contenido: Buffer, _tipo: FormatoImagen | TipoModelo) {
     const ruta = this.ruta(clave);
 
     await mkdir(dirname(ruta), { recursive: true });

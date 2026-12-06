@@ -26,6 +26,12 @@ export const env = {
   corsRedLocal: process.env.NODE_ENV !== "production",
   /** Caché de búsqueda del catálogo por réplica (30 s por defecto; 0 la desactiva). */
   cacheCatalogoMs: Number(process.env.CACHE_CATALOGO_MS ?? 30_000),
+  /**
+   * Dirección de la interfaz a la que vuelve el QR de la mesa. En producción la API y la
+   * interfaz comparten sitio (nginx), así que queda vacía y la redirección es relativa.
+   */
+  urlWeb:
+    process.env.WEB_URL?.trim() ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:3000"),
   /** ID de cliente OAuth de Google (público). Vacío: sin botón de Google. */
   googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() ?? "",
   imagenes: {
