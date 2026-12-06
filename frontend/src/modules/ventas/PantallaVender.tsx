@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   HandCoins,
   Landmark,
+  MapPin,
   Minus,
   PackageSearch,
   Plus,
@@ -24,6 +25,7 @@ import { formatoSoles } from "@/shared/formato";
 import { sonarAgregar, sonarExito } from "@/shared/sonidos";
 import { CheckExito } from "@/shared/ui/CheckExito";
 import { useConsulta, useDiferido } from "@/shared/hooks/useConsulta";
+import { useSesion } from "@/shared/sesion/SesionProvider";
 import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
 import { Buscador } from "@/shared/ui/Buscador";
@@ -77,6 +79,7 @@ export function PantallaVender() {
   const destinoCelular = useRef<HTMLButtonElement>(null);
   const termino = useDiferido(buscar);
   const moduloTienda = useModuloTienda();
+  const { ubicacion, ubicaciones, elegirUbicacion } = useSesion();
 
   const abierta = Boolean(sesion.datos?.sesion);
   const productos = useConsulta(
@@ -242,6 +245,10 @@ export function PantallaVender() {
     />
   );
 
+  // Cada usuario tiene una sola caja abierta: Vender opera en su sucursal, aunque el selector muestre otra.
+  const sucursalCaja = sesion.datos.sesion!.sucursal;
+  const ubicacionCaja = ubicaciones.find((u) => u.sucursalId === sucursalCaja.id);
+
   return (
     <>
       {/* Banda superior con foto de fondo, como en Inicio e Inventario. */}
@@ -265,6 +272,20 @@ export function PantallaVender() {
             <span className="size-2 rounded-full bg-pistacho-500" />
             {sesion.datos.sesion!.caja.nombre} · {sesion.datos.sesion!.sucursal.nombre}
           </p>
+          {ubicacion?.sucursalId && ubicacion.sucursalId !== sucursalCaja.id && (
+            <div className="mt-3 flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white/90 px-4 py-3 text-sm text-chocolate-700 shadow-sm ring-1 ring-white backdrop-blur-sm">
+              <MapPin className="size-4 shrink-0 text-cereza-500" />
+              <p className="min-w-0 flex-1">
+                Estás en <strong>{ubicacion.nombre}</strong>, pero tu caja está abierta en{" "}
+                <strong>{sucursalCaja.nombre}</strong>. Aquí vendes y recibes pedidos de esa sucursal.
+              </p>
+              {ubicacionCaja && (
+                <Boton variante="secundario" tamano="sm" onClick={() => elegirUbicacion(ubicacionCaja.id)}>
+                  Cambiar a {sucursalCaja.nombre}
+                </Boton>
+              )}
+            </div>
+          )}
         </motion.div>
       </section>
 
