@@ -70,3 +70,11 @@ export function sonarAgregar() {
   osc.start(t);
   osc.stop(t + 0.16);
 }
+
+/** Pedido nuevo desde una mesa: "ding-dong" de timbre, audible en un local con ruido. */
+export function sonarTimbre() {
+  const ctx = audio();
+  if (!ctx) return;
+  nota(ctx, 1318.5, 0, 0.6, 0.18);
+  nota(ctx, 1046.5, 0.22, 0.9, 0.18);
+}

@@ -35,6 +35,9 @@ import { cajaApi, METODOS, type MetodoPago, textoMetodo } from "../caja/api";
 import { Escaner } from "../catalogo/Escaner";
 import { estiloPara, FotoProducto } from "../catalogo/FotoProducto";
 import { IconoMetodo } from "@/shared/ui/MetodosPago";
+import { type PedidoMesa, tiendaApi } from "../tienda/api";
+import { PedidosMesaCaja } from "../tienda/PedidosMesaCaja";
+import { useModuloTienda } from "../tienda/useModuloTienda";
 import { type ProductoVenta, type Venta, ventasApi } from "./api";
 
 interface LineaCarrito {
@@ -73,6 +76,7 @@ export function PantallaVender() {
   const destinoEscritorio = useRef<HTMLSpanElement>(null);
   const destinoCelular = useRef<HTMLButtonElement>(null);
   const termino = useDiferido(buscar);
+  const moduloTienda = useModuloTienda();
 
   const abierta = Boolean(sesion.datos?.sesion);
   const productos = useConsulta(
@@ -160,6 +164,47 @@ export function PantallaVender() {
     [agregar, avisar],
   );
 
+  /**
+   * Pedido desde una mesa: se marca como atendido y sus productos pasan al
+   * carrito, con el stock real de este momento. Luego se cobra como cualquier venta.
+   */
+  const cargarPedido = useCallback(
+    async (pedido: PedidoMesa) => {
+      if (carritoActual.current.length > 0) {
+        avisar("Cobra o vacía el carrito actual antes de cargar otro pedido.", "error");
+        return false;
+      }
+      const encontrados = await Promise.all(
+        pedido.lineas.map(async (linea) => {
+          const { datos } = await ventasApi.productos(linea.nombre);
+          return { linea, producto: datos.find((p) => p.id === linea.productoId) };
+        }),
+      );
+      await tiendaApi.atender(pedido.id);
+
+      const lineas = encontrados
+        .filter((e): e is { linea: typeof e.linea; producto: ProductoVenta } => Boolean(e.producto))
+        .map(({ linea, producto }) => ({ producto, cantidad: Math.min(linea.cantidad, producto.disponible) }))
+        .filter((l) => l.cantidad > 0);
+      const incompleto =
+        lineas.length < pedido.lineas.length ||
+        lineas.some((l) => l.cantidad < pedido.lineas.find((p) => p.productoId === l.producto.id)!.cantidad);
+
+      setCarrito(lineas);
+      sonarAgregar();
+      // En el celular el carrito va en una hoja; en escritorio ya está a la vista.
+      if (!window.matchMedia("(min-width: 1280px)").matches) setCarritoAbierto(true);
+      avisar(
+        incompleto
+          ? `Pedido de ${pedido.mesa.nombre} cargado. Ya no alcanza el stock de algún producto: revisa el carrito.`
+          : `Pedido de ${pedido.mesa.nombre} cargado al carrito`,
+        incompleto ? "error" : "exito",
+      );
+      return true;
+    },
+    [avisar],
+  );
+
   if (!sesion.datos) return <Esqueleto className="h-96 rounded-[var(--radius-panel)]" />;
 
   if (!abierta) {
@@ -222,6 +267,10 @@ export function PantallaVender() {
           </p>
         </motion.div>
       </section>
+
+      {moduloTienda && (
+        <PedidosMesaCaja sucursalId={sesion.datos.sesion!.sucursal.id} alCargar={cargarPedido} />
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">

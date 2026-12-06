@@ -1,6 +1,17 @@
 "use client";
 
-import { Building2, Check, Layers, Pencil, Plus, Sparkles, Store, UsersRound, Wallet } from "lucide-react";
+import {
+  Building2,
+  Check,
+  Layers,
+  Pencil,
+  Plus,
+  QrCode,
+  Sparkles,
+  Store,
+  UsersRound,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { ErrorApi } from "@/shared/api/cliente";
 import { formatoSoles } from "@/shared/formato";
@@ -132,6 +143,15 @@ export function PantallaPlanes() {
                     Hasta <strong className="cifra">{plan.limiteUsuarios}</strong> usuarios
                     <UsersRound className="ml-auto size-4 text-chocolate-300" />
                   </li>
+                  {plan.incluyeTienda && (
+                    <li className="flex items-center gap-2.5">
+                      <span className={`grid size-6 place-items-center rounded-full ${color.tile}`}>
+                        <Check className="size-3.5" />
+                      </span>
+                      Tienda virtual y pedidos en mesa
+                      <QrCode className="ml-auto size-4 text-chocolate-300" />
+                    </li>
+                  )}
                 </ul>
 
                 <div className="mt-6 rounded-2xl bg-harina p-3.5">
@@ -195,6 +215,7 @@ function FormularioPlan({
   const [sucursales, setSucursales] = useState(1);
   const [usuarios, setUsuarios] = useState(5);
   const [activo, setActivo] = useState(true);
+  const [incluyeTienda, setIncluyeTienda] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
@@ -205,6 +226,7 @@ function FormularioPlan({
     setSucursales(plan?.limiteSucursales ?? 1);
     setUsuarios(plan?.limiteUsuarios ?? 5);
     setActivo(plan?.activo ?? true);
+    setIncluyeTienda(plan?.incluyeTienda ?? false);
   }, [plan]);
 
   async function guardar() {
@@ -214,6 +236,7 @@ function FormularioPlan({
       precioMensual: Number(precio.replace(",", ".")),
       limiteSucursales: sucursales,
       limiteUsuarios: usuarios,
+      incluyeTienda,
       activo,
     };
 
@@ -279,7 +302,13 @@ function FormularioPlan({
             alCambiar={(v) => setUsuarios(Math.min(500, Math.max(1, v || 1)))}
           />
         </div>
-        <div className="rounded-2xl px-4 ring-1 ring-chocolate-100 ring-inset">
+        <div className="divide-y divide-chocolate-100 rounded-2xl px-4 ring-1 ring-chocolate-100 ring-inset">
+          <Interruptor
+            etiqueta="Incluye tienda virtual"
+            detalle="Carta pública, QR en las mesas y pedidos que llegan a caja"
+            activo={incluyeTienda}
+            alCambiar={setIncluyeTienda}
+          />
           <Interruptor
             etiqueta="Disponible para nuevos negocios"
             detalle="Un plan inactivo no se ofrece al registrar negocios"

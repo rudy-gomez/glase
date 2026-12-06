@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useModuloTienda } from "@/modules/tienda/useModuloTienda";
 import { useSesion } from "../sesion/SesionProvider";
 import { Avatar, Esqueleto } from "../ui/Elementos";
 import { Isotipo, Logo } from "../ui/Logo";
@@ -32,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const ruta = usePathname();
   const { usuario, puede, salir } = useSesion();
   const accion = useAccionRapida();
+  const tienda = useModuloTienda();
   const [masAbierto, setMasAbierto] = useState(false);
   // Al hacer clic, el menú marca el destino de inmediato, aunque la página aún esté cargando.
   const [pendiente, setPendiente] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!usuario) return null;
 
-  const enlaces = enlacesPara(usuario.rol, puede);
+  const enlaces = enlacesPara(usuario.rol, puede, { tienda: tienda === true });
   rutasModulos.current = [...enlaces, ENLACE_CUENTA].map((e) => e.ruta);
   const actual = pendiente ?? ruta;
   const activo = (destino: string) => actual.startsWith(destino);

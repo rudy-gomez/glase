@@ -24,6 +24,8 @@ export interface Plan {
   precioMensual: number;
   limiteSucursales: number;
   limiteUsuarios: number;
+  /** El plan trae la tienda virtual con pedidos en mesa. */
+  incluyeTienda: boolean;
   activo: boolean;
   negocios: number;
 }
@@ -39,6 +41,8 @@ export interface NegocioSaas {
   suscripcionVence: string | null;
   limiteSucursales: number;
   limiteUsuarios: number;
+  /** Tienda virtual con pedidos en mesa: viene con el plan o se activa aparte. */
+  tiendaHabilitada: boolean;
   sucursales: number;
   usuarios: number;
   administrador: { nombre: string; email: string } | null;
@@ -123,6 +127,7 @@ export const plataformaApi = {
       planId?: string;
       limiteSucursales?: number;
       limiteUsuarios?: number;
+      tiendaHabilitada?: boolean;
     },
   ) => api.patch<unknown>(`/plataforma/negocios/${id}`, cambios),
   registrarPago: (

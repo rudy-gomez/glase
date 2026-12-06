@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { accesoApi, type Permiso, type UsuarioSesion } from "@/modules/acceso/api";
 import { plataformaApi, type Ubicacion } from "@/modules/plataforma/api";
+import { enlaceDeTienda } from "@/modules/tienda/rutas";
 import { alPerderSesion } from "@/shared/api/cliente";
 
 interface ContextoSesion {
@@ -25,6 +26,9 @@ const CLAVE_UBICACION = "glase.ubicacion";
 const RUTAS_PUBLICAS = ["/ingresar/", "/privacidad/", "/terminos/"];
 // Páginas legales: se pueden leer con o sin sesión.
 const RUTAS_LEGALES = ["/privacidad/", "/terminos/"];
+
+/** La tienda virtual de cada negocio (glase.app/<enlace>/) es pública y no usa la sesión. */
+const esTiendaPublica = (ruta: string) => enlaceDeTienda(ruta) !== null;
 
 function leerUbicacionGuardada(): string | null {
   try {
@@ -66,6 +70,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   );
 
   const recargar = useCallback(async () => {
+    if (esTiendaPublica(window.location.pathname)) {
+      setCargando(false);
+      return;
+    }
     try {
       await iniciar(await accesoApi.yo());
     } catch {
@@ -85,7 +93,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       alPerderSesion(() => {
         setUsuario(null);
         const actual = window.location.pathname.replace(/\/?$/, "/");
-        if (!RUTAS_LEGALES.includes(actual)) router.replace("/ingresar/");
+        if (!RUTAS_LEGALES.includes(actual) && !esTiendaPublica(actual)) router.replace("/ingresar/");
       }),
     [router],
   );
@@ -94,6 +102,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (cargando) return;
 
+    if (esTiendaPublica(ruta)) return;
     const esPublica = RUTAS_PUBLICAS.includes(ruta);
     if (!usuario && !esPublica) router.replace("/ingresar/");
     else if (usuario?.debeCambiarPassword && ruta !== "/cambiar-password/" && !RUTAS_LEGALES.includes(ruta))

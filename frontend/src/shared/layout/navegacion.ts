@@ -8,6 +8,7 @@ import {
   Landmark,
   type LucideIcon,
   Package,
+  QrCode,
   Receipt,
   ReceiptText,
   ShoppingBasket,
@@ -23,6 +24,8 @@ export interface EnlaceNavegacion {
   icono: LucideIcon;
   roles: Rol[];
   permiso?: Permiso;
+  /** Módulo contratado aparte: el enlace solo aparece si el negocio lo tiene. */
+  modulo?: "tienda";
 }
 
 /**
@@ -64,6 +67,7 @@ export const ENLACES: EnlaceNavegacion[] = [
   { ruta: "/reportes/", texto: "Reportes", icono: BarChart3, roles: ["ADMIN"] },
   { ruta: "/personal/", texto: "Equipo", icono: UsersRound, roles: ["ADMIN"] },
   { ruta: "/sucursales/", texto: "Sucursales", icono: Store, roles: ["ADMIN"] },
+  { ruta: "/mi-tienda/", texto: "Mi tienda", icono: QrCode, roles: ["ADMIN"], modulo: "tienda" },
 ];
 
 export const ENLACE_CUENTA: EnlaceNavegacion = {
@@ -73,8 +77,17 @@ export const ENLACE_CUENTA: EnlaceNavegacion = {
   roles: ["SUPERADMIN", "ADMIN", "EMPLEADO"],
 };
 
-export function enlacesPara(rol: Rol, puede: (permiso: Permiso) => boolean): EnlaceNavegacion[] {
-  return ENLACES.filter((enlace) => enlace.roles.includes(rol) && (!enlace.permiso || puede(enlace.permiso)));
+export function enlacesPara(
+  rol: Rol,
+  puede: (permiso: Permiso) => boolean,
+  modulos: { tienda: boolean } = { tienda: false },
+): EnlaceNavegacion[] {
+  return ENLACES.filter(
+    (enlace) =>
+      enlace.roles.includes(rol) &&
+      (!enlace.permiso || puede(enlace.permiso)) &&
+      (!enlace.modulo || modulos[enlace.modulo]),
+  );
 }
 
 /** Pantalla con la que empieza cada rol. */

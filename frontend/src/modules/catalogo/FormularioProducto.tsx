@@ -4,6 +4,7 @@ import { ArrowDownToLine, CalendarClock, Camera, PackagePlus, Plus, ScanBarcode 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { inventarioApi, type Lote } from "@/modules/inventario/api";
+import { useModuloTienda } from "@/modules/tienda/useModuloTienda";
 import { ErrorApi } from "@/shared/api/cliente";
 import { fechaLima, formatoFecha, textoVencimiento, unidadCorta } from "@/shared/formato";
 import { useAccionRapida } from "@/shared/layout/accionRapida";
@@ -16,6 +17,7 @@ import { Panel } from "@/shared/ui/Panel";
 import { type Categoria, catalogoApi, type DatosProducto, type Producto, type Unidad } from "./api";
 import { Escaner } from "./Escaner";
 import { FotoProducto } from "./FotoProducto";
+import { ModeloProducto } from "./ModeloProducto";
 
 const UNIDADES: { valor: Unidad; texto: string }[] = [
   { valor: "UNIDAD", texto: "Unidad" },
@@ -80,6 +82,7 @@ export function FormularioProducto({
   const avisar = useAvisos();
   const { ubicacion, puede } = useSesion();
   const accion = useAccionRapida();
+  const moduloTienda = useModuloTienda();
   const puedeIngresar = puede("inventario.ingresar") && !!ubicacion;
   const archivo = useRef<HTMLInputElement>(null);
 
@@ -486,6 +489,13 @@ export function FormularioProducto({
                   </p>
                 )}
               </div>
+            </Bloque>
+          )}
+
+          {/* Al editar, con la tienda virtual contratada: el modelo 3D para la carta. */}
+          {producto && !soloLectura && moduloTienda && (
+            <Bloque titulo="Tienda virtual">
+              <ModeloProducto producto={producto} alCambiar={alGuardar} />
             </Bloque>
           )}
 

@@ -22,6 +22,8 @@ export interface Producto {
   perecible: boolean;
   stockMinimo: number;
   tieneFoto: boolean;
+  /** Modelo 3D (.glb) para la tienda virtual. */
+  tieneModelo: boolean;
   activo: boolean;
 }
 
@@ -62,8 +64,24 @@ export const catalogoApi = {
     formulario.append("foto", archivo);
     return api.put<Producto>(`/productos/${id}/foto`, formulario);
   },
+  subirModelo: (id: string, archivo: File) => {
+    const formulario = new FormData();
+    formulario.append("modelo", archivo);
+    return api.put<Producto>(`/productos/${id}/modelo`, formulario);
+  },
+  quitarModelo: (id: string) => api.delete<Producto>(`/productos/${id}/modelo`),
 };
 
 /** La foto se pide a la API con la cookie de sesión (no es pública). */
 export const urlFoto = (id: string, version?: string | number) =>
   `${urlApi(`/productos/${id}/foto`)}${version ? `?v=${version}` : ""}`;
+
+/** Modelo 3D con la cookie de sesión; sin caché, para ver al instante el que se acaba de subir. */
+export async function descargarModelo(id: string): Promise<Blob> {
+  const respuesta = await fetch(urlApi(`/productos/${id}/modelo`), {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!respuesta.ok) throw new Error("No se pudo cargar el modelo 3D.");
+  return respuesta.blob();
+}

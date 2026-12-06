@@ -8,7 +8,7 @@ import { fechaLima, formatoFecha, formatoSoles } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
 import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
-import { Campo, Contador, Selector } from "@/shared/ui/Campos";
+import { Campo, Contador, Interruptor, Selector } from "@/shared/ui/Campos";
 import { Esqueleto, Medidor } from "@/shared/ui/Elementos";
 import { Panel } from "@/shared/ui/Panel";
 import { METODOS_PAGO, type MetodoPago, plataformaApi, TEXTO_METODO } from "./api";
@@ -56,6 +56,17 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
       refrescar();
     } catch (err) {
       avisar(err instanceof ErrorApi ? err.message : "No se pudo cambiar el estado.", "error");
+    }
+  }
+
+  async function cambiarTienda(tiendaHabilitada: boolean) {
+    if (!n) return;
+    try {
+      await plataformaApi.editarNegocio(n.id, { tiendaHabilitada });
+      avisar(tiendaHabilitada ? "Tienda virtual activada" : "Tienda virtual desactivada");
+      refrescar();
+    } catch (err) {
+      avisar(err instanceof ErrorApi ? err.message : "No se pudo cambiar el módulo.", "error");
     }
   }
 
@@ -216,6 +227,23 @@ export function DetalleNegocio({ negocioId, alCerrar, alCambiar }: PropsDetalle)
                 opciones={(planes.datos?.datos ?? [])
                   .filter((p) => p.activo || p.id === n.plan?.id)
                   .map((p) => ({ valor: p.id, texto: `${p.nombre} · ${formatoSoles(p.precioMensual)}/mes` }))}
+              />
+            </div>
+          </section>
+
+          {/* Módulo aparte: viene con el plan o se activa como adicional. */}
+          <section>
+            <h3 className="mb-2 font-sans text-sm font-semibold text-chocolate-800">Módulos</h3>
+            <div className="rounded-2xl px-4 ring-1 ring-chocolate-100 ring-inset">
+              <Interruptor
+                etiqueta="Tienda virtual y pedidos en mesa"
+                detalle={
+                  n.tiendaHabilitada
+                    ? "Su carta pública y los QR de sus mesas están disponibles"
+                    : "Apagada: su carta no se ve y sus mesas no reciben pedidos"
+                }
+                activo={n.tiendaHabilitada}
+                alCambiar={cambiarTienda}
               />
             </div>
           </section>
