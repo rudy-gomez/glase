@@ -6,9 +6,9 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 
 ## Qué resuelve
 
-- Cada negocio tiene su **tienda virtual**: una carta pública con fotos, precios y, si quiere, modelos 3D, en `glase.app/<enlace>/`.
+- Cada negocio tiene su **tienda virtual**: un sitio propio con su portada, favoritos, carta, modelos 3D y datos de visita, en `glase.app/<enlace>/`. La carta para pedir vive en `glase.app/<enlace>/carta/`.
 - Cada mesa tiene un **QR fijo**. Quien lo escanea recibe **15 minutos** para pedir desde su celular.
-- El pedido **no es una venta**: llega a la pantalla Vender, el cajero lo carga al carrito y cobra como siempre.
+- El pedido **no es una venta**: llega a la pantalla **Pedidos**, donde se acepta, se prepara y se marca listo. Cada mesa junta su cuenta, que se cobra con **una sola venta**. Vender queda para las ventas rápidas del mostrador.
 
 ## Conceptos
 
@@ -16,7 +16,8 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 - **Enlace:** parte de la dirección (`dulce-ayacucho`). Es único entre todos los negocios. No puede usar palabras reservadas del sistema (`api`, `vender`, `caja`, …).
 - **Mesa:** pertenece a una sucursal y tiene un código fijo que va impreso en su QR.
 - **Pase:** permiso de 15 minutos para pedir. Se entrega al escanear el QR y se guarda en una cookie `httpOnly`. La base de datos solo guarda su huella SHA-256.
-- **Pedido:** productos que pide una mesa. Estados: `PENDIENTE` → `ATENDIDO` o `DESCARTADO`. Si nadie lo toca, se ve como `VENCIDO` a los 15 minutos.
+- **Pedido:** productos que pide una mesa. Estados: `PENDIENTE` → `EN_PREPARACION` → `LISTO` → `COBRADO`, o `DESCARTADO`. Si nadie lo acepta, se ve como `VENCIDO` a los 15 minutos; uno aceptado ya no vence.
+- **Cuenta de la mesa:** pedidos `EN_PREPARACION` y `LISTO` de una mesa, aún sin cobrar.
 
 ## Reglas
 
@@ -29,7 +30,8 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 | Stock | Solo se piden productos con stock no vencido en la sucursal. El pedido no descuenta stock: lo descuenta la venta. |
 | Un pedido por pase | Mientras haya uno pendiente, el mismo pase no envía otro (`409 PEDIDO_EN_CURSO`). |
 | Tope por mesa | Máximo 3 pedidos pendientes por mesa (`409 MESA_CON_PEDIDOS`). |
-| Atender una vez | Cerrar un pedido es condicional: si dos cajeros lo toman a la vez, solo uno lo logra (`409 PEDIDO_CERRADO`). |
+| Cambiar una vez | Aceptar, marcar listo o descartar es condicional: si dos personas lo hacen a la vez, solo una lo logra (`409 PEDIDO_CERRADO`). Un pedido vencido no se acepta. |
+| Cobrar la cuenta | Quien cobra necesita su caja abierta (`409 SESION_NO_ABIERTA`) en la sucursal de la mesa (`409 CAJA_DE_OTRA_SUCURSAL`). Toda la cuenta se cobra en una venta; si la venta falla, los pedidos vuelven a la cuenta. La clave `Idempotency-Key` evita cobrar dos veces. |
 | Aislamiento | Cada negocio solo ve sus mesas y pedidos; un empleado, solo los de sus sucursales. |
 | Modelo 3D | Archivo `.glb` (glTF 2.0) de hasta 15 MB; se valida su cabecera. |
 
@@ -50,10 +52,10 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 - **Cuando** elige productos y envía el pedido
 - **Entonces** ve una cuenta regresiva de 15 minutos y el estado de su pedido. No se crea ninguna venta ni se mueve el stock.
 
-**CA-T4 Atender en caja**
-- **Dado** un cajero con permiso `ventas.registrar` y su caja abierta
+**CA-T4 Preparar y cobrar por mesa**
+- **Dado** un usuario con permiso `ventas.registrar` y su caja abierta en la sucursal de la mesa
 - **Cuando** llega un pedido
-- **Entonces** suena un aviso en Vender. Al cargarlo, el pedido pasa a `ATENDIDO` y sus productos van al carrito con el stock de ese momento. Puede descartarlo.
+- **Entonces** suena un aviso y el pedido aparece en Nuevos (Vender muestra un enlace a Pedidos). Al aceptarlo pasa a En preparación y luego a Listos. La cuenta de la mesa suma sus pedidos y se cobra con una sola venta, que descuenta el stock; los pedidos quedan `COBRADO` con el número de venta. El cliente ve cada paso en su carta.
 
 **CA-T5 Habilitar el módulo**
 - **Dado** el superadministrador
@@ -67,5 +69,5 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 
 ## Pruebas
 
-- `backend/tests/api/tienda.test.ts`: 20 pruebas de API que cubren todas las reglas de esta tabla.
+- `backend/tests/api/tienda.test.ts`: 24 pruebas de API que cubren todas las reglas de esta tabla, incluido el cobro por mesa (venta única, vuelta de los pedidos si la venta falla, caja de otra sucursal).
 - `backend/tests/unit/tienda.test.ts`: 6 pruebas de dominio (enlace, pedido, código, modelo 3D).

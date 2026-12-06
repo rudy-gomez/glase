@@ -55,13 +55,15 @@ Negocio 1 ──── 0..1 Tienda
 | id | uuid | Clave primaria. |
 | negocioId, sucursalId, mesaId | uuid | Tenant, sucursal y mesa. |
 | paseId | uuid o nulo | Pase con el que se envió. |
-| estado | enum | `PENDIENTE`, `ATENDIDO`, `DESCARTADO`. `VENCIDO` se deduce de `venceEn`. |
+| estado | enum | `PENDIENTE`, `EN_PREPARACION`, `LISTO`, `COBRADO`, `DESCARTADO`. `VENCIDO` se deduce de `venceEn` solo para `PENDIENTE`. |
 | nota | texto o nulo | Hasta 140 caracteres. |
 | total | decimal(10,2) | Suma de las líneas con los precios del momento. |
 | creadoEn, venceEn | fecha y hora | `venceEn` = creación + 15 minutos. |
-| atendidoEn, atendidoPorId | fecha y hora, uuid | Quién lo cerró en caja y cuándo. |
+| atendidoEn, atendidoPorId | fecha y hora, uuid | Quién lo aceptó o descartó, y cuándo. |
+| cobradoEn | fecha y hora o nulo | Cuándo se cobró la cuenta. |
+| ventaId | uuid o nulo | Venta con la que se cobró la cuenta de la mesa. |
 
-Índice: `(negocioId, sucursalId, estado, venceEn)` para la lista de pendientes de la caja.
+Índices: `(negocioId, sucursalId, estado, venceEn)` para el tablero de Pedidos y `(mesaId, estado)` para la cuenta de cada mesa.
 
 ## LineaPedido
 
