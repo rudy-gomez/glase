@@ -1,0 +1,473 @@
+# Contrato del módulo Tienda: carta pública, mesas con QR y pedidos en mesa.
+tags:
+  - name: Tienda
+    description: Configuración de la tienda virtual, mesas y pedidos que atiende la caja.
+  - name: Tienda pública
+    description: Carta pública y pedidos desde la mesa. No requieren sesión.
+
+paths:
+  /tienda/estado:
+    get:
+      tags: [Tienda]
+      summary: ¿El negocio tiene el módulo habilitado?
+      responses:
+        "200":
+          description: Estado del módulo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  habilitada: { type: boolean }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+
+  /tienda:
+    get:
+      tags: [Tienda]
+      summary: Configuración de la tienda (o un borrador con el enlace sugerido)
+      responses:
+        "200":
+          description: Configuración.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigTienda" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    put:
+      tags: [Tienda]
+      summary: Guardar los datos de la tienda (solo administrador)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DatosTienda" }
+      responses:
+        "200":
+          description: Tienda guardada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigTienda" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/ConflictoTienda" }
+        "422": { $ref: "#/components/responses/ReglaTienda" }
+
+  /tienda/{imagen}:
+    parameters:
+      - { name: imagen, in: path, required: true, schema: { type: string, enum: [logo, portada] } }
+    put:
+      tags: [Tienda]
+      summary: Subir el logo o la portada (JPG, PNG o WebP, hasta 5 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [imagen]
+              properties:
+                imagen: { type: string, format: binary }
+      responses:
+        "200":
+          description: Imagen guardada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigTienda" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    get:
+      tags: [Tienda]
+      summary: Ver el logo o la portada (administrador)
+      responses:
+        "200": { description: Imagen., content: { image/webp: {}, image/jpeg: {}, image/png: {} } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /mesas:
+    get:
+      tags: [Tienda]
+      summary: Mesas del negocio (solo administrador)
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Mesas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: "#/components/schemas/Mesa" } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    post:
+      tags: [Tienda]
+      summary: Crear una mesa con su código fijo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sucursalId, nombre]
+              properties:
+                sucursalId: { type: string, format: uuid }
+                nombre: { type: string, minLength: 1, maxLength: 30, example: "Mesa 1" }
+      responses:
+        "201":
+          description: Mesa creada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mesa" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoTienda" }
+
+  /mesas/{id}:
+    patch:
+      tags: [Tienda]
+      summary: Renombrar, activar o desactivar una mesa
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string, minLength: 1, maxLength: 30 }
+                activa: { type: boolean }
+      responses:
+        "200":
+          description: Mesa actualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mesa" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoTienda" }
+
+  /mesas/{id}/codigo:
+    post:
+      tags: [Tienda]
+      summary: Generar un código nuevo (el QR impreso deja de funcionar)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Mesa con su código nuevo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mesa" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /pedidos/pendientes:
+    get:
+      tags: [Tienda]
+      summary: Pedidos por atender en las sucursales del usuario (permiso ventas.registrar)
+      parameters:
+        - { name: sucursalId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Pedidos pendientes, del más antiguo al más reciente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos: { type: array, items: { $ref: "#/components/schemas/PedidoMesa" } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+
+  /pedidos/{id}/atender:
+    post:
+      tags: [Tienda]
+      summary: Tomar el pedido para cargarlo al carrito de Vender
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Pedido atendido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoMesa" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoTienda" }
+
+  /pedidos/{id}/descartar:
+    post:
+      tags: [Tienda]
+      summary: Descartar el pedido
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Pedido descartado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoMesa" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/ConflictoTienda" }
+
+  /productos/{id}/modelo:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [Tienda]
+      summary: Subir el modelo 3D del producto (.glb, hasta 15 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [modelo]
+              properties:
+                modelo: { type: string, format: binary }
+      responses:
+        "200": { description: Producto con `tieneModelo` en verdadero. }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    delete:
+      tags: [Tienda]
+      summary: Quitar el modelo 3D
+      responses:
+        "200": { description: Producto sin modelo. }
+    get:
+      tags: [Tienda]
+      summary: Descargar el modelo 3D (con sesión)
+      responses:
+        "200": { description: Modelo., content: { model/gltf-binary: {} } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /publico/tiendas/{slug}:
+    get:
+      tags: [Tienda pública]
+      summary: Carta pública de la tienda
+      security: []
+      parameters: [{ $ref: "#/components/parameters/Slug" }]
+      responses:
+        "200":
+          description: Tienda, categorías y productos activos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Carta" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /publico/tiendas/{slug}/{imagen}:
+    get:
+      tags: [Tienda pública]
+      summary: Logo o portada de la tienda
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/Slug" }
+        - { name: imagen, in: path, required: true, schema: { type: string, enum: [logo, portada] } }
+      responses:
+        "200": { description: Imagen. }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /publico/tiendas/{slug}/productos/{id}/foto:
+    get:
+      tags: [Tienda pública]
+      summary: Foto de un producto de la carta
+      security: []
+      parameters: [{ $ref: "#/components/parameters/Slug" }, { $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Imagen. }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /publico/tiendas/{slug}/productos/{id}/modelo.glb:
+    get:
+      tags: [Tienda pública]
+      summary: Modelo 3D de un producto (lo abren los visores de realidad aumentada)
+      security: []
+      parameters: [{ $ref: "#/components/parameters/Slug" }, { $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Modelo., content: { model/gltf-binary: {} } }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /publico/q/{codigo}:
+    get:
+      tags: [Tienda pública]
+      summary: Lo que abre el QR de la mesa
+      description: |
+        Con la mesa activa y la tienda visible, entrega un pase de 15 minutos en la cookie
+        `glase_mesa` y redirige a la carta. Con la mesa inactiva redirige a `/?mesa=inactiva`;
+        con un código desconocido, al inicio.
+      security: []
+      parameters:
+        - { name: codigo, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9]{6,16}$" } }
+      responses:
+        "302": { description: Redirección a la carta. }
+
+  /publico/mesa:
+    get:
+      tags: [Tienda pública]
+      summary: Estado del pase de la cookie, si hay uno vigente
+      security: []
+      responses:
+        "200":
+          description: Pase vigente o `null`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pase:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/PaseMesa" }]
+
+  /publico/pedidos:
+    post:
+      tags: [Tienda pública]
+      summary: Enviar un pedido con el pase de la mesa
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lineas]
+              properties:
+                lineas:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [productoId, cantidad]
+                    properties:
+                      productoId: { type: string, format: uuid }
+                      cantidad: { type: integer, minimum: 1, maximum: 50 }
+                nota: { type: string, maxLength: 140 }
+      responses:
+        "201":
+          description: Pedido enviado a la caja.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PedidoMesa" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { $ref: "#/components/responses/ConflictoTienda" }
+        "422": { $ref: "#/components/responses/ReglaTienda" }
+
+components:
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, example: dulce-ayacucho }
+
+  responses:
+    ConflictoTienda:
+      description: ENLACE_EN_USO, MESA_DUPLICADA, PEDIDO_EN_CURSO, MESA_CON_PEDIDOS o PEDIDO_CERRADO.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ReglaTienda:
+      description: ENLACE_INVALIDO, ATENCION_CERRADA o PRODUCTO_NO_DISPONIBLE.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    DatosTienda:
+      type: object
+      required: [slug, colorMarca, publicada]
+      properties:
+        slug: { type: string, minLength: 3, maxLength: 40, example: dulce-ayacucho }
+        descripcion: { type: string, nullable: true, maxLength: 300 }
+        colorMarca: { type: string, pattern: "^#[0-9a-fA-F]{6}$", example: "#1b4636" }
+        whatsapp: { type: string, nullable: true, example: "51966123456" }
+        direccion: { type: string, nullable: true, maxLength: 120 }
+        horario: { type: string, nullable: true, maxLength: 120 }
+        instagram: { type: string, nullable: true, example: dulceayacucho }
+        publicada: { type: boolean }
+
+    ConfigTienda:
+      allOf:
+        - $ref: "#/components/schemas/DatosTienda"
+        - type: object
+          properties:
+            negocioId: { type: string, format: uuid }
+            nombre: { type: string }
+            tieneLogo: { type: boolean }
+            tienePortada: { type: boolean }
+            actualizadaEn: { type: string, format: date-time, nullable: true }
+
+    Mesa:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sucursalId: { type: string, format: uuid }
+        sucursal: { type: string, example: Centro }
+        nombre: { type: string, example: "Mesa 1" }
+        codigo: { type: string, example: DULCE2M01 }
+        activa: { type: boolean }
+
+    Carta:
+      type: object
+      properties:
+        tienda:
+          type: object
+          properties:
+            slug: { type: string }
+            nombre: { type: string }
+            descripcion: { type: string, nullable: true }
+            colorMarca: { type: string }
+            whatsapp: { type: string, nullable: true }
+            direccion: { type: string, nullable: true }
+            horario: { type: string, nullable: true }
+            instagram: { type: string, nullable: true }
+            tieneLogo: { type: boolean }
+            tienePortada: { type: boolean }
+            version: { type: string }
+        categorias:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+        productos:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+              descripcion: { type: string, nullable: true }
+              categoria: { type: object, properties: { id: { type: string }, nombre: { type: string } } }
+              precio: { type: number, example: 3.5 }
+              unidad: { type: string }
+              unidadNombre: { type: string, nullable: true }
+              tieneFoto: { type: boolean }
+              tieneModelo: { type: boolean }
+
+    PaseMesa:
+      type: object
+      properties:
+        slug: { type: string, nullable: true }
+        mesa: { type: object, properties: { nombre: { type: string }, sucursal: { type: string } } }
+        expiraEn: { type: string, format: date-time }
+        atencionAbierta: { type: boolean, description: Hay una caja abierta en la sucursal. }
+        disponibles:
+          type: object
+          description: Stock no vencido por producto en la sucursal.
+          additionalProperties: { type: integer }
+        pedido:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/PedidoMesa" }]
+
+    PedidoMesa:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        mesa: { type: object, properties: { id: { type: string, format: uuid }, nombre: { type: string } } }
+        sucursalId: { type: string, format: uuid }
+        estado: { type: string, enum: [PENDIENTE, ATENDIDO, DESCARTADO, VENCIDO] }
+        nota: { type: string, nullable: true }
+        total: { type: number, example: 9.5 }
+        creadoEn: { type: string, format: date-time }
+        venceEn: { type: string, format: date-time }
+        lineas:
+          type: array
+          items:
+            type: object
+            properties:
+              productoId: { type: string, format: uuid }
+              nombre: { type: string }
+              precio: { type: number }
+              cantidad: { type: integer }
