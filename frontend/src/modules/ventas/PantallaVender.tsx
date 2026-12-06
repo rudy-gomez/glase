@@ -37,8 +37,7 @@ import { cajaApi, METODOS, type MetodoPago, textoMetodo } from "../caja/api";
 import { Escaner } from "../catalogo/Escaner";
 import { estiloPara, FotoProducto } from "../catalogo/FotoProducto";
 import { IconoMetodo } from "@/shared/ui/MetodosPago";
-import { type PedidoMesa, tiendaApi } from "../tienda/api";
-import { PedidosMesaCaja } from "../tienda/PedidosMesaCaja";
+import { AvisoPedidosMesa } from "../tienda/AvisoPedidosMesa";
 import { useModuloTienda } from "../tienda/useModuloTienda";
 import { type ProductoVenta, type Venta, ventasApi } from "./api";
 
@@ -167,47 +166,6 @@ export function PantallaVender() {
     [agregar, avisar],
   );
 
-  /**
-   * Pedido desde una mesa: se marca como atendido y sus productos pasan al
-   * carrito, con el stock real de este momento. Luego se cobra como cualquier venta.
-   */
-  const cargarPedido = useCallback(
-    async (pedido: PedidoMesa) => {
-      if (carritoActual.current.length > 0) {
-        avisar("Cobra o vacía el carrito actual antes de cargar otro pedido.", "error");
-        return false;
-      }
-      const encontrados = await Promise.all(
-        pedido.lineas.map(async (linea) => {
-          const { datos } = await ventasApi.productos(linea.nombre);
-          return { linea, producto: datos.find((p) => p.id === linea.productoId) };
-        }),
-      );
-      await tiendaApi.atender(pedido.id);
-
-      const lineas = encontrados
-        .filter((e): e is { linea: typeof e.linea; producto: ProductoVenta } => Boolean(e.producto))
-        .map(({ linea, producto }) => ({ producto, cantidad: Math.min(linea.cantidad, producto.disponible) }))
-        .filter((l) => l.cantidad > 0);
-      const incompleto =
-        lineas.length < pedido.lineas.length ||
-        lineas.some((l) => l.cantidad < pedido.lineas.find((p) => p.productoId === l.producto.id)!.cantidad);
-
-      setCarrito(lineas);
-      sonarAgregar();
-      // En el celular el carrito va en una hoja; en escritorio ya está a la vista.
-      if (!window.matchMedia("(min-width: 1280px)").matches) setCarritoAbierto(true);
-      avisar(
-        incompleto
-          ? `Pedido de ${pedido.mesa.nombre} cargado. Ya no alcanza el stock de algún producto: revisa el carrito.`
-          : `Pedido de ${pedido.mesa.nombre} cargado al carrito`,
-        incompleto ? "error" : "exito",
-      );
-      return true;
-    },
-    [avisar],
-  );
-
   if (!sesion.datos) return <Esqueleto className="h-96 rounded-[var(--radius-panel)]" />;
 
   if (!abierta) {
@@ -277,7 +235,7 @@ export function PantallaVender() {
               <MapPin className="size-4 shrink-0 text-cereza-500" />
               <p className="min-w-0 flex-1">
                 Estás en <strong>{ubicacion.nombre}</strong>, pero tu caja está abierta en{" "}
-                <strong>{sucursalCaja.nombre}</strong>. Aquí vendes y recibes pedidos de esa sucursal.
+                <strong>{sucursalCaja.nombre}</strong>. Aquí vendes en esa sucursal.
               </p>
               {ubicacionCaja && (
                 <Boton variante="secundario" tamano="sm" onClick={() => elegirUbicacion(ubicacionCaja.id)}>
@@ -289,9 +247,7 @@ export function PantallaVender() {
         </motion.div>
       </section>
 
-      {moduloTienda && (
-        <PedidosMesaCaja sucursalId={sesion.datos.sesion!.sucursal.id} alCargar={cargarPedido} />
-      )}
+      {moduloTienda && <AvisoPedidosMesa sucursalId={sucursalCaja.id} />}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
@@ -492,7 +448,12 @@ export function PantallaVender() {
 
       <Cobro
         abierto={cobrando}
-        carrito={carrito}
+        registrar={(clave, pagos) =>
+          ventasApi.confirmar(clave, {
+            lineas: carrito.map((linea) => ({ productoId: linea.producto.id, cantidad: linea.cantidad })),
+            pagos,
+          })
+        }
         total={total}
         alCerrar={() => setCobrando(false)}
         alVender={() => {
@@ -678,17 +639,24 @@ interface PagoEditable {
   importe: string;
 }
 
-function Cobro({
+/** Panel de cobro de Vender. También cobra la cuenta de una mesa (pantalla Pedidos). */
+export function Cobro({
   abierto,
-  carrito,
+  registrar,
   total,
+  titulo = "Cobrar",
+  textoListo = "Nueva venta",
   alCerrar,
   alVender,
   alFaltarStock,
 }: {
   abierto: boolean;
-  carrito: LineaCarrito[];
+  /** Registra la venta con la clave del intento y los pagos. */
+  registrar: (clave: string, pagos: { metodo: MetodoPago; importe: number }[]) => Promise<Venta>;
   total: number;
+  titulo?: string;
+  /** Texto del botón que cierra el aviso de venta registrada. */
+  textoListo?: string;
   alCerrar: () => void;
   alVender: () => void;
   alFaltarStock: () => void;
@@ -726,12 +694,12 @@ function Cobro({
     setEnviando(true);
     setError(undefined);
     try {
-      const venta = await ventasApi.confirmar(clave.current, {
-        lineas: carrito.map((linea) => ({ productoId: linea.producto.id, cantidad: linea.cantidad })),
-        pagos: pagos
+      const venta = await registrar(
+        clave.current,
+        pagos
           .map((pago) => ({ metodo: pago.metodo, importe: Number(pago.importe.replace(",", ".")) }))
           .filter((pago) => pago.importe > 0),
-      });
+      );
       setVendida(venta);
       sonarExito();
       alVender();
@@ -749,11 +717,11 @@ function Cobro({
 
   return (
     <>
-      <VentaExitosa venta={abierto ? vendida : null} alCerrar={cerrar} />
+      <VentaExitosa venta={abierto ? vendida : null} textoListo={textoListo} alCerrar={cerrar} />
       <Panel
         abierto={abierto && !vendida}
         alCerrar={cerrar}
-        titulo="Cobrar"
+        titulo={titulo}
         subtitulo={`Total a cobrar: ${formatoSoles(total)}`}
         pie={
           <Boton
@@ -951,7 +919,15 @@ function ResumenPago({
 }
 
 /** Ventana central de venta confirmada: check animado, total, vuelto y detalle. */
-function VentaExitosa({ venta, alCerrar }: { venta: Venta | null; alCerrar: () => void }) {
+function VentaExitosa({
+  venta,
+  textoListo,
+  alCerrar,
+}: {
+  venta: Venta | null;
+  textoListo: string;
+  alCerrar: () => void;
+}) {
   useEffect(() => {
     if (!venta) return;
     const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
@@ -1028,7 +1004,7 @@ function VentaExitosa({ venta, alCerrar }: { venta: Venta | null; alCerrar: () =
                   ))}
                 </div>
                 <Boton ancho tamano="lg" variante="oscuro" className="mt-6" autoFocus onClick={alCerrar}>
-                  Nueva venta
+                  {textoListo}
                 </Boton>
               </motion.div>
             </motion.div>

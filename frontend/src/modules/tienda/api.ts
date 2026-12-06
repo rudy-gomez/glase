@@ -1,4 +1,6 @@
 import { api, urlApi } from "@/shared/api/cliente";
+import type { MetodoPago } from "../caja/api";
+import type { Venta } from "../ventas/api";
 
 // ───────────────────────────── Público ─────────────────────────────
 
@@ -130,8 +132,17 @@ export const tiendaApi = {
   regenerarCodigo: (id: string) => api.post<Mesa>(`/mesas/${id}/codigo`),
   pendientes: (sucursalId?: string) =>
     api.get<{ datos: PedidoMesa[] }>("/pedidos/pendientes", { sucursalId }),
-  atender: (id: string) => api.post<PedidoMesa>(`/pedidos/${id}/atender`),
+  activos: (sucursalId?: string) => api.get<{ datos: PedidoMesa[] }>("/pedidos/activos", { sucursalId }),
+  aceptar: (id: string) => api.post<PedidoMesa>(`/pedidos/${id}/aceptar`),
+  listo: (id: string) => api.post<PedidoMesa>(`/pedidos/${id}/listo`),
   descartar: (id: string) => api.post<PedidoMesa>(`/pedidos/${id}/descartar`),
+  /** Cobra con una sola venta los pedidos aceptados de la mesa. */
+  cobrarMesa: (mesaId: string, clave: string, pagos: { metodo: MetodoPago; importe: number }[]) =>
+    api.post<{ mesa: { id: string; nombre: string }; pedidos: string[]; venta: Venta }>(
+      `/mesas/${mesaId}/cobro`,
+      { pagos },
+      { "Idempotency-Key": clave },
+    ),
 };
 
 export const urlImagenAdmin = (imagen: "logo" | "portada", version?: string | null) =>

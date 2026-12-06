@@ -2,6 +2,7 @@ import {
   BarChart3,
   Building2,
   CakeSlice,
+  ConciergeBell,
   House,
   Layers,
   LayoutDashboard,
@@ -47,6 +48,14 @@ export const ENLACES: EnlaceNavegacion[] = [
     icono: ShoppingBasket,
     roles: ["ADMIN", "EMPLEADO"],
     permiso: "ventas.registrar",
+  },
+  {
+    ruta: "/pedidos/",
+    texto: "Pedidos",
+    icono: ConciergeBell,
+    roles: ["ADMIN", "EMPLEADO"],
+    permiso: "ventas.registrar",
+    modulo: "tienda",
   },
   {
     ruta: "/inventario/",
