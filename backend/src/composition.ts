@@ -77,10 +77,15 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     cajaEn: caja.paraVentas,
   });
 
-  // La tienda conoce sucursales y la atención abierta solo por los contratos de Plataforma y Caja.
+  // La tienda conoce sucursales, la caja y las ventas solo por los contratos de Plataforma, Caja y Ventas.
   const tienda = crearModuloTienda(prisma, {
     sucursales: { sucursalesActivas: plataforma.sucursalesActivas },
     atencion: { cajaAbiertaEn: caja.cajaAbiertaEn },
+    cobro: {
+      sucursalDeCajaAbierta: async (actor) =>
+        (await caja.sesionAbiertaDe(actor.negocioId, actor.usuarioId))?.sucursal.id ?? null,
+      registrarVenta: ventas.registrarVenta,
+    },
     almacen: opciones.almacenImagenes,
     detectarImagen: detectarFormatoImagen,
   });

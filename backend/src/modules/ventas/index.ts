@@ -10,7 +10,8 @@ import type { Seguridad } from "../acceso";
 import type { CajaParaVentas } from "../caja";
 import type { StockParaVentas } from "../inventario";
 import { AnularVenta } from "./aplicacion/anular-venta";
-import { ConfirmarVenta } from "./aplicacion/confirmar-venta";
+import type { ActorDeNegocio } from "../../shared/dominio/actor";
+import { ConfirmarVenta, type DatosVenta } from "./aplicacion/confirmar-venta";
 import { ConsultarVentas } from "./aplicacion/consultar-ventas";
 import type {
   CatalogoVenta,
@@ -43,11 +44,17 @@ export function crearModuloVentas(prisma: PrismaClient, dependencias: Dependenci
     caja: dependencias.cajaEn(tx),
   }));
 
+  const confirmarVenta = new ConfirmarVenta(uow, ventas, dependencias.catalogo, dependencias.ubicaciones);
+
   return {
+    /** Registra una venta como en Vender (lo usa Tienda para cobrar la cuenta de una mesa). */
+    registrarVenta: async (actor: ActorDeNegocio, datos: DatosVenta) =>
+      (await confirmarVenta.ejecutar(actor, datos)).venta,
+
     crearRouter(seguridad: Seguridad) {
       return crearRutasVentas(
         {
-          confirmarVenta: new ConfirmarVenta(uow, ventas, dependencias.catalogo, dependencias.ubicaciones),
+          confirmarVenta,
           anularVenta: new AnularVenta(uow, ventas),
           consultar: new ConsultarVentas(
             ventas,

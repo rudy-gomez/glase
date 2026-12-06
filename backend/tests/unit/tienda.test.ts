@@ -34,7 +34,7 @@ describe("Tienda · pedidos", () => {
     const ahora = new Date("2026-12-06T15:00:00Z");
     expect(estadoVisible("PENDIENTE", new Date("2026-12-06T14:59:00Z"), ahora)).toBe("VENCIDO");
     expect(estadoVisible("PENDIENTE", new Date("2026-12-06T15:10:00Z"), ahora)).toBe("PENDIENTE");
-    expect(estadoVisible("ATENDIDO", new Date("2026-12-06T14:00:00Z"), ahora)).toBe("ATENDIDO");
+    expect(estadoVisible("EN_PREPARACION", new Date("2026-12-06T14:00:00Z"), ahora)).toBe("EN_PREPARACION");
   });
 
   it("junta las líneas repetidas del mismo producto", () => {

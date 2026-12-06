@@ -513,13 +513,16 @@ model PaseMesa {
   @@index([expiraEn])
 }
 
+/// PENDIENTE → EN_PREPARACION → LISTO → COBRADO; o DESCARTADO.
 enum EstadoPedido {
   PENDIENTE
-  ATENDIDO
+  EN_PREPARACION
   DESCARTADO
+  LISTO
+  COBRADO
 }
 
-/// Pedido desde la mesa. No es una venta: no mueve stock ni caja hasta cobrarse en Vender.
+/// Pedido desde la mesa. No es una venta: no mueve stock ni caja hasta que se cobra la cuenta de la mesa.
 model Pedido {
   id            String       @id @default(uuid()) @db.Uuid
   negocioId     String       @db.Uuid
@@ -530,10 +533,14 @@ model Pedido {
   nota          String?
   total         Decimal      @db.Decimal(10, 2)
   creadoEn      DateTime     @default(now())
-  /// Un pedido pendiente que nadie atiende vence solo.
+  /// Un pedido pendiente que nadie acepta vence solo.
   venceEn       DateTime
+  /// Quién lo aceptó y cuándo.
   atendidoEn    DateTime?
   atendidoPorId String?      @db.Uuid
+  cobradoEn     DateTime?
+  /// Venta con la que se cobró la cuenta de la mesa.
+  ventaId       String?      @db.Uuid
 
   negocio  Negocio       @relation(fields: [negocioId], references: [id])
   sucursal Sucursal      @relation(fields: [sucursalId], references: [id])
@@ -542,6 +549,7 @@ model Pedido {
   lineas   LineaPedido[]
 
   @@index([negocioId, sucursalId, estado, venceEn])
+  @@index([mesaId, estado])
 }
 
 model LineaPedido {

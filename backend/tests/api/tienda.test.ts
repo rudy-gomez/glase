@@ -110,15 +110,13 @@ describe("API · Tienda · módulo y configuración", () => {
       slug: expect.any(String),
     });
 
-    const plan = await superadmin
-      .post("/api/v1/plataforma/planes")
-      .send({
-        nombre: "Pro",
-        precioMensual: 150,
-        limiteSucursales: 3,
-        limiteUsuarios: 10,
-        incluyeTienda: true,
-      });
+    const plan = await superadmin.post("/api/v1/plataforma/planes").send({
+      nombre: "Pro",
+      precioMensual: 150,
+      limiteSucursales: 3,
+      limiteUsuarios: 10,
+      incluyeTienda: true,
+    });
     await superadmin
       .patch(`/api/v1/plataforma/negocios/${escenario.negocioB.id}`)
       .send({ planId: plan.body.id });
@@ -318,7 +316,7 @@ describe("API · Tienda · pedidos desde la mesa", () => {
   });
 });
 
-describe("API · Tienda · pedidos en caja", () => {
+describe("API · Tienda · pedidos en el local", () => {
   async function conPedido() {
     const datos = await tiendaPublicada();
     await lote(tortaId, 5, 2);
@@ -338,10 +336,10 @@ describe("API · Tienda · pedidos en caja", () => {
     ).toEqual([pedidoId]);
     const adminB = await ingresar("admin@b.pe");
     expect((await adminB.get("/api/v1/pedidos/pendientes")).body.datos).toEqual([]);
-    expect((await adminB.post(`/api/v1/pedidos/${pedidoId}/atender`)).status).toBe(404);
+    expect((await adminB.post(`/api/v1/pedidos/${pedidoId}/aceptar`)).status).toBe(404);
   });
 
-  it("solo quien registra ventas atiende pedidos, y un empleado solo los de su sucursal", async () => {
+  it("solo quien registra ventas acepta pedidos, y un empleado solo los de su sucursal", async () => {
     const { pedidoId } = await conPedido();
     const sinPermiso = await ingresar("empleado@a.pe");
     expect((await sinPermiso.get("/api/v1/pedidos/pendientes")).status).toBe(403);
@@ -352,23 +350,41 @@ describe("API · Tienda · pedidos en caja", () => {
     });
     const cajero = await ingresar("cajero@a.pe");
     expect((await cajero.get("/api/v1/pedidos/pendientes")).body.datos).toEqual([]);
-    expect((await cajero.post(`/api/v1/pedidos/${pedidoId}/atender`)).status).toBe(404);
+    expect((await cajero.post(`/api/v1/pedidos/${pedidoId}/aceptar`)).status).toBe(404);
   });
 
-  it("atender lo saca de la lista una sola vez y el cliente ve el estado", async () => {
+  it("aceptar y marcar listo avanzan una sola vez, y el cliente ve el estado", async () => {
     const { adminA, cliente, pedidoId } = await conPedido();
 
-    const atendido = await adminA.post(`/api/v1/pedidos/${pedidoId}/atender`);
-    expect(atendido.status).toBe(200);
-    expect(atendido.body).toMatchObject({
-      estado: "ATENDIDO",
+    const aceptado = await adminA.post(`/api/v1/pedidos/${pedidoId}/aceptar`);
+    expect(aceptado.status).toBe(200);
+    expect(aceptado.body).toMatchObject({
+      estado: "EN_PREPARACION",
       lineas: [{ productoId: tortaId, cantidad: 1 }],
     });
-    expect((await adminA.post(`/api/v1/pedidos/${pedidoId}/atender`)).body.error.codigo).toBe(
+    expect((await adminA.post(`/api/v1/pedidos/${pedidoId}/aceptar`)).body.error.codigo).toBe(
       "PEDIDO_CERRADO",
     );
     expect((await adminA.get("/api/v1/pedidos/pendientes")).body.datos).toEqual([]);
-    expect((await cliente.get("/api/v1/publico/mesa")).body.pase.pedido.estado).toBe("ATENDIDO");
+    expect((await cliente.get("/api/v1/publico/mesa")).body.pase.pedido.estado).toBe("EN_PREPARACION");
+
+    expect((await adminA.post(`/api/v1/pedidos/${pedidoId}/listo`)).body.estado).toBe("LISTO");
+    expect((await adminA.post(`/api/v1/pedidos/${pedidoId}/listo`)).status).toBe(409);
+    expect(
+      (await adminA.get("/api/v1/pedidos/activos")).body.datos.map((p: { estado: string }) => p.estado),
+    ).toEqual(["LISTO"]);
+    // Aceptado ya no vence: sigue en la cuenta aunque pase su hora.
+    await prisma.pedido.update({ where: { id: pedidoId }, data: { venceEn: new Date(Date.now() - 1000) } });
+    expect((await adminA.get("/api/v1/pedidos/activos")).body.datos).toHaveLength(1);
+  });
+
+  it("un pendiente vencido ya no se puede aceptar", async () => {
+    const { adminA, pedidoId } = await conPedido();
+    await prisma.pedido.update({ where: { id: pedidoId }, data: { venceEn: new Date(Date.now() - 1000) } });
+    expect((await adminA.post(`/api/v1/pedidos/${pedidoId}/aceptar`)).body.error.codigo).toBe(
+      "PEDIDO_CERRADO",
+    );
+    expect((await adminA.get("/api/v1/pedidos/activos")).body.datos).toEqual([]);
   });
 
   it("un pedido descartado o vencido no deja rastro y el cliente puede pedir de nuevo", async () => {
@@ -387,6 +403,103 @@ describe("API · Tienda · pedidos en caja", () => {
     expect((await adminA.get("/api/v1/pedidos/pendientes")).body.datos).toEqual([]);
     expect((await cliente.get("/api/v1/publico/mesa")).body.pase.pedido.estado).toBe("VENCIDO");
     expect(await stock(tortaId)).toBe(5);
+  });
+});
+
+describe("API · Tienda · cobrar la cuenta de la mesa", () => {
+  const efectivo = (importe: number) => ({ pagos: [{ metodo: "EFECTIVO", importe }] });
+  const cobrar = (agente: Agente, mesaId: string, cuerpo: object) =>
+    agente.post(`/api/v1/mesas/${mesaId}/cobro`).set("Idempotency-Key", crypto.randomUUID()).send(cuerpo);
+
+  /** Dos celulares de la misma mesa piden y la cocina acepta ambos pedidos. */
+  async function mesaConCuenta() {
+    const datos = await tiendaPublicada();
+    await lote(tortaId, 5, 2);
+    await lote(galletaId, 10, null);
+    await abrirCaja(datos.adminA);
+    const ids: string[] = [];
+    for (const lineas of [
+      [{ productoId: tortaId, cantidad: 1 }],
+      [
+        { productoId: tortaId, cantidad: 1 },
+        { productoId: galletaId, cantidad: 2 },
+      ],
+    ]) {
+      const { cliente } = await escanear();
+      const pedido = await cliente.post("/api/v1/publico/pedidos").send({ lineas });
+      expect((await datos.adminA.post(`/api/v1/pedidos/${pedido.body.id}/aceptar`)).status).toBe(200);
+      ids.push(pedido.body.id);
+    }
+    return { ...datos, ids };
+  }
+
+  it("cobra todos los pedidos aceptados con una sola venta", async () => {
+    const { adminA, mesaId, ids } = await mesaConCuenta();
+
+    const cobro = await cobrar(adminA, mesaId, efectivo(100));
+    expect(cobro.status).toBe(201);
+    expect(cobro.body).toMatchObject({ mesa: { nombre: "Mesa 1" }, venta: { total: 95, vuelto: 5 } });
+    expect(cobro.body.pedidos).toEqual(ids);
+
+    expect(await prisma.venta.count()).toBe(1);
+    expect(await stock(tortaId)).toBe(3);
+    expect(await stock(galletaId)).toBe(8);
+    const pedidos = await prisma.pedido.findMany({ where: { id: { in: ids } } });
+    expect(pedidos.every((p) => p.estado === "COBRADO" && p.ventaId === cobro.body.venta.id)).toBe(true);
+    expect((await adminA.get("/api/v1/pedidos/activos")).body.datos).toEqual([]);
+
+    const otraVez = await cobrar(adminA, mesaId, efectivo(10));
+    expect(otraVez.body.error.codigo).toBe("MESA_SIN_CUENTA");
+  });
+
+  it("los pendientes no se cobran y una venta fallida devuelve los pedidos a la cuenta", async () => {
+    const { adminA, mesaId, ids } = await mesaConCuenta();
+    const { cliente } = await escanear();
+    const pendiente = await cliente
+      .post("/api/v1/publico/pedidos")
+      .send({ lineas: [{ productoId: galletaId, cantidad: 1 }] });
+
+    // Alguien vendió la última torta en el mostrador antes de cobrar la mesa.
+    await prisma.lote.updateMany({ where: { productoId: tortaId }, data: { cantidad: 0 } });
+    const fallido = await cobrar(adminA, mesaId, efectivo(100));
+    expect(fallido.body.error.codigo).toBe("STOCK_INSUFICIENTE");
+    expect(await prisma.venta.count()).toBe(0);
+    const estados = await prisma.pedido.findMany({ where: { id: { in: ids } }, select: { estado: true } });
+    expect(estados.map((p) => p.estado)).toEqual(["EN_PREPARACION", "EN_PREPARACION"]);
+    expect((await prisma.pedido.findUnique({ where: { id: pendiente.body.id } }))?.estado).toBe("PENDIENTE");
+  });
+
+  it("solo cobra quien tiene su caja abierta en la sucursal de la mesa", async () => {
+    const { adminA, mesaId } = await mesaConCuenta();
+
+    const cajero = await ingresar("cajero@a.pe");
+    expect((await cobrar(cajero, mesaId, efectivo(100))).body.error.codigo).toBe("SESION_NO_ABIERTA");
+    const adminB = await ingresar("admin@b.pe");
+    expect((await cobrar(adminB, mesaId, efectivo(100))).status).toBe(404);
+    const sinPermiso = await ingresar("empleado@a.pe");
+    expect((await cobrar(sinPermiso, mesaId, efectivo(100))).status).toBe(403);
+
+    // La caja del administrador es de Centro: no cobra una mesa de la otra sucursal.
+    const otraMesa = await prisma.mesa.create({
+      data: {
+        negocioId: escenario.negocioA.id,
+        sucursalId: escenario.negocioA.otraSucursalId,
+        nombre: "Terraza",
+        codigo: "MESA0002",
+      },
+    });
+    await prisma.pedido.create({
+      data: {
+        negocioId: escenario.negocioA.id,
+        sucursalId: escenario.negocioA.otraSucursalId,
+        mesaId: otraMesa.id,
+        estado: "EN_PREPARACION",
+        total: 2.5,
+        venceEn: new Date(),
+        lineas: { create: [{ productoId: galletaId, nombre: "Galleta", precio: 2.5, cantidad: 1 }] },
+      },
+    });
+    expect((await cobrar(adminA, otraMesa.id, efectivo(10))).body.error.codigo).toBe("CAJA_DE_OTRA_SUCURSAL");
   });
 });
 

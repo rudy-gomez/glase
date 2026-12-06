@@ -27,6 +27,7 @@ export const ENLACES_RESERVADOS = new Set([
   "vender",
   "ventas",
   "mi-tienda",
+  "pedidos",
   "health",
   "iconos",
   "admin",

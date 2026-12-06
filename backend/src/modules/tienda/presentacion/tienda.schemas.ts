@@ -69,3 +69,21 @@ export const esquemaPedido = z.object({
     .max(30),
   nota: z.string().trim().max(140).optional(),
 });
+
+export const esquemaCobroMesa = z.object({
+  pagos: z
+    .array(
+      z.object({
+        metodo: z.enum(["EFECTIVO", "TARJETA", "YAPE", "PLIN", "TRANSFERENCIA", "OTRO"]),
+        importe: z.number().positive("El importe debe ser mayor a 0."),
+      }),
+    )
+    .min(1, "Registra al menos un pago.")
+    .max(5),
+});
+
+export const esquemaClaveCobro = z.object({
+  "idempotency-key": z
+    .string({ required_error: "Falta la cabecera Idempotency-Key." })
+    .uuid("La cabecera Idempotency-Key debe ser un UUID."),
+});

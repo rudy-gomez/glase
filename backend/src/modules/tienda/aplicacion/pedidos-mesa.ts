@@ -2,6 +2,11 @@ import type { ActorDeNegocio } from "../../../shared/dominio/actor";
 import { generarTokenPase, huella } from "../dominio/codigo";
 import {
   atencionCerrada,
+  cajaDeOtraSucursal,
+  cajaSinAbrir,
+  cuentaCambio,
+  mesaNoEncontrada,
+  mesaSinCuenta,
   mesaConPedidos,
   paseVencido,
   pedidoEnCurso,
@@ -10,16 +15,20 @@ import {
   productoNoDisponible,
 } from "../dominio/errores";
 import {
+  type AccionPedido,
   agruparLineas,
   MAXIMO_PENDIENTES_POR_MESA,
   MINUTOS_PASE,
   MINUTOS_PEDIDO,
   sumarMinutos,
+  TRANSICIONES,
 } from "../dominio/pedido";
 import type {
   AtencionTienda,
   CartaConsulta,
+  CobroTienda,
   MesaRepository,
+  MetodoPagoTienda,
   Pase,
   PaseRepository,
   PedidoRepository,
@@ -32,7 +41,7 @@ type Reloj = () => Date;
  * Pedidos desde la mesa.
  * - Escanear el QR fijo da un pase de 15 minutos; volver desde el historial no lo renueva.
  * - Solo se pide con una caja abierta en la sucursal.
- * - Un pedido no es una venta: no toca stock ni caja hasta cobrarse en Vender.
+ * - Un pedido no es una venta: no toca stock ni caja hasta que se cobra la cuenta de la mesa.
  */
 export class PedidosMesa {
   constructor(
@@ -43,6 +52,7 @@ export class PedidosMesa {
     private readonly carta: CartaConsulta,
     private readonly atencion: AtencionTienda,
     private readonly reloj: Reloj = () => new Date(),
+    private readonly cobro?: CobroTienda,
   ) {}
 
   /** QR escaneado: entrega el token del pase y el enlace de la tienda; null si el QR ya no sirve. */
@@ -128,28 +138,66 @@ export class PedidosMesa {
     });
   }
 
-  // ───────────────────────── En caja (Vender) ─────────────────────────
+  // ───────────────────────── En el local (pantalla Pedidos) ─────────────────────────
 
   pendientes(actor: ActorDeNegocio, sucursalId?: string) {
     return this.pedidos.pendientes(actor.negocioId, this.sucursalesVisibles(actor, sucursalId), this.reloj());
   }
 
-  /** Lo toma un cajero: sale de la lista y sus productos pasan al carrito. */
-  atender(actor: ActorDeNegocio, id: string) {
-    return this.cerrar(actor, id, "ATENDIDO");
+  activos(actor: ActorDeNegocio, sucursalId?: string) {
+    return this.pedidos.activos(actor.negocioId, this.sucursalesVisibles(actor, sucursalId), this.reloj());
   }
 
-  descartar(actor: ActorDeNegocio, id: string) {
-    return this.cerrar(actor, id, "DESCARTADO");
-  }
-
-  private async cerrar(actor: ActorDeNegocio, id: string, estado: "ATENDIDO" | "DESCARTADO") {
+  /** Aceptar, marcar listo o descartar. Si dos personas lo tocan a la vez, solo una lo logra. */
+  async cambiar(actor: ActorDeNegocio, id: string, accion: AccionPedido) {
     const ahora = this.reloj();
     const pedido = await this.pedidos.buscar(actor.negocioId, id, ahora);
     if (!pedido || !this.puedeVer(actor, pedido.sucursalId)) throw pedidoNoEncontrado();
-    if (!(await this.pedidos.cerrar(actor.negocioId, id, estado, actor.usuarioId, ahora)))
+    if (!(await this.pedidos.cambiar(actor.negocioId, id, accion, actor.usuarioId, ahora)))
       throw pedidoYaCerrado();
-    return { ...pedido, estado };
+    return { ...pedido, estado: TRANSICIONES[accion].hacia };
+  }
+
+  /**
+   * Cobra la cuenta de la mesa con una sola venta en la caja de quien cobra.
+   * Primero aparta los pedidos (nadie más puede cobrarlos) y, si la venta falla, los devuelve a la cuenta.
+   */
+  async cobrarMesa(
+    actor: ActorDeNegocio,
+    mesaId: string,
+    datos: { claveIdempotencia: string; pagos: { metodo: MetodoPagoTienda; importe: number }[] },
+  ) {
+    if (!this.cobro) throw new Error("Cobro no configurado");
+    const mesa = await this.mesas.buscar(actor.negocioId, mesaId);
+    if (!mesa || !this.puedeVer(actor, mesa.sucursalId)) throw mesaNoEncontrada();
+
+    const sucursalCaja = await this.cobro.sucursalDeCajaAbierta(actor);
+    if (!sucursalCaja) throw cajaSinAbrir();
+    if (sucursalCaja !== mesa.sucursalId) throw cajaDeOtraSucursal(mesa.sucursal);
+
+    const cuenta = await this.pedidos.cuentaDeMesa(actor.negocioId, mesaId);
+    if (cuenta.length === 0) throw mesaSinCuenta();
+
+    const ids = cuenta.map((p) => p.id);
+    const estados = cuenta.map((p) => ({ id: p.id, estado: p.estado }));
+    const marcados = await this.pedidos.marcarCobrados(actor.negocioId, ids, this.reloj());
+    if (marcados !== ids.length) {
+      await this.pedidos.devolverACuenta(actor.negocioId, estados);
+      throw cuentaCambio();
+    }
+
+    try {
+      const venta = await this.cobro.registrarVenta(actor, {
+        claveIdempotencia: datos.claveIdempotencia,
+        lineas: agruparLineas(cuenta.flatMap((p) => p.lineas)),
+        pagos: datos.pagos,
+      });
+      await this.pedidos.asociarVenta(actor.negocioId, ids, venta.id);
+      return { mesa: { id: mesa.id, nombre: mesa.nombre }, pedidos: ids, venta };
+    } catch (error) {
+      await this.pedidos.devolverACuenta(actor.negocioId, estados);
+      throw error;
+    }
   }
 
   private async pase(token: string | undefined): Promise<Pase | null> {

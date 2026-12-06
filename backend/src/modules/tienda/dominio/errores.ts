@@ -52,4 +52,18 @@ export const productoNoDisponible = (nombre?: string) =>
 export const pedidoNoEncontrado = () => noEncontrado("PEDIDO_NO_ENCONTRADO", "No se encontró el pedido.");
 
 export const pedidoYaCerrado = () =>
-  conflicto("PEDIDO_CERRADO", "Este pedido ya fue atendido, descartado o venció.");
+  conflicto("PEDIDO_CERRADO", "Este pedido ya cambió de estado, se descartó o venció. Actualiza la lista.");
+
+export const mesaSinCuenta = () =>
+  reglaIncumplida("MESA_SIN_CUENTA", "Esta mesa no tiene pedidos aceptados por cobrar.");
+
+export const cuentaCambio = () =>
+  conflicto("CUENTA_CAMBIO", "La cuenta de la mesa cambió mientras cobrabas. Revísala y vuelve a cobrar.");
+
+export const cajaSinAbrir = () => reglaIncumplida("SESION_NO_ABIERTA", "Abre tu caja para cobrar.");
+
+export const cajaDeOtraSucursal = (sucursal: string) =>
+  reglaIncumplida(
+    "CAJA_DE_OTRA_SUCURSAL",
+    `Tu caja abierta es de otra sucursal. Para cobrar esta mesa, abre una caja en ${sucursal}.`,
+  );

@@ -1,4 +1,5 @@
-import type { EstadoPedido, EstadoVisible } from "../dominio/pedido";
+import type { ActorDeNegocio } from "../../../shared/dominio/actor";
+import type { AccionPedido, EstadoPedido, EstadoVisible } from "../dominio/pedido";
 
 export type FormatoImagen = "image/jpeg" | "image/png" | "image/webp";
 export type ImagenTienda = "logo" | "portada";
@@ -111,16 +112,40 @@ export interface PedidoRepository {
   crear(datos: NuevoPedido): Promise<Pedido>;
   ultimoDePase(paseId: string, ahora: Date): Promise<Pedido | null>;
   pendientes(negocioId: string, sucursalIds: string[] | undefined, ahora: Date): Promise<Pedido[]>;
+  /** Pendientes vigentes y aceptados sin cobrar: lo que se ve en la pantalla Pedidos. */
+  activos(negocioId: string, sucursalIds: string[] | undefined, ahora: Date): Promise<Pedido[]>;
   buscar(negocioId: string, id: string, ahora: Date): Promise<Pedido | null>;
-  /** Cierra solo si sigue pendiente y vigente: dos cajeros no atienden el mismo pedido. */
-  cerrar(
+  /** Cambia el estado solo si sigue en uno de origen (y vigente, si es pendiente): dos personas no lo mueven a la vez. */
+  cambiar(
     negocioId: string,
     id: string,
-    estado: Exclude<EstadoPedido, "PENDIENTE">,
+    accion: AccionPedido,
     usuarioId: string,
     ahora: Date,
   ): Promise<boolean>;
+  /** Pedidos aceptados sin cobrar de la mesa. */
+  cuentaDeMesa(negocioId: string, mesaId: string): Promise<(Pedido & { estado: EstadoPedido })[]>;
+  /** Marca como cobrados solo los que siguen en la cuenta; devuelve cuántos marcó. */
+  marcarCobrados(negocioId: string, ids: string[], ahora: Date): Promise<number>;
+  /** Deshace el marcado si la venta no se pudo registrar. */
+  devolverACuenta(negocioId: string, estados: { id: string; estado: EstadoPedido }[]): Promise<void>;
+  asociarVenta(negocioId: string, ids: string[], ventaId: string): Promise<void>;
 }
+
+/** Caja y Ventas, vistas desde la tienda para cobrar la cuenta de una mesa. */
+export interface CobroTienda {
+  sucursalDeCajaAbierta(actor: ActorDeNegocio): Promise<string | null>;
+  registrarVenta(
+    actor: ActorDeNegocio,
+    datos: {
+      claveIdempotencia: string;
+      lineas: { productoId: string; cantidad: number }[];
+      pagos: { metodo: MetodoPagoTienda; importe: number }[];
+    },
+  ): Promise<{ id: string; numero: number; total: number; vuelto: number }>;
+}
+
+export type MetodoPagoTienda = "EFECTIVO" | "TARJETA" | "YAPE" | "PLIN" | "TRANSFERENCIA" | "OTRO";
 
 export interface ProductoCarta {
   id: string;

@@ -11,6 +11,8 @@ import { MINUTOS_PASE } from "../dominio/pedido";
 import {
   esquemaArchivoProducto,
   esquemaCambiosMesa,
+  esquemaClaveCobro,
+  esquemaCobroMesa,
   esquemaCodigoMesa,
   esquemaFiltroMesas,
   esquemaImagen,
@@ -149,7 +151,7 @@ export function crearRutasTienda(
     }),
   );
 
-  // ─────────────────────── Pedidos en caja (Vender) ───────────────────────
+  // ─────────────────────── Pedidos en el local ───────────────────────
 
   router.get(
     "/pedidos/pendientes",
@@ -160,21 +162,37 @@ export function crearRutasTienda(
     }),
   );
 
-  router.post(
-    "/pedidos/:id/atender",
+  router.get(
+    "/pedidos/activos",
     ...cobra,
     manejar(async (req, res) => {
-      const { id } = validar(esquemaId, req.params);
-      res.json(await deps.pedidos.atender(actorDeNegocio(req), id));
+      const { sucursalId } = validar(esquemaFiltroMesas, req.query);
+      res.json({ datos: await deps.pedidos.activos(actorDeNegocio(req), sucursalId) });
     }),
   );
 
+  for (const accion of ["aceptar", "listo", "descartar"] as const) {
+    router.post(
+      `/pedidos/:id/${accion}`,
+      ...cobra,
+      manejar(async (req, res) => {
+        const { id } = validar(esquemaId, req.params);
+        res.json(await deps.pedidos.cambiar(actorDeNegocio(req), id, accion));
+      }),
+    );
+  }
+
+  /** Cobra con una sola venta todos los pedidos aceptados de la mesa. */
   router.post(
-    "/pedidos/:id/descartar",
+    "/mesas/:id/cobro",
     ...cobra,
     manejar(async (req, res) => {
       const { id } = validar(esquemaId, req.params);
-      res.json(await deps.pedidos.descartar(actorDeNegocio(req), id));
+      const { "idempotency-key": claveIdempotencia } = validar(esquemaClaveCobro, req.headers);
+      const { pagos } = validar(esquemaCobroMesa, req.body);
+      res
+        .status(201)
+        .json(await deps.pedidos.cobrarMesa(actorDeNegocio(req), id, { claveIdempotencia, pagos }));
     }),
   );
 

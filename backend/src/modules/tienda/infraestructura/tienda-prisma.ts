@@ -1,6 +1,12 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { fechaEnLima } from "../../../shared/dominio/fechas";
-import { estadoVisible } from "../dominio/pedido";
+import {
+  type AccionPedido,
+  type EstadoPedido,
+  ESTADOS_EN_CUENTA,
+  estadoVisible,
+  TRANSICIONES,
+} from "../dominio/pedido";
 import type {
   CartaConsulta,
   DatosTienda,
@@ -288,18 +294,64 @@ export class PedidoRepositoryPrisma implements PedidoRepository {
     return fila ? aPedido(fila, ahora) : null;
   }
 
-  async cerrar(
-    negocioId: string,
-    id: string,
-    estado: "ATENDIDO" | "DESCARTADO",
-    usuarioId: string,
-    ahora: Date,
-  ) {
+  async activos(negocioId: string, sucursalIds: string[] | undefined, ahora: Date) {
+    const filas = await this.db.pedido.findMany({
+      where: {
+        negocioId,
+        ...(sucursalIds ? { sucursalId: { in: sucursalIds } } : {}),
+        OR: [vigentes(ahora), { estado: { in: [...ESTADOS_EN_CUENTA] } }],
+      },
+      include: detallePedido,
+      orderBy: { creadoEn: "asc" },
+      take: 200,
+    });
+    return filas.map((fila) => aPedido(fila, ahora));
+  }
+
+  async cambiar(negocioId: string, id: string, accion: AccionPedido, usuarioId: string, ahora: Date) {
+    const { desde, hacia } = TRANSICIONES[accion];
+    // Un pendiente vencido ya no se puede aceptar, pero sí descartar.
+    const origen = accion === "aceptar" ? vigentes(ahora) : { estado: { in: desde } };
     const { count } = await this.db.pedido.updateMany({
-      where: { id, negocioId, ...vigentes(ahora) },
-      data: { estado, atendidoEn: ahora, atendidoPorId: usuarioId },
+      where: { id, negocioId, ...origen },
+      data: {
+        estado: hacia,
+        ...(accion === "aceptar" ? { atendidoEn: ahora, atendidoPorId: usuarioId } : {}),
+      },
     });
     return count === 1;
+  }
+
+  async cuentaDeMesa(negocioId: string, mesaId: string) {
+    const filas = await this.db.pedido.findMany({
+      where: { negocioId, mesaId, estado: { in: [...ESTADOS_EN_CUENTA] } },
+      include: detallePedido,
+      orderBy: { creadoEn: "asc" },
+    });
+    return filas.map((fila) => ({ ...aPedido(fila, new Date()), estado: fila.estado }));
+  }
+
+  async marcarCobrados(negocioId: string, ids: string[], ahora: Date) {
+    const { count } = await this.db.pedido.updateMany({
+      where: { negocioId, id: { in: ids }, estado: { in: [...ESTADOS_EN_CUENTA] } },
+      data: { estado: "COBRADO", cobradoEn: ahora },
+    });
+    return count;
+  }
+
+  async devolverACuenta(negocioId: string, estados: { id: string; estado: EstadoPedido }[]) {
+    await this.db.$transaction(
+      estados.map(({ id, estado }) =>
+        this.db.pedido.updateMany({
+          where: { id, negocioId, estado: "COBRADO", ventaId: null },
+          data: { estado, cobradoEn: null },
+        }),
+      ),
+    );
+  }
+
+  async asociarVenta(negocioId: string, ids: string[], ventaId: string) {
+    await this.db.pedido.updateMany({ where: { negocioId, id: { in: ids } }, data: { ventaId } });
   }
 }
 

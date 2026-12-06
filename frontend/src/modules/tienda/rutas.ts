@@ -29,6 +29,7 @@ const RESERVADAS = new Set([
   "vender",
   "ventas",
   "mi-tienda",
+  "pedidos",
   "health",
   "iconos",
   "admin",
