@@ -1,5 +1,6 @@
 import type { ActorDeNegocio } from "../../../shared/dominio/actor";
 import type { AccionPedido, EstadoPedido, EstadoVisible } from "../dominio/pedido";
+import type { SitioTienda } from "../dominio/sitio";
 
 export type FormatoImagen = "image/jpeg" | "image/png" | "image/webp";
 export type ImagenTienda = "logo" | "portada";
@@ -13,9 +14,12 @@ export interface DatosTienda {
   horario: string | null;
   instagram: string | null;
   publicada: boolean;
+  /** Si no se envía, se conserva la personalización guardada. */
+  sitio?: SitioTienda;
 }
 
 export interface Tienda extends DatosTienda {
+  sitio: SitioTienda;
   negocioId: string;
   nombre: string;
   tieneLogo: boolean;

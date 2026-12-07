@@ -36,6 +36,7 @@ export class CartaPublica {
         direccion: tienda.direccion,
         horario: tienda.horario,
         instagram: tienda.instagram,
+        sitio: tienda.sitio,
         tieneLogo: tienda.tieneLogo,
         tienePortada: tienda.tienePortada,
         version: tienda.actualizadaEn,

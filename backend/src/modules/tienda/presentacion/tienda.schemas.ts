@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ESTILOS_SITIO, MAX_DESTACADOS, SECCIONES_SITIO } from "../dominio/sitio";
 
 const textoOpcional = (maximo: number) =>
   z
@@ -33,6 +34,23 @@ export const esquemaTienda = z.object({
       "Usuario de Instagram no válido.",
     ),
   publicada: z.boolean(),
+  sitio: z
+    .object({
+      estilo: z.enum(ESTILOS_SITIO),
+      titular: textoOpcional(80),
+      estrellaId: z.string().uuid().nullish().transform((valor) => valor ?? null),
+      destacados: z
+        .array(z.string().uuid())
+        .max(MAX_DESTACADOS, `Elige hasta ${MAX_DESTACADOS} favoritos.`)
+        .transform((ids) => [...new Set(ids)]),
+      secciones: z.object(
+        Object.fromEntries(SECCIONES_SITIO.map((s) => [s, z.boolean()])) as Record<
+          (typeof SECCIONES_SITIO)[number],
+          z.ZodBoolean
+        >,
+      ),
+    })
+    .optional(),
 });
 
 export const esquemaImagen = z.object({ imagen: z.enum(["logo", "portada"]) });

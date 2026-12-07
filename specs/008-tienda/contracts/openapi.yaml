@@ -455,6 +455,26 @@ components:
         horario: { type: string, nullable: true, maxLength: 120 }
         instagram: { type: string, nullable: true, example: dulceayacucho }
         publicada: { type: boolean }
+        sitio:
+          description: Personalización del sitio. Si no se envía, se conserva la guardada.
+          allOf: [{ $ref: "#/components/schemas/SitioTienda" }]
+
+    SitioTienda:
+      type: object
+      required: [estilo, destacados, secciones]
+      properties:
+        estilo: { type: string, enum: [clasico, moderno, artesanal] }
+        titular: { type: string, nullable: true, maxLength: 80, description: "Frase de la portada; sin ella se usa el nombre." }
+        estrellaId: { type: string, format: uuid, nullable: true, description: "Producto de la portada." }
+        destacados: { type: array, maxItems: 8, items: { type: string, format: uuid } }
+        secciones:
+          type: object
+          properties:
+            favoritos: { type: boolean }
+            carta: { type: boolean }
+            ver3d: { type: boolean }
+            comoPedir: { type: boolean }
+            visitanos: { type: boolean }
 
     ConfigTienda:
       allOf:
@@ -491,6 +511,7 @@ components:
             direccion: { type: string, nullable: true }
             horario: { type: string, nullable: true }
             instagram: { type: string, nullable: true }
+            sitio: { $ref: "#/components/schemas/SitioTienda" }
             tieneLogo: { type: boolean }
             tienePortada: { type: boolean }
             version: { type: string }

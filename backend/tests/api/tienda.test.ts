@@ -139,6 +139,33 @@ describe("API · Tienda · módulo y configuración", () => {
     expect(reservado.body.error.codigo).toBe("ENLACE_INVALIDO");
   });
 
+  it("cada tienda personaliza su sitio y se conserva al guardar sin cambiarlo", async () => {
+    const { adminA } = await tiendaPublicada();
+    const sitio = {
+      estilo: "artesanal",
+      titular: "Tortas de casa, como las de la abuela",
+      estrellaId: tortaId,
+      destacados: [tortaId, tortaId],
+      secciones: { favoritos: true, carta: true, ver3d: false, comoPedir: false, visitanos: true },
+    };
+
+    const guardada = await adminA
+      .put("/api/v1/tienda")
+      .send({ slug: "dulce-a", colorMarca: "#a0522d", publicada: true, sitio });
+    expect(guardada.status).toBe(200);
+    expect(guardada.body.sitio).toEqual({ ...sitio, destacados: [tortaId] });
+
+    // Guardar solo los datos (sin «sitio») no borra la personalización.
+    await adminA.put("/api/v1/tienda").send({ slug: "dulce-a", colorMarca: "#a0522d", publicada: true });
+    const { body } = await request(app).get("/api/v1/publico/tiendas/dulce-a");
+    expect(body.tienda.sitio).toMatchObject({ estilo: "artesanal", estrellaId: tortaId });
+
+    const invalido = await adminA
+      .put("/api/v1/tienda")
+      .send({ slug: "dulce-a", colorMarca: "#a0522d", publicada: true, sitio: { ...sitio, estilo: "neon" } });
+    expect(invalido.status).toBe(400);
+  });
+
   it("solo el administrador configura la tienda", async () => {
     await habilitar(escenario.negocioA.id);
     const cajero = await ingresar("cajero@a.pe");

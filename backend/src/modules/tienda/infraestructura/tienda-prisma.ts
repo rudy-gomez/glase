@@ -22,6 +22,7 @@ import type {
   TiendaPublica,
   TiendaRepository,
 } from "../aplicacion/puertos";
+import { normalizarSitio } from "../dominio/sitio";
 
 // ───────────────────────────── Tienda ─────────────────────────────
 
@@ -42,6 +43,7 @@ function aTienda(fila: FilaTienda): TiendaPublica {
     horario: fila.horario,
     instagram: fila.instagram,
     publicada: fila.publicada,
+    sitio: normalizarSitio(fila.sitio),
     tieneLogo: fila.logoKey !== null,
     tienePortada: fila.portadaKey !== null,
     actualizadaEn: fila.actualizadaEn.toISOString(),
@@ -98,6 +100,7 @@ export class TiendaRepositoryPrisma implements TiendaRepository {
       horario: datos.horario,
       instagram: datos.instagram,
       publicada: datos.publicada,
+      ...(datos.sitio && { sitio: datos.sitio as unknown as Prisma.InputJsonValue }),
     };
     const fila = await this.db.tienda.upsert({
       where: { negocioId },

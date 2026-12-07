@@ -1,5 +1,6 @@
 import { enlaceEnUso, enlaceInvalido, imagenNoEncontrada, moduloNoHabilitado } from "../dominio/errores";
 import { esEnlaceValido, sugerirEnlace } from "../dominio/enlace";
+import { SITIO_POR_DEFECTO } from "../dominio/sitio";
 import type { AlmacenTienda, DatosTienda, FormatoImagen, ImagenTienda, TiendaRepository } from "./puertos";
 
 const EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
@@ -37,6 +38,7 @@ export class ConfigurarTienda {
       horario: null,
       instagram: null,
       publicada: false,
+      sitio: SITIO_POR_DEFECTO,
       tieneLogo: false,
       tienePortada: false,
       actualizadaEn: null,

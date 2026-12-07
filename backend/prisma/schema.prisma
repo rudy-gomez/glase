@@ -475,6 +475,8 @@ model Tienda {
   logoKey       String?
   portadaKey    String?
   publicada     Boolean  @default(false)
+  /// Personalización del sitio: estilo, titular, producto estrella, destacados y secciones.
+  sitio         Json?
   actualizadaEn DateTime @updatedAt
 
   negocio Negocio @relation(fields: [negocioId], references: [id])

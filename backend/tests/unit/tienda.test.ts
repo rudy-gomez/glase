@@ -3,6 +3,7 @@ import { validarModelo3d } from "../../src/modules/catalogo/dominio/modelo3d";
 import { generarCodigoMesa, huella } from "../../src/modules/tienda/dominio/codigo";
 import { esEnlaceValido, sugerirEnlace } from "../../src/modules/tienda/dominio/enlace";
 import { agruparLineas, estadoVisible } from "../../src/modules/tienda/dominio/pedido";
+import { normalizarSitio, SITIO_POR_DEFECTO } from "../../src/modules/tienda/dominio/sitio";
 
 /** Cabecera mínima de un .glb: «glTF», versión 2 y longitud total. */
 function glb(longitud = 20, version = 2) {
@@ -12,6 +13,30 @@ function glb(longitud = 20, version = 2) {
   archivo.writeUInt32LE(longitud, 8);
   return archivo;
 }
+
+describe("Tienda · personalización del sitio", () => {
+  it("sin datos guardados usa el estilo clásico con todas las secciones", () => {
+    expect(normalizarSitio(null)).toEqual(SITIO_POR_DEFECTO);
+  });
+
+  it("descarta valores no válidos y conserva los válidos", () => {
+    const id = "6f1c2b9e-3a4d-4c5e-8f70-112233445566";
+    const sitio = normalizarSitio({
+      estilo: "neon",
+      titular: "   ",
+      estrellaId: "no-es-uuid",
+      destacados: [id, id, 7, "x"],
+      secciones: { carta: false, ver3d: "no" },
+    });
+    expect(sitio).toEqual({
+      estilo: "clasico",
+      titular: null,
+      estrellaId: null,
+      destacados: [id],
+      secciones: { favoritos: true, carta: false, ver3d: true, comoPedir: true, visitanos: true },
+    });
+  });
+});
 
 describe("Tienda · enlace público", () => {
   it("sugiere el enlace a partir del nombre, sin tildes ni espacios", () => {
