@@ -530,7 +530,8 @@ components:
             favoritos: { type: boolean }
             carta: { type: boolean }
             ver3d: { type: boolean }
-            comoPedir: { type: boolean }
+            galeria: { type: boolean, description: "Galería con las fotos de los productos." }
+            comoPedir: { type: boolean, description: "Aviso en Visítanos sobre pedir con el QR de la mesa." }
             visitanos: { type: boolean }
 
     ConfigTienda:

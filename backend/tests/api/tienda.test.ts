@@ -147,7 +147,7 @@ describe("API · Tienda · módulo y configuración", () => {
       titular: "Tortas de casa, como las de la abuela",
       estrellaId: tortaId,
       destacados: [tortaId, tortaId],
-      secciones: { favoritos: true, carta: true, ver3d: false, comoPedir: false, visitanos: true },
+      secciones: { favoritos: true, carta: true, ver3d: false, galeria: true, comoPedir: false, visitanos: true },
     };
 
     const guardada = await adminA

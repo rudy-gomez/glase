@@ -35,7 +35,7 @@ describe("Tienda · personalización del sitio", () => {
       titular: null,
       estrellaId: null,
       destacados: [id],
-      secciones: { favoritos: true, carta: false, ver3d: true, comoPedir: true, visitanos: true },
+      secciones: { favoritos: true, carta: false, ver3d: true, galeria: true, comoPedir: true, visitanos: true },
     });
   });
 });

@@ -26,10 +26,19 @@ const PORTADAS: { clave: PortadaSitio; nombre: string; detalle: string }[] = [
 ];
 
 const SECCIONES: { clave: SeccionSitio; etiqueta: string; detalle: string }[] = [
-  { clave: "favoritos", etiqueta: "Nuestros favoritos", detalle: "Tus productos destacados, con foto grande" },
+  {
+    clave: "favoritos",
+    etiqueta: "Nuestros favoritos",
+    detalle: "Tus productos destacados, con foto grande",
+  },
   { clave: "carta", etiqueta: "La carta", detalle: "Todos tus productos por categoría, con precios" },
   { clave: "ver3d", etiqueta: "Productos en 3D", detalle: "Solo aparece si algún producto tiene modelo 3D" },
-  { clave: "comoPedir", etiqueta: "Cómo pedir desde la mesa", detalle: "Explica el QR en tres pasos" },
+  { clave: "galeria", etiqueta: "Para antojarse", detalle: "Galería con las fotos de tus productos" },
+  {
+    clave: "comoPedir",
+    etiqueta: "Pedir desde la mesa",
+    detalle: "Un aviso en Visítanos sobre el QR de las mesas",
+  },
   { clave: "visitanos", etiqueta: "Visítanos", detalle: "Dirección, horario, Instagram y WhatsApp" },
 ];
 
@@ -90,10 +99,7 @@ export function PersonalizarSitio({
                   onClick={() => cambiar("estilo", clave)}
                   className={`presionable relative overflow-hidden rounded-2xl text-left ring-1 ring-inset transition-shadow ${activo ? "ring-2 ring-cereza-500" : "ring-chocolate-200 hover:ring-chocolate-400"}`}
                 >
-                  <span
-                    className="block h-[92px] px-4 pt-3"
-                    style={{ background: e.fondo, color: e.tinta }}
-                  >
+                  <span className="block h-[92px] px-4 pt-3" style={{ background: e.fondo, color: e.tinta }}>
                     <span
                       className="block text-[28px] leading-none"
                       style={{ fontFamily: e.titulo, fontWeight: e.peso, letterSpacing: e.tracking }}
@@ -150,7 +156,9 @@ export function PersonalizarSitio({
                   </span>
                   <span className="block px-4 py-3">
                     <span className="block text-[15px] font-semibold text-chocolate-900">{titulo}</span>
-                    <span className="mt-0.5 block text-[12.5px] leading-snug text-chocolate-500">{detalle}</span>
+                    <span className="mt-0.5 block text-[12.5px] leading-snug text-chocolate-500">
+                      {detalle}
+                    </span>
                   </span>
                   {activo && (
                     <motion.span
@@ -269,15 +277,24 @@ function ListaProductos({
                 className={`relative isolate block aspect-square overflow-hidden rounded-2xl ring-inset transition-shadow ${activo ? "ring-[3px] ring-cereza-500" : "ring-1 ring-chocolate-200"}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={urlFoto(p.id)} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover" />
+                <img
+                  src={urlFoto(p.id)}
+                  alt=""
+                  loading="lazy"
+                  className="absolute inset-0 -z-10 size-full object-cover"
+                />
                 {activo && (
                   <span className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-cereza-600 text-white shadow">
                     {marca(p)}
                   </span>
                 )}
               </span>
-              <span className="mt-1.5 block truncate text-[12.5px] font-semibold text-chocolate-800">{p.nombre}</span>
-              <span className="block text-[12px] text-chocolate-500 tabular-nums">{formatoSoles(p.precio)}</span>
+              <span className="mt-1.5 block truncate text-[12.5px] font-semibold text-chocolate-800">
+                {p.nombre}
+              </span>
+              <span className="block text-[12px] text-chocolate-500 tabular-nums">
+                {formatoSoles(p.precio)}
+              </span>
             </button>
           </li>
         );

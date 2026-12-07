@@ -11,7 +11,7 @@ export type EstiloSitio = (typeof ESTILOS_SITIO)[number];
 export const PORTADAS_SITIO = ["bandeja", "vitrina"] as const;
 export type PortadaSitio = (typeof PORTADAS_SITIO)[number];
 
-export const SECCIONES_SITIO = ["favoritos", "carta", "ver3d", "comoPedir", "visitanos"] as const;
+export const SECCIONES_SITIO = ["favoritos", "carta", "ver3d", "galeria", "comoPedir", "visitanos"] as const;
 export type SeccionSitio = (typeof SECCIONES_SITIO)[number];
 
 /** Máximo de productos destacados que se eligen a mano. */
@@ -35,7 +35,7 @@ export const SITIO_POR_DEFECTO: SitioTienda = {
   titular: null,
   estrellaId: null,
   destacados: [],
-  secciones: { favoritos: true, carta: true, ver3d: true, comoPedir: true, visitanos: true },
+  secciones: { favoritos: true, carta: true, ver3d: true, galeria: true, comoPedir: true, visitanos: true },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

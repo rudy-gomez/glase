@@ -8,7 +8,7 @@ import type { Venta } from "../ventas/api";
 export type EstiloSitio = "clasico" | "moderno" | "artesanal";
 /** Diseño de la primera sección del sitio. */
 export type PortadaSitio = "bandeja" | "vitrina";
-export type SeccionSitio = "favoritos" | "carta" | "ver3d" | "comoPedir" | "visitanos";
+export type SeccionSitio = "favoritos" | "carta" | "ver3d" | "galeria" | "comoPedir" | "visitanos";
 
 /** Lo que cada pastelería personaliza de su sitio. */
 export interface SitioTienda {
@@ -26,7 +26,7 @@ export const SITIO_POR_DEFECTO: SitioTienda = {
   titular: null,
   estrellaId: null,
   destacados: [],
-  secciones: { favoritos: true, carta: true, ver3d: true, comoPedir: true, visitanos: true },
+  secciones: { favoritos: true, carta: true, ver3d: true, galeria: true, comoPedir: true, visitanos: true },
 };
 
 export interface TiendaVisible {

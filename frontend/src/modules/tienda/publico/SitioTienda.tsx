@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   AtSign,
   Box,
-  Cake,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -12,16 +11,12 @@ import {
   MessageCircle,
   Navigation,
   ScanLine,
-  ShoppingBag,
   UtensilsCrossed,
-  Wallet,
 } from "lucide-react";
 import {
-  animate,
   AnimatePresence,
   motion,
   type MotionValue,
-  useInView,
   useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
@@ -32,7 +27,14 @@ import {
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { formatoSoles } from "@/shared/formato";
 import { Isotipo } from "@/shared/ui/Logo";
-import { type Carta, type ProductoCarta, urlImagenTienda, urlModeloCarta } from "../api";
+import {
+  type Carta,
+  type ProductoCarta,
+  urlFotoCarta,
+  urlFotoGaleriaCarta,
+  urlImagenTienda,
+  urlModeloCarta,
+} from "../api";
 import {
   Blonda,
   Chispas,
@@ -80,7 +82,7 @@ export function SitioTienda({ carta }: { carta: Carta }) {
   const enlaces = [
     secciones.favoritos && favoritos.length >= 3 && { href: "#favoritos", texto: "Favoritos" },
     secciones.carta && { href: "#carta", texto: "La carta" },
-    secciones.visitanos && conDatos && { href: "#visitanos", texto: "Visítanos" },
+    secciones.visitanos && (conDatos || secciones.comoPedir) && { href: "#visitanos", texto: "Visítanos" },
   ].filter(Boolean) as { href: string; texto: string }[];
 
   return (
@@ -92,7 +94,7 @@ export function SitioTienda({ carta }: { carta: Carta }) {
         <Portada carta={carta} productos={bandeja} urlCarta={urlCarta} alAbrir={setDetalle} />
       )}
       {/* La portada con arco ya muestra la descripción: aquí no se repite. */}
-      <Manifiesto carta={carta} conDescripcion={sitio.portada !== "vitrina"} />
+      <Manifiesto carta={carta} conDescripcion={sitio.portada !== "vitrina"} alAbrir={setDetalle} />
       {secciones.favoritos && favoritos.length >= 3 && (
         <Vitrina slug={tienda.slug} productos={favoritos} alAbrir={setDetalle} />
       )}
@@ -100,8 +102,10 @@ export function SitioTienda({ carta }: { carta: Carta }) {
       {secciones.ver3d && con3d && (
         <Ver3D slug={tienda.slug} producto={con3d} alAbrir={() => setDetalle(con3d)} />
       )}
-      {secciones.comoPedir && <ComoPedir />}
-      {secciones.visitanos && conDatos && <Visitanos tienda={tienda} />}
+      {secciones.galeria && <Galeria tienda={tienda} productos={productos} alAbrir={setDetalle} />}
+      {secciones.visitanos && (conDatos || secciones.comoPedir) && (
+        <Visitanos tienda={tienda} conQr={secciones.comoPedir} />
+      )}
       <Pie tienda={tienda} urlCarta={urlCarta} />
       <BotonCartaMovil urlCarta={urlCarta} />
       <DetalleProducto
@@ -613,96 +617,121 @@ function PiezaBandeja({
 
 // ───────────────────────────── Manifiesto ─────────────────────────────
 
-/** Número que cuenta hasta su valor la primera vez que se ve. */
-function Contador({ valor }: { valor: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const visto = useInView(ref, { once: true, margin: "-60px" });
-  const reducir = useReducedMotion();
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !visto) return;
-    if (reducir) {
-      el.textContent = String(valor);
-      return;
-    }
-    const control = animate(0, valor, {
-      duration: 1.2,
-      ease: SALIDA,
-      onUpdate: (v) => (el.textContent = String(Math.round(v))),
-    });
-    return () => control.stop();
-  }, [visto, valor, reducir]);
-  return <span ref={ref}>0</span>;
-}
+type Pieza = { palabra: string; foto: ProductoCarta | null };
 
-/** La presentación de la casa: las palabras se encienden a medida que se baja. */
-function Manifiesto({ carta, conDescripcion }: { carta: Carta; conDescripcion: boolean }) {
+/**
+ * Arma la frase de la casa con fotos entre las palabras: tras cada categoría,
+ * un producto suyo; si es la descripción propia, tres fotos repartidas.
+ */
+function piezasDe(carta: Carta, conDescripcion: boolean): Pieza[] {
   const { tienda, categorias, productos } = carta;
   const conProductos = categorias.filter((c) => productos.some((p) => p.categoria.id === c.id));
-  const nombres = conProductos.slice(0, 3).map((c) => c.nombre.toLowerCase());
-  const texto =
-    (conDescripcion && tienda.descripcion?.trim()) ||
-    (nombres.length > 0
-      ? `${nombres.join(", ").replace(/, ([^,]*)$/, " y $1")} de ${tienda.nombre}, con los mismos precios del mostrador.`
-      : "");
-  const frase = texto.charAt(0).toUpperCase() + texto.slice(1);
-  const palabras = frase.split(/\s+/).filter(Boolean);
+  const descripcion = conDescripcion ? tienda.descripcion?.trim() : "";
+
+  if (descripcion) {
+    const palabras = descripcion.split(/\s+/).filter(Boolean);
+    const fotos = conFoto(elegirDestacados(carta, 8)).slice(0, 3);
+    const lugares = fotos.map((_, i) => Math.round(((i + 1) * palabras.length) / (fotos.length + 1)) - 1);
+    return palabras.map((palabra, i) => ({
+      palabra,
+      foto: fotos[lugares.indexOf(i)] ?? null,
+    }));
+  }
+
+  const elegidas = conProductos.slice(0, 3);
+  if (elegidas.length === 0) return [];
+  const piezas: Pieza[] = [];
+  elegidas.forEach((c, i) => {
+    const nombre = i === 0 ? c.nombre : c.nombre.toLowerCase();
+    const separador = i === elegidas.length - 1 ? "" : i === elegidas.length - 2 ? "" : ",";
+    const palabras = nombre.split(/\s+/);
+    palabras.forEach((palabra, k) =>
+      piezas.push({
+        palabra: k === palabras.length - 1 ? palabra + separador : palabra,
+        foto:
+          k === palabras.length - 1
+            ? (productos.find((p) => p.categoria.id === c.id && p.tieneFoto) ?? null)
+            : null,
+      }),
+    );
+    if (i === elegidas.length - 2) piezas.push({ palabra: "y", foto: null });
+  });
+  for (const palabra of `de ${tienda.nombre}. Mira, elige y antójate.`.split(" "))
+    piezas.push({ palabra, foto: null });
+  return piezas;
+}
+
+/**
+ * La presentación de la casa: las palabras se encienden al bajar y entre
+ * ellas aparecen las fotos, que abren su producto. Debajo, dos cintas con los
+ * nombres de la carta se cruzan y corren con el scroll.
+ */
+function Manifiesto({
+  carta,
+  conDescripcion,
+  alAbrir,
+}: {
+  carta: Carta;
+  conDescripcion: boolean;
+  alAbrir: (p: ProductoCarta) => void;
+}) {
+  const piezas = useMemo(() => piezasDe(carta, conDescripcion), [carta, conDescripcion]);
   const zona = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: zona, offset: ["start 0.85", "end 0.5"] });
+  const seccion = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: zona, offset: ["start 0.85", "end 0.45"] });
+  const { scrollYProgress: paso } = useScroll({ target: seccion, offset: ["start end", "end start"] });
   const reducir = useReducedMotion();
-  const en3d = productos.filter((p) => p.tieneModelo).length;
+  const ida = useTransform(paso, [0, 1], ["0%", "-30%"]);
+  const vuelta = useTransform(paso, [0, 1], ["-30%", "0%"]);
+  const nombres = carta.productos.map((p) => p.nombre);
 
-  const datos = [
-    {
-      valor: productos.length,
-      texto: productos.length === 1 ? "producto en la carta" : "productos en la carta",
-    },
-    { valor: conProductos.length, texto: conProductos.length === 1 ? "categoría" : "categorías" },
-    en3d > 0 && { valor: en3d, texto: en3d === 1 ? "producto para ver en 3D" : "productos para ver en 3D" },
-  ].filter(Boolean) as { valor: number; texto: string }[];
-
-  if (palabras.length === 0) return null;
+  if (piezas.length === 0) return null;
+  const n = piezas.length;
 
   return (
-    <section className={`py-24 sm:py-36 ${ANCHO}`}>
-      <div ref={zona} className="mx-auto max-w-[980px] text-center">
-        <Cake className="mx-auto size-7 text-[var(--marca)]" strokeWidth={1.6} />
-        <p className="tienda-titulo mt-6 text-[clamp(28px,4.2vw,56px)] leading-[1.16] text-balance">
-          {palabras.map((palabra, i) => (
+    <section ref={seccion} className="overflow-hidden pt-24 pb-10 sm:pt-32 sm:pb-16">
+      <div ref={zona} className={`${ANCHO} max-w-[1080px] text-center`}>
+        <p className="tienda-titulo text-[clamp(30px,4.6vw,64px)] leading-[1.22] text-balance">
+          {piezas.map((pieza, i) => (
             <Fragment key={i}>
               {i > 0 && " "}
-              <Palabra
-                progreso={scrollYProgress}
-                desde={i / palabras.length}
-                hasta={(i + 1) / palabras.length}
-                quieta={Boolean(reducir)}
-              >
-                {palabra}
+              <Palabra progreso={scrollYProgress} desde={i / n} hasta={(i + 1) / n} quieta={Boolean(reducir)}>
+                {pieza.palabra}
               </Palabra>
+              {pieza.foto && (
+                <>
+                  {" "}
+                  <FotoEnFrase
+                    slug={carta.tienda.slug}
+                    producto={pieza.foto}
+                    progreso={scrollYProgress}
+                    desde={i / n}
+                    hasta={(i + 1.6) / n}
+                    quieta={Boolean(reducir)}
+                    giro={i % 2 === 0 ? -10 : 10}
+                    alAbrir={alAbrir}
+                  />
+                </>
+              )}
             </Fragment>
           ))}
         </p>
       </div>
-      <dl className="mx-auto mt-16 flex max-w-[860px] flex-wrap justify-center gap-x-4 gap-y-8 sm:mt-20">
-        {datos.map((dato, i) => (
-          <Fragment key={dato.texto}>
-            {i > 0 && (
-              <span className="hidden self-center text-[var(--marca-media)] sm:block" aria-hidden>
-                ✦
-              </span>
-            )}
-            <div className="min-w-[150px] px-4 text-center">
-              <dt className="sr-only">{dato.texto}</dt>
-              <dd>
-                <span className="tienda-titulo cifra block text-[clamp(44px,5vw,68px)] leading-none text-[var(--marca)]">
-                  <Contador valor={dato.valor} />
-                </span>
-                <span className="mt-2 block text-[15px] text-[var(--suave)]">{dato.texto}</span>
-              </dd>
-            </div>
-          </Fragment>
-        ))}
-      </dl>
+
+      {nombres.length >= 3 && (
+        <div className="relative mt-20 h-[200px] sm:mt-24 sm:h-[260px]" aria-hidden>
+          <Cinta
+            textos={nombres}
+            x={reducir ? undefined : vuelta}
+            className="top-1/2 -translate-y-1/2 rotate-[4deg] bg-[var(--marca-suave)] text-[var(--marca-oscura)]"
+          />
+          <Cinta
+            textos={nombres}
+            x={reducir ? undefined : ida}
+            className="top-1/2 -translate-y-1/2 -rotate-[4deg] boton-marca"
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -722,6 +751,62 @@ function Palabra({
 }) {
   const opacity = useTransform(progreso, [desde, hasta], [0.16, 1]);
   return <motion.span style={quieta ? undefined : { opacity }}>{children}</motion.span>;
+}
+
+/** Foto redonda dentro de la frase: brota girando cuando llega su palabra. */
+function FotoEnFrase({
+  slug,
+  producto,
+  progreso,
+  desde,
+  hasta,
+  quieta,
+  giro,
+  alAbrir,
+}: {
+  slug: string;
+  producto: ProductoCarta;
+  progreso: MotionValue<number>;
+  desde: number;
+  hasta: number;
+  quieta: boolean;
+  giro: number;
+  alAbrir: (p: ProductoCarta) => void;
+}) {
+  const scale = useTransform(progreso, [desde, hasta], [0, 1]);
+  const rotate = useTransform(progreso, [desde, hasta], [giro * 2, giro / 2]);
+  return (
+    <motion.button
+      type="button"
+      onClick={() => alAbrir(producto)}
+      aria-label={`Ver ${producto.nombre}`}
+      title={producto.nombre}
+      style={quieta ? { rotate: giro / 2 } : { scale, rotate }}
+      whileHover={{ rotate: 0, scale: 1.08 }}
+      className="relative inline-block h-[0.86em] w-[1.6em] translate-y-[0.1em] overflow-hidden rounded-full align-baseline shadow-[0_10px_24px_-12px_rgb(43_29_23/0.55)] ring-[3px] ring-white"
+    >
+      <FotoCarta slug={slug} producto={producto} className="size-full" />
+    </motion.button>
+  );
+}
+
+/** Cinta de pastelería con los nombres de la carta, repetidos de punta a punta. */
+function Cinta({ textos, x, className }: { textos: string[]; x?: MotionValue<string>; className: string }) {
+  const tira = [...textos, ...textos, ...textos];
+  return (
+    <div
+      className={`absolute -inset-x-[10%] py-3.5 shadow-[0_14px_30px_-18px_rgb(43_29_23/0.5)] sm:py-4.5 ${className}`}
+    >
+      <motion.div style={x ? { x } : undefined} className="flex w-max items-center gap-7 whitespace-nowrap">
+        {tira.map((texto, i) => (
+          <Fragment key={i}>
+            <span className="tienda-titulo text-[22px] leading-none sm:text-[30px]">{texto}</span>
+            <span className="text-[16px] opacity-60">✦</span>
+          </Fragment>
+        ))}
+      </motion.div>
+    </div>
+  );
 }
 
 // ───────────────────────────── Vitrina (favoritos) ─────────────────────────────
@@ -1099,166 +1184,129 @@ function Ver3D({ slug, producto, alAbrir }: { slug: string; producto: ProductoCa
   );
 }
 
-// ───────────────────────────── Cómo pedir ─────────────────────────────
+// ───────────────────────────── Galería ─────────────────────────────
 
-const PASOS = [
-  {
-    Icono: ScanLine,
-    titulo: "Escanea el QR",
-    texto: "Cada mesa tiene su código. Apunta la cámara y se abre la carta.",
-  },
-  {
-    Icono: ShoppingBag,
-    titulo: "Elige y envía",
-    texto: "Arma tu pedido y envíalo desde tu mesa. Tienes 15 minutos.",
-  },
-  {
-    Icono: Wallet,
-    titulo: "Paga al final",
-    texto: "Te lo llevamos a la mesa y pagas en caja, como siempre.",
-  },
-];
+interface FotoGaleria {
+  clave: string;
+  producto: ProductoCarta;
+  src: string;
+}
+
+/** Fotos de la carta: primero la principal de cada producto, luego las de su galería. */
+function fotosDeLaCarta(slug: string, productos: ProductoCarta[]): FotoGaleria[] {
+  const principales = productos
+    .filter((p) => p.tieneFoto)
+    .map((p) => ({ clave: p.id, producto: p, src: urlFotoCarta(slug, p.id) }));
+  const extra = productos.flatMap((p) =>
+    (p.galeria ?? []).map((ref) => ({
+      clave: `${p.id}-${ref}`,
+      producto: p,
+      src: urlFotoGaleriaCarta(slug, p.id, ref),
+    })),
+  );
+  return [...principales, ...extra].slice(0, 18);
+}
+
+const PROPORCIONES = ["aspect-[4/5]", "aspect-square", "aspect-[3/4]", "aspect-[5/6]"];
 
 /**
- * Recorrido en zigzag (escritorio) y casi recto (celular). Los puntos van en
- * una grilla de 100 de ancho por 300 de alto y se llevan a píxeles reales,
- * para que el trazo no se deforme.
+ * «Para antojarse»: las fotos de la carta en columnas que corren a distinto
+ * ritmo al bajar. Cada foto abre su producto.
  */
-const CAMINO_ANCHO = [
-  [50, 0],
-  [50, 22],
-  [25, 26],
-  [25, 50],
-  [25, 96],
-  [75, 104],
-  [75, 150],
-  [75, 196],
-  [25, 204],
-  [25, 250],
-  [25, 274],
-  [50, 278],
-  [50, 300],
-];
-const CAMINO_ANGOSTO = [
-  [10, 0],
-  [14, 18],
-  [10, 34],
-  [10, 50],
-  [10, 92],
-  [14, 108],
-  [10, 150],
-  [6, 192],
-  [10, 208],
-  [10, 250],
-  [10, 272],
-  [12, 286],
-  [10, 300],
-];
-
-function caminoEnPixeles(puntos: number[][], ancho: number, alto: number) {
-  const p = puntos.map(([x, y]) => `${((x / 100) * ancho).toFixed(1)} ${((y / 300) * alto).toFixed(1)}`);
-  let d = `M${p[0]}`;
-  for (let i = 1; i < p.length; i += 3) d += ` C${p[i]}, ${p[i + 1]}, ${p[i + 2]}`;
-  return d;
-}
-
-/** Ancho y alto de un elemento, al día. */
-function useMedidas<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [medidas, setMedidas] = useState({ ancho: 0, alto: 0 });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observador = new ResizeObserver(([e]) =>
-      setMedidas({ ancho: e.contentRect.width, alto: e.contentRect.height }),
-    );
-    observador.observe(el);
-    return () => observador.disconnect();
-  }, []);
-  return [ref, medidas] as const;
-}
-
-/** Los tres pasos sobre un camino que se dibuja al bajar; cada paso se enciende al llegar. */
-function ComoPedir() {
-  const [zona, { ancho, alto }] = useMedidas<HTMLDivElement>();
+function Galeria({
+  tienda,
+  productos,
+  alAbrir,
+}: {
+  tienda: Carta["tienda"];
+  productos: ProductoCarta[];
+  alAbrir: (p: ProductoCarta) => void;
+}) {
+  const fotos = useMemo(() => fotosDeLaCarta(tienda.slug, productos), [tienda.slug, productos]);
+  const zona = useRef<HTMLDivElement>(null);
   const reducir = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: zona, offset: ["start 0.75", "end 0.6"] });
-  const trazo = useSpring(scrollYProgress, { stiffness: 140, damping: 30 });
-  const [hechos, setHechos] = useState(reducir ? 3 : 0);
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    if (!reducir) setHechos(v > 0.78 ? 3 : v > 0.45 ? 2 : v > 0.1 ? 1 : 0);
-  });
+  const { scrollYProgress } = useScroll({ target: zona, offset: ["start end", "end start"] });
+  const ritmos = [
+    useTransform(scrollYProgress, [0, 1], ["6%", "-16%"]),
+    useTransform(scrollYProgress, [0, 1], ["-18%", "4%"]),
+    useTransform(scrollYProgress, [0, 1], ["10%", "-12%"]),
+  ];
 
-  const camino = (puntos: number[][], clase: string) => {
-    if (!ancho || !alto) return null;
-    const d = caminoEnPixeles(puntos, ancho, alto);
-    return (
-      <svg viewBox={`0 0 ${ancho} ${alto}`} className={`absolute inset-0 size-full ${clase}`} aria-hidden>
-        <path
-          d={d}
-          fill="none"
-          stroke="var(--marca-media)"
-          strokeWidth="2"
-          strokeDasharray="2 9"
-          strokeLinecap="round"
-        />
-        <motion.path
-          d={d}
-          fill="none"
-          stroke="var(--marca)"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          style={{ pathLength: reducir ? 1 : trazo }}
-        />
-      </svg>
-    );
-  };
+  if (fotos.length < 6) return null;
+  const columnas = [0, 1, 2].map((c) => fotos.filter((_, i) => i % 3 === c));
 
   return (
     <section className={`py-16 sm:py-24 ${ANCHO}`}>
-      <div className="text-center">
-        <Titulo>Pide desde tu mesa</Titulo>
-        <p className="mx-auto mt-3 max-w-[42ch] text-[17px] text-[var(--suave)]">
-          Sin hacer cola y sin esperar la carta.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <div>
+          <Titulo>Para antojarse</Titulo>
+          <p className="mt-3 max-w-[40ch] text-[17px] text-[var(--suave)]">
+            Lo que sale de nuestro horno, de cerca. Toca una foto para ver el producto.
+          </p>
+        </div>
+        {tienda.instagram && (
+          <a
+            href={`https://instagram.com/${tienda.instagram}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold ring-1 ring-black/10 transition hover:ring-black/25"
+          >
+            <AtSign className="size-[18px] text-[var(--marca)]" /> {tienda.instagram}
+          </a>
+        )}
       </div>
-      <div ref={zona} className="relative mx-auto mt-14 max-w-[960px]">
-        {camino(CAMINO_ANCHO, "hidden md:block")}
-        {camino(CAMINO_ANGOSTO, "md:hidden")}
-        <ol className="relative">
-          {PASOS.map(({ Icono, titulo, texto }, i) => {
-            const encendido = i < hechos;
-            const derecha = i % 2 === 1;
-            return (
-              <li key={titulo} className="relative flex min-h-[220px] items-center md:min-h-[260px]">
-                <motion.span
-                  animate={{ scale: encendido ? 1 : 0.86 }}
-                  transition={{ type: "spring", bounce: 0.45, duration: 0.6 }}
-                  className={`absolute top-1/2 left-[10%] z-10 grid size-[68px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-colors duration-500 md:size-[92px] ${derecha ? "md:left-[75%]" : "md:left-[25%]"} ${encendido ? "boton-marca" : "sombra-tienda bg-white text-[var(--suave)]"}`}
+
+      <div
+        ref={zona}
+        className="relative mt-10 h-[620px] overflow-hidden [mask-image:linear-gradient(transparent,#000_12%,#000_88%,transparent)] sm:mt-14 sm:h-[760px]"
+      >
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
+          {columnas.map((columna, c) => (
+            <motion.ul
+              key={c}
+              style={reducir ? undefined : { y: ritmos[c] }}
+              className={`space-y-3 sm:space-y-5 ${c === 2 ? "hidden md:block" : ""}`}
+            >
+              {[
+                ...columna.map((foto) => ({ foto, soloCelular: false })),
+                // En celular no hay tercera columna: sus fotos se reparten en las otras dos.
+                ...(c < 2 ? columnas[2].filter((_, k) => k % 2 === c) : []).map((foto) => ({
+                  foto,
+                  soloCelular: true,
+                })),
+              ].map(({ foto, soloCelular }, i) => (
+                <li
+                  key={`${soloCelular ? "c-" : ""}${foto.clave}`}
+                  className={soloCelular ? "md:hidden" : ""}
                 >
-                  <Icono className="size-7 md:size-9" strokeWidth={1.6} />
-                  <span
-                    className={`cifra absolute -top-1 -right-1 grid size-7 place-items-center rounded-full text-[13px] font-bold ring-4 ring-[var(--fondo)] ${encendido ? "bg-white text-[var(--marca-oscura)]" : "bg-[var(--fondo-2)] text-[var(--suave)]"}`}
+                  <button
+                    type="button"
+                    onClick={() => alAbrir(foto.producto)}
+                    className={`group relative block w-full overflow-hidden rounded-[var(--r-lg)] bg-[var(--marca-suave)] ${PROPORCIONES[(i + c) % PROPORCIONES.length]}`}
                   >
-                    {i + 1}
-                  </span>
-                </motion.span>
-                <motion.div
-                  animate={{ opacity: encendido ? 1 : 0.4, x: encendido ? 0 : derecha ? -12 : 12 }}
-                  transition={{ duration: 0.5, ease: SALIDA }}
-                  className={`w-full pl-[calc(10%+52px)] md:w-1/2 md:pl-0 ${derecha ? "md:pr-[8%] md:text-right" : "md:ml-auto md:pl-[8%]"}`}
-                >
-                  <h3 className="tienda-titulo text-[24px] sm:text-[30px]">{titulo}</h3>
-                  <p
-                    className={`mt-2 max-w-[32ch] text-[16px] leading-relaxed text-[var(--suave)] ${derecha ? "md:ml-auto" : ""}`}
-                  >
-                    {texto}
-                  </p>
-                </motion.div>
-              </li>
-            );
-          })}
-        </ol>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={foto.src}
+                      alt={foto.producto.nombre}
+                      loading="lazy"
+                      decoding="async"
+                      className="size-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.06]"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent opacity-80 transition-opacity duration-300 sm:opacity-0 sm:group-hover:opacity-100" />
+                    <span className="absolute right-3 bottom-3 left-3 flex items-end justify-between gap-2 text-left text-white transition duration-300 sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+                      <span className="tienda-titulo text-[16px] leading-tight sm:text-[19px]">
+                        {foto.producto.nombre}
+                      </span>
+                      <span className="cifra shrink-0 text-[13.5px] font-semibold">
+                        {formatoSoles(foto.producto.precio)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </motion.ul>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -1301,7 +1349,7 @@ function Matasellos({ texto }: { texto: string }) {
 }
 
 /** Visítanos como una postal: foto troquelada, datos en renglones y su matasellos. */
-function Visitanos({ tienda }: { tienda: Carta["tienda"] }) {
+function Visitanos({ tienda, conQr }: { tienda: Carta["tienda"]; conQr: boolean }) {
   const urlMapa = urlMapaDe(tienda.direccion);
   const reducir = useReducedMotion();
   const postal = useRef<HTMLDivElement>(null);
@@ -1427,6 +1475,12 @@ function Visitanos({ tienda }: { tienda: Carta["tienda"] }) {
               >
                 <Navigation className="size-[18px]" /> Cómo llegar
               </a>
+            )}
+            {conQr && (
+              <p className="mt-7 flex items-center gap-3 rounded-[var(--r-md)] border border-dashed border-[var(--marca-media)] px-4 py-3 text-[14.5px] leading-snug text-[var(--suave)]">
+                <ScanLine className="size-5 shrink-0 text-[var(--marca)]" />
+                En el local, escanea el QR de tu mesa y pide sin hacer cola. Pagas al final, en caja.
+              </p>
             )}
           </div>
         </motion.div>
