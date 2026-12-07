@@ -30,7 +30,6 @@ import {
   urlImagenTienda,
 } from "../api";
 import {
-  Blonda,
   Cantidad,
   Chispas,
   DetalleProducto,
@@ -41,7 +40,6 @@ import {
   raizTienda,
   relacionadosDe,
   SALIDA,
-  sitioDe,
 } from "./comunes";
 import { useCuentaRegresiva } from "./useTiendaPublica";
 
@@ -182,30 +180,41 @@ export function CartaMesa({
         value={buscar}
         onChange={(e) => setBuscar(e.target.value)}
         placeholder="¿Qué se te antoja hoy?"
-        className="sombra-tienda h-12 w-full rounded-full bg-white pr-4 pl-11 text-[16px] outline-none placeholder:text-[var(--suave)]/70 focus:ring-2 focus:ring-[var(--marca)]"
+        className="h-12 w-full rounded-full bg-[var(--fondo)] pr-4 pl-11 ring-1 ring-black/[0.05] text-[16px] outline-none placeholder:text-[var(--suave)]/70 focus:ring-2 focus:ring-[var(--marca)]"
       />
     </label>
   );
 
   return (
-    <div {...raizTienda(tienda)} className="tienda min-h-dvh pb-40 lg:pb-16">
-      <Cabecera
-        tienda={tienda}
-        pase={pase}
-        puedePedir={puedePedir}
-        mesaInactiva={mesaInactiva}
-        restante={restante}
-        productos={productos.length}
-        categorias={carta.categorias.length}
-      />
+    <div {...raizTienda(tienda)} className="tienda min-h-dvh bg-[var(--fondo-2)] pb-40 lg:pb-16">
+      <Portadilla tienda={tienda} />
 
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:grid lg:grid-cols-[230px_minmax(0,1fr)_360px] lg:gap-8 lg:px-8">
+      <div className="relative mx-auto max-w-[1320px] lg:grid lg:grid-cols-[220px_minmax(0,1fr)_340px] lg:gap-8 lg:px-8">
         {/* Escritorio: índice de la carta */}
-        <aside className="hidden lg:block">
+        <aside className="hidden lg:block lg:pt-6">
           <IndiceCarta secciones={secciones} activa={activa} />
         </aside>
 
-        <main className="min-w-0">
+        {/* La hoja de la carta, sobre la portada */}
+        <main className="relative -mt-8 min-w-0 rounded-t-[28px] bg-white px-4 pb-12 shadow-[0_-14px_30px_-22px_rgb(43_29_23/0.4)] sm:-mt-10 sm:px-8 lg:-mt-20 lg:rounded-[28px] lg:px-14 lg:pb-14 lg:shadow-[0_34px_70px_-40px_rgb(43_29_23/0.5)]">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-3 hidden rounded-[20px] border border-[var(--marca-media)] opacity-70 lg:block"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-[18px] hidden rounded-[15px] border border-[var(--marca-media)] opacity-35 lg:block"
+          />
+          <Membrete
+            tienda={tienda}
+            pase={pase}
+            puedePedir={puedePedir}
+            mesaInactiva={mesaInactiva}
+            restante={restante}
+            productos={productos.length}
+            categorias={carta.categorias.length}
+          />
+
           <div className="lg:hidden">
             <AnimatePresence>
               {ultimo && <SeguimientoPedido key={ultimo.id} pedido={ultimo} />}
@@ -243,15 +252,15 @@ export function CartaMesa({
               </p>
             </div>
           ) : (
-            secciones.map((seccion, n) => (
+            secciones.map((seccion) => (
               <section
                 key={seccion.id}
                 id={`c-${seccion.id}`}
                 data-seccion={seccion.id}
                 className="scroll-mt-40 pt-12 lg:scroll-mt-6"
               >
-                <EncabezadoSeccion nombre={seccion.nombre} cantidad={seccion.productos.length} indice={n} />
-                <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-1 2xl:grid-cols-2">
+                <EncabezadoSeccion nombre={seccion.nombre} cantidad={seccion.productos.length} />
+                <ul className="mt-3 grid grid-cols-1 2xl:grid-cols-2 2xl:gap-x-12">
                   {seccion.productos.map((producto, k) => (
                     <TarjetaProducto key={producto.id} indice={k} {...propsFila(producto)} />
                   ))}
@@ -266,7 +275,7 @@ export function CartaMesa({
         </main>
 
         {/* Escritorio: el pedido siempre a la vista */}
-        <aside className="hidden lg:block">
+        <aside className="hidden lg:block lg:pt-6">
           <div className="sticky top-6 space-y-4 pt-8">
             <AnimatePresence>
               {ultimo && <SeguimientoPedido key={ultimo.id} pedido={ultimo} compacto />}
@@ -413,7 +422,56 @@ function useSeccionActiva(ids: string[]) {
 
 // ───────────────────────────── Cabecera ─────────────────────────────
 
-function Cabecera({
+/** La foto del local arriba, como la tapa de la carta. */
+function Portadilla({ tienda }: { tienda: Carta["tienda"] }) {
+  return (
+    <div className="relative h-[180px] overflow-hidden sm:h-[230px] lg:h-[280px]">
+      {tienda.tienePortada ? (
+        <motion.img
+          src={urlImagenTienda(tienda.slug, "portada", tienda.version)}
+          alt=""
+          initial={{ scale: 1.12 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 1.4, ease: SALIDA }}
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--marca-media),var(--marca-suave)_55%,var(--fondo-2))]">
+          <Chispas />
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/5 to-black/30" />
+      <div className="absolute inset-x-0 top-0 mx-auto flex max-w-[1320px] items-center px-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
+        <a
+          href={`/${tienda.slug}/`}
+          aria-label={`Ir a ${tienda.nombre}`}
+          className="grid size-11 place-items-center rounded-full bg-white/85 text-[#2b1d17] shadow-lg backdrop-blur transition active:scale-95"
+        >
+          <ChevronLeft className="size-5" />
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** Ramitas de carta impresa, a los lados de un punto. */
+function Ramitas({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 120 16" className={`h-4 w-28 text-[var(--marca)] ${className}`} aria-hidden>
+      <path
+        d="M4 8 C 24 2, 36 14, 52 8 M116 8 C 96 2, 84 14, 68 8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <circle cx="60" cy="8" r="3.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Membrete de la hoja: logo, nombre, la mesa y lo que se puede hacer. */
+function Membrete({
   tienda,
   pase,
   puedePedir,
@@ -430,7 +488,6 @@ function Cabecera({
   productos: number;
   categorias: number;
 }) {
-  const artesanal = sitioDe(tienda).estilo === "artesanal";
   const [titulo, texto] = pase
     ? puedePedir
       ? [pase.mesa.nombre, "Elige lo que se te antoje y envía tu pedido. Pagas al final, en caja."]
@@ -440,90 +497,55 @@ function Cabecera({
       : ["Nuestra carta", "Para pedir desde tu mesa, escanea el código QR que está sobre ella."];
 
   return (
-    <header className="relative">
-      <div className="relative h-[210px] overflow-hidden sm:h-[260px] lg:h-[300px]">
-        {tienda.tienePortada ? (
-          <motion.img
-            src={urlImagenTienda(tienda.slug, "portada", tienda.version)}
-            alt=""
-            initial={{ scale: 1.12 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 1.4, ease: SALIDA }}
-            className="absolute inset-0 size-full object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--marca-media),var(--marca-suave)_55%,var(--fondo-2))]">
-            <Chispas />
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/0 to-black/10" />
-        <div className="absolute inset-x-0 top-0 mx-auto flex max-w-[1320px] items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-          <a
-            href={`/${tienda.slug}/`}
-            aria-label={`Ir a ${tienda.nombre}`}
-            className="grid size-11 place-items-center rounded-full bg-white/85 text-[#2b1d17] shadow-lg backdrop-blur transition active:scale-95"
-          >
-            <ChevronLeft className="size-5" />
-          </a>
-        </div>
-        {artesanal && <Blonda className="absolute -bottom-px left-0" />}
+    <motion.header
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.7, delay: 0.1, ease: SALIDA }}
+      className="relative text-center"
+    >
+      <LogoTienda
+        tienda={tienda}
+        className="relative mx-auto -mt-11 size-[80px] rounded-full text-[32px] shadow-[0_12px_28px_-12px_rgb(43_29_23/0.5)] ring-[5px] ring-white lg:-mt-14 lg:size-[96px]"
+      />
+      <p className="mt-3 text-[14px] font-medium text-[var(--suave)]">{tienda.nombre}</p>
+      <h1 className="tienda-titulo mt-1 text-[clamp(36px,9vw,62px)] leading-[1.02] text-balance">{titulo}</h1>
+      <Ramitas className="mx-auto mt-3" />
+      {pase && (
+        <p className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--marca-oscura)]">
+          <MapPin className="size-4" /> {pase.mesa.sucursal}
+        </p>
+      )}
+      <p className="mx-auto mt-2 max-w-[44ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
+
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] text-[var(--suave)]">
+        <span>
+          <b className="cifra font-semibold text-[var(--tinta)]">{productos}</b>{" "}
+          {productos === 1 ? "producto" : "productos"}
+        </span>
+        <span className="text-[var(--marca-media)]" aria-hidden>
+          ✦
+        </span>
+        <span>
+          <b className="cifra font-semibold text-[var(--tinta)]">{categorias}</b>{" "}
+          {categorias === 1 ? "categoría" : "categorías"}
+        </span>
+        <span className="text-[var(--marca-media)]" aria-hidden>
+          ✦
+        </span>
+        {pase && puedePedir ? <RelojMesa restante={restante} compacto /> : <span>Pagas en caja</span>}
       </div>
 
-      <div className="relative mx-auto -mt-16 max-w-[1320px] px-4 sm:px-6 lg:-mt-24 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1, ease: SALIDA }}
-          className="sombra-tienda-alta relative rounded-[var(--r-lg)] bg-white px-5 pt-12 pb-5 sm:px-7 lg:flex lg:items-end lg:gap-10 lg:px-10 lg:pt-14 lg:pb-8"
-        >
-          <div className="min-w-0 flex-1">
-            <LogoTienda
-              tienda={tienda}
-              className="absolute -top-9 left-5 size-[72px] rounded-full text-[30px] shadow-lg ring-4 ring-white sm:left-7"
-            />
-            <p className="text-[14px] font-medium text-[var(--suave)]">{tienda.nombre}</p>
-            <h1 className="tienda-titulo mt-1 text-[clamp(30px,7vw,44px)] leading-[1.02]">{titulo}</h1>
-            {pase && (
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--marca-suave)] px-3 py-1 text-[13px] font-semibold text-[var(--marca-oscura)]">
-                <MapPin className="size-3.5" /> {pase.mesa.sucursal}
-              </p>
-            )}
-            <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
-            {!pase && (
-              <div className="mt-4 flex items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
-                  <ScanLine className="size-5" />
-                </span>
-                <p className="text-[13.5px] leading-snug text-[var(--suave)]">
-                  Estás viendo la carta. El QR de la mesa te da 15 minutos para enviar tu pedido.
-                </p>
-              </div>
-            )}
-          </div>
-          <dl className="mt-5 grid grid-cols-3 border-t border-dashed border-black/10 pt-4 lg:mt-0 lg:w-[380px] lg:shrink-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
-            {[
-              [String(productos), productos === 1 ? "producto" : "productos"],
-              [String(categorias), categorias === 1 ? "categoría" : "categorías"],
-              pase && puedePedir ? [null, "para pedir"] : ["Caja", "pagas al final"],
-            ].map(([valor, texto], i) => (
-              <div key={texto} className={i > 0 ? "border-l border-black/5 pl-4" : ""}>
-                <dt className="sr-only">{texto}</dt>
-                <dd>
-                  {valor === null ? (
-                    <RelojMesa restante={restante} compacto />
-                  ) : (
-                    <span className="tienda-titulo block text-[26px] leading-none lg:text-[32px]">
-                      {valor}
-                    </span>
-                  )}
-                  <span className="mt-1.5 block text-[12.5px] text-[var(--suave)]">{texto}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </motion.div>
-      </div>
-    </header>
+      {!pase && (
+        <div className="mx-auto mt-5 flex max-w-[420px] items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3 text-left">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
+            <ScanLine className="size-5" />
+          </span>
+          <p className="text-[13.5px] leading-snug text-[var(--suave)]">
+            El QR de la mesa te da 15 minutos para enviar tu pedido desde aquí.
+          </p>
+        </div>
+      )}
+    </motion.header>
   );
 }
 
@@ -598,7 +620,7 @@ function BarraCategorias({
       <div className="mt-6">{children}</div>
       <div
         ref={barra}
-        className={`sticky top-0 z-30 -mx-4 mt-4 px-4 py-2.5 transition-[background-color,box-shadow] duration-300 sm:-mx-6 sm:px-6 ${pegada ? "bg-[var(--fondo)]/88 shadow-[0_10px_24px_-18px_rgb(43_29_23/0.45)] backdrop-blur-xl" : ""}`}
+        className={`sticky top-0 z-30 -mx-4 mt-4 px-4 py-2.5 transition-[background-color,box-shadow] duration-300 sm:-mx-8 sm:px-8 ${pegada ? "bg-white/90 shadow-[0_10px_24px_-18px_rgb(43_29_23/0.45)] backdrop-blur-xl" : ""}`}
       >
         <AnimatePresence initial={false}>
           {pegada && (
@@ -619,7 +641,7 @@ function BarraCategorias({
         </AnimatePresence>
         {secciones.length > 1 && (
           <nav aria-label="Categorías">
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
               {secciones.map((s) => (
                 <a
                   key={s.id}
@@ -637,7 +659,7 @@ function BarraCategorias({
                       transition={{ type: "spring", bounce: 0.18, duration: 0.4 }}
                     />
                   ) : (
-                    <span className="absolute inset-0 rounded-full bg-white shadow-[0_4px_12px_-8px_rgb(43_29_23/0.4)] ring-1 ring-black/[0.04]" />
+                    <span className="absolute inset-0 rounded-full bg-[var(--fondo)] ring-1 ring-black/[0.05]" />
                   )}
                   <span className={`relative ${activa === s.id ? "text-white" : "text-[var(--suave)]"}`}>
                     {s.nombre}
@@ -704,50 +726,46 @@ function IndiceCarta({
   );
 }
 
-/** Título de categoría con una blonda que se dibuja al llegar. */
-function EncabezadoSeccion({
-  nombre,
-  cantidad,
-  indice,
-}: {
-  nombre: string;
-  cantidad: number;
-  indice: number;
-}) {
+/** Título de categoría, como en una carta impresa: centrado, entre dos trazos. */
+function EncabezadoSeccion({ nombre, cantidad }: { nombre: string; cantidad: number }) {
   const reducir = useReducedMotion();
-  return (
-    <div className="flex items-end gap-4">
-      <motion.h2
-        initial={reducir ? false : { opacity: 0, x: -14 }}
-        whileInView={{ opacity: 1, x: 0 }}
+  const trazo = (lado: "izq" | "der") => (
+    <svg viewBox="0 0 120 12" className="h-3 min-w-0 flex-1 text-[var(--marca-media)]" aria-hidden>
+      <motion.path
+        d={
+          lado === "izq"
+            ? "M120 6 C 96 0, 84 12, 60 6 S 20 0, 0 6"
+            : "M0 6 C 24 0, 36 12, 60 6 S 100 0, 120 6"
+        }
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        initial={reducir ? false : { pathLength: 0 }}
+        whileInView={{ pathLength: 1 }}
         viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: 0.6, ease: SALIDA }}
-        className="tienda-titulo shrink-0 text-[28px] leading-none sm:text-[34px]"
-      >
-        {nombre}
-      </motion.h2>
-      <svg
-        viewBox="0 0 200 12"
-        preserveAspectRatio="none"
-        className="mb-1.5 h-3 min-w-0 flex-1 text-[var(--marca-media)]"
-        aria-hidden
-      >
-        <motion.path
-          d={`M0 6 ${Array.from({ length: 20 }, (_, i) => `q 5 ${i % 2 === indice % 2 ? -6 : 6} 10 0`).join(" ")}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-          initial={reducir ? false : { pathLength: 0 }}
-          whileInView={{ pathLength: 1 }}
+        transition={{ duration: 1, ease: SALIDA, delay: 0.15 }}
+      />
+    </svg>
+  );
+  return (
+    <div className="text-center">
+      <div className="flex items-center gap-4">
+        {trazo("izq")}
+        <motion.h2
+          initial={reducir ? false : { opacity: 0, y: 10 }}
+          whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-60px" }}
-          transition={{ duration: 1.1, ease: SALIDA, delay: 0.15 }}
-        />
-      </svg>
-      <span className="mb-0.5 shrink-0 text-[13.5px] text-[var(--suave)]">
+          transition={{ duration: 0.6, ease: SALIDA }}
+          className="tienda-titulo shrink-0 text-[28px] leading-none sm:text-[34px]"
+        >
+          {nombre}
+        </motion.h2>
+        {trazo("der")}
+      </div>
+      <p className="mt-2 text-[13px] text-[var(--suave)]">
         {cantidad} {cantidad === 1 ? "opción" : "opciones"}
-      </span>
+      </p>
     </div>
   );
 }
@@ -908,80 +926,80 @@ function Agregar({ producto, puedePedir, disponible, cantidad, alAgregar, alCamb
   );
 }
 
+/** Un renglón de la carta: foto, nombre con puntos hasta el precio, descripción y agregar. */
 function TarjetaProducto(props: PropsProducto & { indice: number }) {
   const { slug, producto, puedePedir, disponible, cantidad, alAbrir, indice } = props;
   const reducir = useReducedMotion();
   const agotado = puedePedir && disponible <= 0;
   const pocos = puedePedir && disponible > 0 && disponible <= 3;
+  const fotosExtra = producto.galeria?.length ?? 0;
 
   return (
     <motion.li
-      initial={reducir ? false : { opacity: 0, y: 26 }}
+      initial={reducir ? false : { opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.6, ease: SALIDA, delay: (indice % 4) * 0.06 }}
-      className={`sombra-tienda group/tarjeta relative flex flex-col rounded-[var(--r-lg)] bg-white p-1.5 transition-shadow duration-300 hover:shadow-[0_22px_44px_-26px_rgb(43_29_23/0.5)] lg:flex-row lg:gap-1 lg:p-2 ${cantidad > 0 ? "ring-2 ring-[var(--marca-media)]" : ""}`}
+      viewport={{ once: true, margin: "-30px" }}
+      transition={{ duration: 0.55, ease: SALIDA, delay: (indice % 3) * 0.05 }}
+      className="border-b border-dashed border-black/10 last:border-0"
     >
-      <button
-        type="button"
-        onClick={alAbrir}
-        aria-label={`Ver ${producto.nombre}`}
-        className="relative block aspect-square shrink-0 overflow-hidden rounded-[calc(var(--r-lg)-6px)] lg:w-[150px]"
-      >
-        <FotoCarta
-          slug={slug}
-          producto={producto}
-          className={`size-full transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/tarjeta:scale-[1.07] ${agotado ? "opacity-55 grayscale" : ""}`}
-        />
-        {producto.tieneModelo && (
-          <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-bold shadow-sm backdrop-blur">
-            3D
-          </span>
-        )}
-        {agotado && (
-          <span className="absolute inset-x-2 bottom-2 rounded-full bg-white/90 py-1 text-center text-[12px] font-semibold text-[var(--suave)] backdrop-blur">
-            Agotado por hoy
-          </span>
-        )}
-        <AnimatePresence>
-          {cantidad > 0 && (
-            <motion.span
-              initial={{ scale: 0, rotate: -20 }}
-              animate={{ scale: 1, rotate: 0 }}
-              exit={{ scale: 0 }}
-              transition={{ type: "spring", bounce: 0.5, duration: 0.45 }}
-              className="boton-marca cifra absolute top-2 right-2 grid size-7 place-items-center rounded-full text-[12.5px] font-bold"
-            >
-              {cantidad}
-            </motion.span>
+      <div className="flex gap-3.5 py-4 sm:gap-5 sm:py-5">
+        <button
+          type="button"
+          onClick={alAbrir}
+          aria-label={`Ver ${producto.nombre}`}
+          className="group relative size-[92px] shrink-0 overflow-hidden rounded-[var(--r-md)] shadow-[0_10px_22px_-14px_rgb(43_29_23/0.55)] ring-1 ring-black/5 sm:size-[112px]"
+        >
+          <FotoCarta
+            slug={slug}
+            producto={producto}
+            className={`size-full transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.08] ${agotado ? "opacity-55 grayscale" : ""}`}
+          />
+          {(producto.tieneModelo || fotosExtra > 0) && (
+            <span className="absolute bottom-1.5 left-1.5 rounded-full bg-white/90 px-1.5 py-0.5 text-[10.5px] font-bold shadow-sm backdrop-blur">
+              {producto.tieneModelo ? "3D" : `+${fotosExtra}`}
+            </span>
           )}
-        </AnimatePresence>
-      </button>
-      <div className="flex min-w-0 flex-1 flex-col px-2 pt-2.5 pb-1.5 lg:px-4 lg:pt-3 lg:pb-2">
-        <button type="button" onClick={alAbrir} className="text-left">
-          <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold lg:text-[17px]">
-            {producto.nombre}
-          </h3>
-          {producto.descripcion && (
-            <p className="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[var(--suave)] lg:text-[14px]">
-              {producto.descripcion}
-            </p>
-          )}
+          <AnimatePresence>
+            {cantidad > 0 && (
+              <motion.span
+                initial={{ scale: 0, rotate: -20 }}
+                animate={{ scale: 1, rotate: 0 }}
+                exit={{ scale: 0 }}
+                transition={{ type: "spring", bounce: 0.5, duration: 0.45 }}
+                className="boton-marca cifra absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full text-[12px] font-bold"
+              >
+                {cantidad}
+              </motion.span>
+            )}
+          </AnimatePresence>
         </button>
-        <div className="mt-auto pt-2.5">
-          {pocos && (
-            <p className="mb-1.5 text-[12px] font-semibold text-[#9c3a19]">
-              {disponible === 1 ? "¡Queda 1!" : `Quedan ${disponible}`}
-            </p>
-          )}
-          <div className="flex min-h-10 items-center justify-between gap-2">
-            <span className="leading-tight">
-              <span className="cifra block text-[16px] font-bold lg:text-[18px]">
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <button type="button" onClick={alAbrir} className="text-left">
+            <span className="flex items-baseline gap-2">
+              <span className="tienda-titulo text-[17px] leading-snug sm:text-[19px]">{producto.nombre}</span>
+              <span className="puntos-carta mb-1 h-2 min-w-4 flex-1 self-end" aria-hidden />
+              <span className="cifra shrink-0 text-[16px] font-bold text-[var(--marca-oscura)] sm:text-[17px]">
                 {formatoSoles(producto.precio)}
               </span>
-              <span className="hidden text-[12px] text-[var(--suave)] lg:block">
-                por {unidadCorta(producto.unidad, producto.unidadNombre)}
+            </span>
+            {producto.descripcion && (
+              <span className="mt-1 line-clamp-2 block text-[13.5px] leading-[1.5] text-[var(--suave)]">
+                {producto.descripcion}
               </span>
+            )}
+          </button>
+          <div className="mt-auto flex min-h-10 items-center justify-between gap-2 pt-2">
+            <span className="text-[12.5px] text-[var(--suave)]">
+              {agotado ? (
+                "Agotado por hoy"
+              ) : pocos ? (
+                <span className="font-semibold text-[#9c3a19]">
+                  {disponible === 1 ? "¡Queda 1!" : `Quedan ${disponible}`}
+                </span>
+              ) : (
+                `por ${unidadCorta(producto.unidad, producto.unidadNombre)}`
+              )}
             </span>
             <Agregar {...props} />
           </div>
@@ -1003,7 +1021,7 @@ function Recomendados({
       <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--suave)]">
         <Sparkles className="size-4 text-[var(--marca)]" /> Recomendados de la casa
       </h2>
-      <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
         {productos.map((p) => children(p))}
       </ul>
     </section>
@@ -1013,7 +1031,7 @@ function Recomendados({
 function TarjetaRecomendada(props: PropsProducto) {
   const { slug, producto, alAbrir } = props;
   return (
-    <li className="sombra-tienda w-[250px] shrink-0 snap-start rounded-[var(--r-lg)] bg-white p-1.5 sm:w-[290px]">
+    <li className="w-[250px] shrink-0 snap-start rounded-[var(--r-lg)] bg-[var(--fondo)] p-1.5 ring-1 ring-black/[0.04] sm:w-[290px]">
       <button
         type="button"
         onClick={alAbrir}
