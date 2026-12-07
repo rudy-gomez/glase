@@ -4,6 +4,27 @@ import type { Venta } from "../ventas/api";
 
 // ───────────────────────────── Público ─────────────────────────────
 
+/** Estilos del sitio: cambian letras, fondo, formas y adornos. */
+export type EstiloSitio = "clasico" | "moderno" | "artesanal";
+export type SeccionSitio = "favoritos" | "carta" | "ver3d" | "comoPedir" | "visitanos";
+
+/** Lo que cada pastelería personaliza de su sitio. */
+export interface SitioTienda {
+  estilo: EstiloSitio;
+  titular: string | null;
+  estrellaId: string | null;
+  destacados: string[];
+  secciones: Record<SeccionSitio, boolean>;
+}
+
+export const SITIO_POR_DEFECTO: SitioTienda = {
+  estilo: "clasico",
+  titular: null,
+  estrellaId: null,
+  destacados: [],
+  secciones: { favoritos: true, carta: true, ver3d: true, comoPedir: true, visitanos: true },
+};
+
 export interface TiendaVisible {
   slug: string;
   nombre: string;
@@ -13,6 +34,7 @@ export interface TiendaVisible {
   direccion: string | null;
   horario: string | null;
   instagram: string | null;
+  sitio: SitioTienda;
   tieneLogo: boolean;
   tienePortada: boolean;
   /** Cambia cada vez que se guarda la tienda: refresca el logo y la portada. */
@@ -97,6 +119,7 @@ export interface ConfigTienda {
   horario: string | null;
   instagram: string | null;
   publicada: boolean;
+  sitio: SitioTienda;
   tieneLogo: boolean;
   tienePortada: boolean;
   actualizadaEn: string | null;
@@ -104,7 +127,15 @@ export interface ConfigTienda {
 
 export type DatosTienda = Pick<
   ConfigTienda,
-  "slug" | "descripcion" | "colorMarca" | "whatsapp" | "direccion" | "horario" | "instagram" | "publicada"
+  | "slug"
+  | "descripcion"
+  | "colorMarca"
+  | "whatsapp"
+  | "direccion"
+  | "horario"
+  | "instagram"
+  | "publicada"
+  | "sitio"
 >;
 
 export interface Mesa {

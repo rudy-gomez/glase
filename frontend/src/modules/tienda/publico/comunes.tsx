@@ -7,7 +7,16 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { formatoSoles, unidadCorta } from "@/shared/formato";
 import { Isotipo } from "@/shared/ui/Logo";
 import { estiloPara } from "../../catalogo/FotoProducto";
-import { type Carta, type ProductoCarta, urlFotoCarta, urlImagenTienda, urlModeloCarta } from "../api";
+import {
+  type Carta,
+  type EstiloSitio,
+  type ProductoCarta,
+  SITIO_POR_DEFECTO,
+  type SitioTienda,
+  urlFotoCarta,
+  urlImagenTienda,
+  urlModeloCarta,
+} from "../api";
 import {
   abrirEnAndroid,
   abrirEnIphone,
@@ -17,22 +26,116 @@ import {
 
 export const Visor3D = dynamic(() => import("../Visor3D"), { ssr: false });
 
+export const SALIDA = [0.23, 1, 0.32, 1] as const;
+
 /**
- * Colores de la tienda a partir de su color de marca: el sitio se ve distinto
- * en cada pastelería sin que el dueño tenga que elegir más de un color.
+ * Los tres estilos que una pastelería puede elegir. Cambian el papel, la tinta,
+ * las letras de los títulos y las curvas; el color de marca lo pone cada una.
  */
-export function estiloMarca(color: string) {
+export const ESTILOS: Record<
+  EstiloSitio,
+  {
+    nombre: string;
+    descripcion: string;
+    fondo: string;
+    fondo2: string;
+    tinta: string;
+    suave: string;
+    titulo: string;
+    peso: number;
+    tracking: string;
+    radios: [string, string, string];
+  }
+> = {
+  clasico: {
+    nombre: "Clásico",
+    descripcion: "Letras con serifa y crema suave. Elegante y cálido.",
+    fondo: "#fffcf7",
+    fondo2: "#f6eee4",
+    tinta: "#2b1d17",
+    suave: "#6f5f56",
+    titulo: 'Georgia, "Times New Roman", serif',
+    peso: 600,
+    tracking: "-0.035em",
+    radios: ["40px", "28px", "20px"],
+  },
+  moderno: {
+    nombre: "Moderno",
+    descripcion: "Letras rectas y fondo claro. Limpio y directo.",
+    fondo: "#fafaf9",
+    fondo2: "#efefec",
+    tinta: "#17171a",
+    suave: "#5f5f66",
+    titulo: '"Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif',
+    peso: 700,
+    tracking: "-0.05em",
+    radios: ["28px", "20px", "14px"],
+  },
+  artesanal: {
+    nombre: "Artesanal",
+    descripcion: "Papel con trama y bordes de blonda. De casa, hecho a mano.",
+    fondo: "#fbf3e7",
+    fondo2: "#f2e3cd",
+    tinta: "#3b2417",
+    suave: "#7b5d49",
+    titulo: '"Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", serif',
+    peso: 700,
+    tracking: "-0.02em",
+    radios: ["36px", "26px", "18px"],
+  },
+};
+
+export const sitioDe = (tienda: Carta["tienda"]): SitioTienda => tienda.sitio ?? SITIO_POR_DEFECTO;
+
+/** Variables CSS de la tienda: su estilo y los tonos que salen de su color de marca. */
+export function estiloTienda(color: string, estilo: EstiloSitio): CSSProperties {
+  const e = ESTILOS[estilo];
   return {
     "--marca": color,
-    "--marca-suave": `color-mix(in oklab, ${color} 11%, #fffcf7)`,
-    "--marca-media": `color-mix(in oklab, ${color} 28%, #fffcf7)`,
-    "--marca-oscura": `color-mix(in oklab, ${color} 72%, #1a0f0a)`,
+    "--marca-suave": `color-mix(in oklab, ${color} 10%, ${e.fondo})`,
+    "--marca-media": `color-mix(in oklab, ${color} 26%, ${e.fondo})`,
+    "--marca-oscura": `color-mix(in oklab, ${color} 70%, #1a0f0a)`,
+    "--fondo": e.fondo,
+    "--fondo-2": e.fondo2,
+    "--tinta": e.tinta,
+    "--suave": e.suave,
+    "--titulo": e.titulo,
+    "--peso-titulo": e.peso,
+    "--tracking-titulo": e.tracking,
+    "--r-xl": e.radios[0],
+    "--r-lg": e.radios[1],
+    "--r-md": e.radios[2],
   } as CSSProperties;
 }
 
-/** Productos con foto, los de mayor precio primero: suelen ser las tortas y postres que lucen la vitrina. */
+/** Props del contenedor raíz de una página de la tienda. */
+export function raizTienda(tienda: Carta["tienda"]) {
+  const sitio = sitioDe(tienda);
+  return {
+    "data-estilo": sitio.estilo,
+    style: estiloTienda(tienda.colorMarca, sitio.estilo),
+  };
+}
+
+/** Productos con foto, los de mayor precio primero: suelen ser las tortas que lucen la vitrina. */
 export const conFoto = (productos: ProductoCarta[]) =>
   productos.filter((p) => p.tieneFoto).sort((a, b) => b.precio - a.precio);
+
+/** Producto de la portada: el que eligió la tienda o el más vistoso. */
+export function elegirEstrella(carta: Carta): ProductoCarta | null {
+  const { estrellaId } = sitioDe(carta.tienda);
+  return (
+    carta.productos.find((p) => p.id === estrellaId) ?? conFoto(carta.productos)[0] ?? carta.productos[0] ?? null
+  );
+}
+
+/** Favoritos: los que eligió la tienda, en su orden; si no eligió, los más vistosos. */
+export function elegirDestacados(carta: Carta, cuantos = 8): ProductoCarta[] {
+  const { destacados } = sitioDe(carta.tienda);
+  const porId = new Map(carta.productos.map((p) => [p.id, p]));
+  const elegidos = destacados.map((id) => porId.get(id)).filter((p): p is ProductoCarta => Boolean(p));
+  return (elegidos.length > 0 ? elegidos : conFoto(carta.productos)).slice(0, cuantos);
+}
 
 // ───────────────────────────── Piezas ─────────────────────────────
 
@@ -49,9 +152,7 @@ export function LogoTienda({ tienda, className }: { tienda: Carta["tienda"]; cla
           className="size-full object-cover"
         />
       ) : (
-        <span className="font-display text-[1.4em] font-semibold text-[var(--marca)]">
-          {tienda.nombre.charAt(0)}
-        </span>
+        <span className="tienda-titulo text-[1.4em] text-[var(--marca)]">{tienda.nombre.charAt(0)}</span>
       )}
     </span>
   );
@@ -93,6 +194,60 @@ export function FotoCarta({
   );
 }
 
+/**
+ * Chispas de colores, como las de una torta de cumpleaños. Adornan sin tapar:
+ * caen una sola vez al cargar y luego se quedan quietas.
+ */
+const CHISPAS = [
+  { x: 6, y: 14, r: 28, c: 0 },
+  { x: 18, y: 72, r: -36, c: 1 },
+  { x: 32, y: 8, r: 64, c: 2 },
+  { x: 48, y: 90, r: 12, c: 0 },
+  { x: 62, y: 4, r: -20, c: 1 },
+  { x: 78, y: 82, r: 48, c: 2 },
+  { x: 92, y: 26, r: -58, c: 0 },
+  { x: 88, y: 60, r: 20, c: 1 },
+  { x: 4, y: 46, r: 80, c: 2 },
+  { x: 70, y: 40, r: -10, c: 0 },
+];
+const TONOS_CHISPA = ["var(--marca)", "var(--marca-media)", "#f2b84b"];
+
+export function Chispas({ className = "", densidad = 10 }: { className?: string; densidad?: number }) {
+  return (
+    <div className={`pointer-events-none absolute inset-0 ${className}`} aria-hidden>
+      {CHISPAS.slice(0, densidad).map((c, i) => (
+        <motion.span
+          key={i}
+          className="absolute h-[5px] w-[15px] rounded-full"
+          style={{ left: `${c.x}%`, top: `${c.y}%`, background: TONOS_CHISPA[c.c] }}
+          initial={{ opacity: 0, y: -18, rotate: c.r - 40 }}
+          animate={{ opacity: 0.85, y: 0, rotate: c.r }}
+          transition={{ type: "spring", bounce: 0.45, duration: 0.9, delay: 0.3 + i * 0.05 }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Borde de blonda (estilo artesanal): semicírculos como el papel de las tortas. */
+export function Blonda({ className = "", color = "var(--fondo)" }: { className?: string; color?: string }) {
+  return (
+    <svg
+      className={`pointer-events-none block h-4 w-full ${className}`}
+      preserveAspectRatio="none"
+      viewBox="0 0 120 8"
+      aria-hidden
+    >
+      <defs>
+        <pattern id="blonda" width="8" height="8" patternUnits="userSpaceOnUse">
+          <circle cx="4" cy="8" r="4" fill={color} />
+        </pattern>
+      </defs>
+      <rect width="120" height="8" fill="url(#blonda)" />
+    </svg>
+  );
+}
+
 export function Cantidad({
   cantidad,
   maximo,
@@ -106,12 +261,12 @@ export function Cantidad({
 }) {
   const boton = `grid place-items-center rounded-full transition active:scale-90 disabled:opacity-35 ${compacto ? "size-8" : "size-11"}`;
   return (
-    <div className="flex items-center gap-1 rounded-full bg-[var(--marca-suave)] p-0.5">
+    <div className="flex items-center gap-1 rounded-full bg-white p-0.5 shadow-[0_6px_16px_-8px_rgb(43_29_23/0.35)] ring-1 ring-black/5">
       <button
         type="button"
         onClick={() => alCambiar(-1)}
         aria-label="Quitar uno"
-        className={`${boton} bg-white`}
+        className={`${boton} bg-[var(--marca-suave)] text-[var(--marca-oscura)]`}
       >
         <Minus className="size-4" />
       </button>
@@ -120,7 +275,7 @@ export function Cantidad({
         initial={{ scale: 0.6, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", bounce: 0.5, duration: 0.35 }}
-        className={`cifra text-center font-bold ${compacto ? "w-5 text-sm" : "w-8 text-lg"}`}
+        className={`cifra text-center font-bold text-[var(--tinta)] ${compacto ? "w-5 text-sm" : "w-8 text-lg"}`}
       >
         {cantidad}
       </motion.span>
@@ -129,7 +284,7 @@ export function Cantidad({
         onClick={() => alCambiar(1)}
         disabled={cantidad >= maximo}
         aria-label="Agregar uno"
-        className={`${boton} bg-[var(--marca)] text-white`}
+        className={`${boton} boton-marca`}
       >
         <Plus className="size-4" />
       </button>
@@ -168,7 +323,7 @@ export function Hoja({
       {abierta && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
           <motion.div
-            className="absolute inset-0 bg-[#1a0f0a]/50 backdrop-blur-[3px]"
+            className="absolute inset-0 bg-[#1a0f0a]/45 backdrop-blur-[4px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -182,7 +337,7 @@ export function Hoja({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0.6 }}
             transition={{ type: "spring", bounce: 0.12, duration: 0.45 }}
-            className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] bg-[#fffcf7] sm:max-w-[560px] sm:rounded-[30px]"
+            className="sombra-tienda-alta relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] bg-[var(--fondo)] text-[var(--tinta)] sm:max-w-[560px] sm:rounded-[30px]"
           >
             <span className="absolute top-2 left-1/2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-black/15 sm:hidden" />
             {children}
@@ -237,18 +392,27 @@ export function DetalleProducto({
                 <Visor3D url={urlModeloCarta(slug, visible.id)} />
               </div>
             ) : (
-              <FotoCarta slug={slug} producto={visible} className="absolute inset-0 size-full" />
+              <motion.div
+                key={visible.id}
+                initial={{ scale: 1.08 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 0.9, ease: SALIDA }}
+                className="absolute inset-0"
+              >
+                <FotoCarta slug={slug} producto={visible} className="size-full" />
+              </motion.div>
             )}
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 to-transparent" />
             <button
               type="button"
               onClick={alCerrar}
               aria-label="Cerrar"
-              className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-[#2b1d17] shadow backdrop-blur"
+              className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-[#2b1d17] shadow-lg backdrop-blur"
             >
               <X className="size-5" />
             </button>
             {visible.tieneModelo && (
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-white/90 p-1 shadow backdrop-blur">
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 rounded-full bg-white/90 p-1 shadow-lg backdrop-blur">
                 {[
                   { valor: false, texto: "Foto" },
                   { valor: true, texto: "3D" },
@@ -263,7 +427,7 @@ export function DetalleProducto({
                     {en3d === opcion.valor && (
                       <motion.span
                         layoutId="foto-o-3d"
-                        className="absolute inset-0 rounded-full bg-[var(--marca)]"
+                        className="boton-marca absolute inset-0 rounded-full"
                         transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
                       />
                     )}
@@ -276,19 +440,19 @@ export function DetalleProducto({
             )}
           </div>
 
-          <div className="overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
+          <div className="overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-7">
             <p className="text-[13px] font-semibold text-[var(--marca)]">{visible.categoria.nombre}</p>
-            <h2 className="mt-0.5 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] text-[#2b1d17]">
-              {visible.nombre}
-            </h2>
-            <p className="cifra mt-1 text-xl font-bold text-[#2b1d17]">
-              {formatoSoles(visible.precio)}
-              <span className="ml-1 text-sm font-normal text-[#7a6a60]">
-                / {unidadCorta(visible.unidad, visible.unidadNombre)}
-              </span>
-            </p>
+            <div className="mt-1 flex items-start justify-between gap-4">
+              <h2 className="tienda-titulo text-[28px] leading-[1.08]">{visible.nombre}</h2>
+              <p className="cifra shrink-0 pt-1 text-[20px] font-bold">
+                {formatoSoles(visible.precio)}
+                <span className="block text-right text-[12px] font-medium text-[var(--suave)]">
+                  por {unidadCorta(visible.unidad, visible.unidadNombre)}
+                </span>
+              </p>
+            </div>
             {visible.descripcion && (
-              <p className="mt-3 text-[15px] leading-6 text-[#5c4b42]">{visible.descripcion}</p>
+              <p className="mt-3 text-[15.5px] leading-[1.6] text-[var(--suave)]">{visible.descripcion}</p>
             )}
 
             {visible.tieneModelo && soporte && (
@@ -296,14 +460,14 @@ export function DetalleProducto({
                 type="button"
                 onClick={verEnMesa}
                 disabled={abriendoRA}
-                className="mt-5 flex w-full items-center gap-3 rounded-2xl bg-[#2b1d17] p-3 pr-4 text-left text-white transition active:scale-[0.99] disabled:opacity-70"
+                className="sombra-tienda mt-5 flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-4 text-left transition active:scale-[0.99] disabled:opacity-70"
               >
-                <span className="grid size-11 place-items-center rounded-xl bg-white/10">
+                <span className="grid size-11 place-items-center rounded-xl bg-[var(--marca-suave)] text-[var(--marca)]">
                   <Box className="size-5" />
                 </span>
                 <span className="flex-1">
                   <span className="block font-semibold">{abriendoRA ? "Preparando…" : "Ver en tu mesa"}</span>
-                  <span className="block text-[13px] text-white/70">
+                  <span className="block text-[13px] text-[var(--suave)]">
                     Apunta la cámara y míralo en tamaño real
                   </span>
                 </span>
@@ -311,12 +475,12 @@ export function DetalleProducto({
             )}
 
             {pedir && (
-              <div className="mt-5 flex items-center justify-between gap-3 border-t border-black/5 pt-4">
+              <div className="mt-6 flex items-center justify-between gap-3 border-t border-black/5 pt-4">
                 {pedir.disponible <= 0 ? (
-                  <p className="text-sm font-semibold text-[#7a6a60]">Agotado por hoy</p>
+                  <p className="text-sm font-semibold text-[var(--suave)]">Agotado por hoy</p>
                 ) : pedir.cantidad > 0 ? (
                   <>
-                    <span className="text-sm text-[#5c4b42]">En tu pedido</span>
+                    <span className="text-sm font-medium text-[var(--suave)]">En tu pedido</span>
                     <Cantidad
                       cantidad={pedir.cantidad}
                       maximo={pedir.disponible}
@@ -327,9 +491,9 @@ export function DetalleProducto({
                   <button
                     type="button"
                     onClick={() => pedir.alCambiar(1)}
-                    className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--marca)] font-semibold text-white active:scale-[0.99]"
+                    className="boton-marca flex h-13 w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[16px] font-semibold active:scale-[0.99]"
                   >
-                    <Plus className="size-5" /> Agregar al pedido
+                    <Plus className="size-5" /> Agregar al pedido · {formatoSoles(visible.precio)}
                   </button>
                 )}
               </div>

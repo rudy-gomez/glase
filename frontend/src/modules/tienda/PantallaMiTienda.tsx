@@ -7,9 +7,18 @@ import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
 import { Campo, Interruptor } from "@/shared/ui/Campos";
 import { Encabezado, EstadoVacio, Esqueleto, Pestanas, Seccion } from "@/shared/ui/Elementos";
-import { type ConfigTienda, type DatosTienda, tiendaApi, urlImagenAdmin, urlTienda } from "./api";
+import {
+  type ConfigTienda,
+  type DatosTienda,
+  SITIO_POR_DEFECTO,
+  tiendaApi,
+  urlImagenAdmin,
+  urlTienda,
+} from "./api";
 import { comprimirImagen } from "./comprimirImagen";
 import { MesasQr } from "./MesasQr";
+import { PersonalizarSitio } from "./PersonalizarSitio";
+import { ESTILOS, estiloTienda } from "./publico/comunes";
 import { useModuloTienda } from "./useModuloTienda";
 
 type Vista = "tienda" | "mesas";
@@ -97,6 +106,7 @@ const aDatos = (c: ConfigTienda): DatosTienda => ({
   horario: c.horario,
   instagram: c.instagram,
   publicada: c.publicada,
+  sitio: c.sitio ?? SITIO_POR_DEFECTO,
 });
 
 function ConfiguracionTienda({
@@ -255,6 +265,13 @@ function ConfiguracionTienda({
           </div>
         </Seccion>
 
+        <PersonalizarSitio
+          sitio={datos.sitio}
+          color={datos.colorMarca}
+          nombre={config.nombre}
+          alCambiar={(sitio) => cambiar("sitio", sitio)}
+        />
+
         <Seccion titulo="Contacto y horario" descripcion="Todo es opcional: solo se muestra lo que llenes.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo
@@ -383,7 +400,8 @@ function SubirImagen({
 
 /** Así se verá la cabecera de la tienda en el celular del cliente. */
 function VistaPrevia({ config, datos }: { config: ConfigTienda; datos: DatosTienda }) {
-  const estilo = { "--marca": datos.colorMarca } as CSSProperties;
+  const estilo = estiloTienda(datos.colorMarca, datos.sitio.estilo) as CSSProperties;
+  const titular = datos.sitio.titular || config.nombre;
 
   return (
     <aside className="xl:sticky xl:top-6" style={estilo}>
@@ -391,8 +409,8 @@ function VistaPrevia({ config, datos }: { config: ConfigTienda; datos: DatosTien
         <Sparkles className="size-3.5" />
         Vista previa
       </p>
-      <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-[32px] bg-harina shadow-[0_30px_60px_-30px_rgb(60_30_20/0.45)] ring-8 ring-chocolate-900">
-        <div className="relative h-32 bg-[var(--marca)]">
+      <div className="tienda mx-auto w-full max-w-[340px] overflow-hidden rounded-[32px] shadow-[0_30px_60px_-30px_rgb(60_30_20/0.45)] ring-8 ring-chocolate-900">
+        <div className="relative h-32 bg-[var(--marca-media)]">
           {config.tienePortada && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -401,7 +419,7 @@ function VistaPrevia({ config, datos }: { config: ConfigTienda; datos: DatosTien
               className="absolute inset-0 size-full object-cover"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-harina" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[var(--fondo)]" />
         </div>
         <div className="relative -mt-10 px-4 pb-5">
           <div className="grid size-16 place-items-center overflow-hidden rounded-2xl bg-white shadow-md">
@@ -413,26 +431,25 @@ function VistaPrevia({ config, datos }: { config: ConfigTienda; datos: DatosTien
                 className="size-full object-cover"
               />
             ) : (
-              <span className="font-display text-2xl font-semibold text-[var(--marca)]">
-                {config.nombre.charAt(0)}
-              </span>
+              <span className="tienda-titulo text-2xl text-[var(--marca)]">{config.nombre.charAt(0)}</span>
             )}
           </div>
-          <h3 className="mt-3 font-display text-xl leading-tight font-semibold">{config.nombre}</h3>
+          <p className="mt-3 text-[11px] text-[var(--suave)]">{config.nombre}</p>
+          <h3 className="tienda-titulo text-[22px] leading-tight">{titular}</h3>
           {datos.descripcion && (
-            <p className="mt-1 line-clamp-3 text-[13px] text-chocolate-600">{datos.descripcion}</p>
+            <p className="mt-1 line-clamp-3 text-[13px] text-[var(--suave)]">{datos.descripcion}</p>
           )}
           <div className="mt-3 flex items-center gap-2 rounded-2xl bg-white p-2.5 shadow-sm">
-            <span className="grid size-8 place-items-center rounded-xl bg-[var(--marca)] text-white">
+            <span className="boton-marca grid size-8 place-items-center rounded-xl">
               <QrCode className="size-4" />
             </span>
             <span className="text-xs">
               <span className="block font-semibold">Mesa 1</span>
-              <span className="text-chocolate-500">Elige y envía tu pedido</span>
+              <span className="text-[var(--suave)]">Elige y envía tu pedido</span>
             </span>
           </div>
           <div className="mt-3 flex gap-1.5">
-            <span className="rounded-full bg-[var(--marca)] px-3 py-1 text-xs font-semibold text-white">
+            <span className="boton-marca rounded-full px-3 py-1 text-xs font-semibold">
               Todo
             </span>
             <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold ring-1 ring-chocolate-100">
@@ -445,7 +462,7 @@ function VistaPrevia({ config, datos }: { config: ConfigTienda; datos: DatosTien
         </div>
       </div>
       <p className="mt-3 text-center text-xs text-chocolate-500">
-        {datos.publicada ? "Publicada" : "Sin publicar"} ·{" "}
+        Estilo {ESTILOS[datos.sitio.estilo].nombre.toLowerCase()} · {datos.publicada ? "Publicada" : "Sin publicar"} ·{" "}
         {urlTienda(datos.slug || "tu-pasteleria").replace(/^https?:\/\//, "")}
       </p>
     </aside>

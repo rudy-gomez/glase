@@ -411,6 +411,71 @@
   }
 }
 
+/*
+ * Tienda pública (sitio y carta de mesa). Cada pastelería elige un estilo y un
+ * color; aquí solo viven las piezas que Tailwind no expresa bien.
+ */
+.tienda {
+  background: var(--fondo);
+  color: var(--tinta);
+}
+.tienda-titulo {
+  font-family: var(--titulo);
+  font-weight: var(--peso-titulo);
+  letter-spacing: var(--tracking-titulo);
+}
+/* Artesanal: papel con una trama muy suave. */
+.tienda[data-estilo="artesanal"] {
+  background-image: radial-gradient(rgb(120 80 40 / 0.05) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+/* Sombra en capas: suave de cerca y amplia de lejos, teñida con la tinta. */
+.sombra-tienda {
+  box-shadow:
+    0 1px 2px rgb(43 29 23 / 0.05),
+    0 6px 14px -6px rgb(43 29 23 / 0.1),
+    0 24px 48px -24px rgb(43 29 23 / 0.22);
+}
+.sombra-tienda-alta {
+  box-shadow:
+    0 2px 4px rgb(43 29 23 / 0.05),
+    0 12px 24px -10px rgb(43 29 23 / 0.16),
+    0 44px 80px -36px rgb(43 29 23 / 0.38);
+}
+/* Botón principal: color de marca con un brillo arriba, no un bloque plano. */
+.boton-marca {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--marca) 86%, white) 0%, var(--marca) 55%, var(--marca-oscura) 140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 10px 24px -12px color-mix(in oklab, var(--marca) 80%, black);
+  color: white;
+}
+/* Cinta de categorías que corre sola. */
+.cinta {
+  animation: cinta 38s linear infinite;
+}
+@keyframes cinta {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.sello-gira {
+  animation: sello-gira 22s linear infinite;
+}
+@keyframes sello-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Línea de puntos entre el nombre y el precio, como en una carta impresa. */
+.puntos-carta {
+  background-image: radial-gradient(currentColor 1px, transparent 1.3px);
+  background-size: 7px 4px;
+  background-repeat: repeat-x;
+  background-position: left center;
+  opacity: 0.35;
+}
+
 @media print {
   @page {
     size: A4;
