@@ -17,6 +17,7 @@ import {
   AnimatePresence,
   motion,
   type MotionValue,
+  useInView,
   useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
@@ -94,7 +95,11 @@ export function SitioTienda({ carta }: { carta: Carta }) {
         <Portada carta={carta} productos={bandeja} urlCarta={urlCarta} alAbrir={setDetalle} />
       )}
       {/* La portada con arco ya muestra la descripción: aquí no se repite. */}
-      <Manifiesto carta={carta} conDescripcion={sitio.portada !== "vitrina"} alAbrir={setDetalle} />
+      <Cajas
+        carta={carta}
+        descripcion={sitio.portada !== "vitrina" ? (tienda.descripcion?.trim() ?? null) : null}
+        urlCarta={urlCarta}
+      />
       {secciones.favoritos && favoritos.length >= 3 && (
         <Vitrina slug={tienda.slug} productos={favoritos} alAbrir={setDetalle} />
       )}
@@ -615,197 +620,197 @@ function PiezaBandeja({
   );
 }
 
-// ───────────────────────────── Manifiesto ─────────────────────────────
+// ───────────────────────────── Cajas por categoría ─────────────────────────────
 
-type Pieza = { palabra: string; foto: ProductoCarta | null };
-
-/**
- * Arma la frase de la casa con fotos entre las palabras: tras cada categoría,
- * un producto suyo; si es la descripción propia, tres fotos repartidas.
- */
-function piezasDe(carta: Carta, conDescripcion: boolean): Pieza[] {
-  const { tienda, categorias, productos } = carta;
-  const conProductos = categorias.filter((c) => productos.some((p) => p.categoria.id === c.id));
-  const descripcion = conDescripcion ? tienda.descripcion?.trim() : "";
-
-  if (descripcion) {
-    const palabras = descripcion.split(/\s+/).filter(Boolean);
-    const fotos = conFoto(elegirDestacados(carta, 8)).slice(0, 3);
-    const lugares = fotos.map((_, i) => Math.round(((i + 1) * palabras.length) / (fotos.length + 1)) - 1);
-    return palabras.map((palabra, i) => ({
-      palabra,
-      foto: fotos[lugares.indexOf(i)] ?? null,
-    }));
-  }
-
-  const elegidas = conProductos.slice(0, 3);
-  if (elegidas.length === 0) return [];
-  const piezas: Pieza[] = [];
-  elegidas.forEach((c, i) => {
-    const nombre = i === 0 ? c.nombre : c.nombre.toLowerCase();
-    const separador = i === elegidas.length - 1 ? "" : i === elegidas.length - 2 ? "" : ",";
-    const palabras = nombre.split(/\s+/);
-    palabras.forEach((palabra, k) =>
-      piezas.push({
-        palabra: k === palabras.length - 1 ? palabra + separador : palabra,
-        foto:
-          k === palabras.length - 1
-            ? (productos.find((p) => p.categoria.id === c.id && p.tieneFoto) ?? null)
-            : null,
-      }),
-    );
-    if (i === elegidas.length - 2) piezas.push({ palabra: "y", foto: null });
-  });
-  for (const palabra of `de ${tienda.nombre}. Mira, elige y antójate.`.split(" "))
-    piezas.push({ palabra, foto: null });
-  return piezas;
-}
+/** Colores de las cajas, en turno: cada una se distingue de la de al lado. */
+const TONOS_CAJA = [
+  { frente: "var(--marca)", interior: "var(--marca-oscura)" },
+  { frente: "var(--marca-oscura)", interior: "#2b1d17" },
+  { frente: "var(--marca-media)", interior: "var(--marca)" },
+];
 
 /**
- * La presentación de la casa: las palabras se encienden al bajar y entre
- * ellas aparecen las fotos, que abren su producto. Debajo, dos cintas con los
- * nombres de la carta se cruzan y corren con el scroll.
+ * Cada categoría es una caja de pastelería con su cinta. Al aparecer se le
+ * levanta la tapa y salen en abanico las fotos de sus productos; al pasar el
+ * mouse se abre un poco más. Tocarla lleva a esa parte de la carta.
  */
-function Manifiesto({
+function Cajas({
   carta,
-  conDescripcion,
-  alAbrir,
+  descripcion,
+  urlCarta,
 }: {
   carta: Carta;
-  conDescripcion: boolean;
-  alAbrir: (p: ProductoCarta) => void;
+  descripcion: string | null;
+  urlCarta: string;
 }) {
-  const piezas = useMemo(() => piezasDe(carta, conDescripcion), [carta, conDescripcion]);
-  const zona = useRef<HTMLDivElement>(null);
-  const seccion = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: zona, offset: ["start 0.85", "end 0.45"] });
-  const { scrollYProgress: paso } = useScroll({ target: seccion, offset: ["start end", "end start"] });
-  const reducir = useReducedMotion();
-  const ida = useTransform(paso, [0, 1], ["0%", "-30%"]);
-  const vuelta = useTransform(paso, [0, 1], ["-30%", "0%"]);
-  const nombres = carta.productos.map((p) => p.nombre);
+  const { tienda, categorias, productos } = carta;
+  const cajas = categorias
+    .map((c) => {
+      const suyos = productos.filter((p) => p.categoria.id === c.id);
+      return {
+        ...c,
+        total: suyos.length,
+        fotos: [...conFoto(suyos), ...suyos.filter((p) => !p.tieneFoto)].slice(0, 3),
+      };
+    })
+    .filter((c) => c.total > 0)
+    .slice(0, 6);
 
-  if (piezas.length === 0) return null;
-  const n = piezas.length;
+  if (cajas.length === 0) return null;
 
   return (
-    <section ref={seccion} className="overflow-hidden pt-24 pb-10 sm:pt-32 sm:pb-16">
-      <div ref={zona} className={`${ANCHO} max-w-[1080px] text-center`}>
-        <p className="tienda-titulo text-[clamp(30px,4.6vw,64px)] leading-[1.22] text-balance">
-          {piezas.map((pieza, i) => (
-            <Fragment key={i}>
-              {i > 0 && " "}
-              <Palabra progreso={scrollYProgress} desde={i / n} hasta={(i + 1) / n} quieta={Boolean(reducir)}>
-                {pieza.palabra}
-              </Palabra>
-              {pieza.foto && (
-                <>
-                  {" "}
-                  <FotoEnFrase
-                    slug={carta.tienda.slug}
-                    producto={pieza.foto}
-                    progreso={scrollYProgress}
-                    desde={i / n}
-                    hasta={(i + 1.6) / n}
-                    quieta={Boolean(reducir)}
-                    giro={i % 2 === 0 ? -10 : 10}
-                    alAbrir={alAbrir}
-                  />
-                </>
-              )}
-            </Fragment>
-          ))}
+    <section className={`pt-20 pb-12 sm:pt-28 sm:pb-16 ${ANCHO}`}>
+      <div className="text-center">
+        <Titulo>¿Qué se te antoja?</Titulo>
+        <p className="mx-auto mt-3 max-w-[46ch] text-[17px] leading-relaxed text-[var(--suave)]">
+          {descripcion || "Cada caja guarda una parte de la carta. Ábrela y mira lo que hay dentro."}
         </p>
       </div>
-
-      {nombres.length >= 3 && (
-        <div className="relative mt-20 h-[200px] sm:mt-24 sm:h-[260px]" aria-hidden>
-          <Cinta
-            textos={nombres}
-            x={reducir ? undefined : vuelta}
-            className="top-1/2 -translate-y-1/2 rotate-[4deg] bg-[var(--marca-suave)] text-[var(--marca-oscura)]"
-          />
-          <Cinta
-            textos={nombres}
-            x={reducir ? undefined : ida}
-            className="top-1/2 -translate-y-1/2 -rotate-[4deg] boton-marca"
-          />
-        </div>
-      )}
+      <ul
+        className={`mx-auto mt-14 grid max-w-[1040px] grid-cols-2 gap-x-4 gap-y-12 sm:mt-20 sm:gap-x-10 sm:gap-y-16 ${cajas.length === 4 ? "md:grid-cols-4" : "md:grid-cols-3"}`}
+      >
+        {cajas.map((caja, i) => (
+          <li key={caja.id}>
+            <CajaPasteleria
+              slug={tienda.slug}
+              nombre={caja.nombre}
+              total={caja.total}
+              fotos={caja.fotos}
+              tono={TONOS_CAJA[i % TONOS_CAJA.length]}
+              href={`${urlCarta}#c-${caja.id}`}
+              retraso={(i % 3) * 0.14}
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-function Palabra({
-  progreso,
-  desde,
-  hasta,
-  quieta,
-  children,
-}: {
-  progreso: MotionValue<number>;
-  desde: number;
-  hasta: number;
-  quieta: boolean;
-  children: ReactNode;
-}) {
-  const opacity = useTransform(progreso, [desde, hasta], [0.16, 1]);
-  return <motion.span style={quieta ? undefined : { opacity }}>{children}</motion.span>;
-}
-
-/** Foto redonda dentro de la frase: brota girando cuando llega su palabra. */
-function FotoEnFrase({
+function CajaPasteleria({
   slug,
-  producto,
-  progreso,
-  desde,
-  hasta,
-  quieta,
-  giro,
-  alAbrir,
+  nombre,
+  total,
+  fotos,
+  tono,
+  href,
+  retraso,
 }: {
   slug: string;
-  producto: ProductoCarta;
-  progreso: MotionValue<number>;
-  desde: number;
-  hasta: number;
-  quieta: boolean;
-  giro: number;
-  alAbrir: (p: ProductoCarta) => void;
+  nombre: string;
+  total: number;
+  fotos: ProductoCarta[];
+  tono: { frente: string; interior: string };
+  href: string;
+  retraso: number;
 }) {
-  const scale = useTransform(progreso, [desde, hasta], [0, 1]);
-  const rotate = useTransform(progreso, [desde, hasta], [giro * 2, giro / 2]);
+  const ref = useRef<HTMLAnchorElement>(null);
+  const vista = useInView(ref, { once: true, margin: "-18% 0px" });
+  const reducir = useReducedMotion();
+  const [encima, setEncima] = useState(false);
+  const estado = reducir ? "abierta" : encima ? "mas" : vista ? "abierta" : "cerrada";
+  const resorte = {
+    type: "spring" as const,
+    stiffness: 170,
+    damping: 17,
+    delay: estado === "abierta" ? retraso : 0,
+  };
+  const abanico = fotos.length === 1 ? [0] : fotos.length === 2 ? [-0.6, 0.6] : [0, -1, 1];
+
   return (
-    <motion.button
-      type="button"
-      onClick={() => alAbrir(producto)}
-      aria-label={`Ver ${producto.nombre}`}
-      title={producto.nombre}
-      style={quieta ? { rotate: giro / 2 } : { scale, rotate }}
-      whileHover={{ rotate: 0, scale: 1.08 }}
-      className="relative inline-block h-[0.86em] w-[1.6em] translate-y-[0.1em] overflow-hidden rounded-full align-baseline shadow-[0_10px_24px_-12px_rgb(43_29_23/0.55)] ring-[3px] ring-white"
+    <a
+      ref={ref}
+      href={href}
+      onMouseEnter={() => setEncima(true)}
+      onMouseLeave={() => setEncima(false)}
+      onFocus={() => setEncima(true)}
+      onBlur={() => setEncima(false)}
+      aria-label={`${nombre}: ${total} ${total === 1 ? "producto" : "productos"}`}
+      className="group block rounded-[var(--r-lg)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--marca)]"
     >
-      <FotoCarta slug={slug} producto={producto} className="size-full" />
-    </motion.button>
+      <div className="relative mx-auto aspect-square w-full max-w-[290px]">
+        {/* Interior de la caja */}
+        <div
+          className="absolute inset-x-[7%] top-[50%] bottom-[2%] rounded-[12px]"
+          style={{ background: tono.interior }}
+        />
+
+        {/* Tapa: sale volando hacia atrás */}
+        <motion.div
+          initial={false}
+          animate={estado}
+          variants={{
+            cerrada: { y: "0%", x: "0%", rotate: 0 },
+            abierta: { y: "-190%", x: "0%", rotate: -5 },
+            mas: { y: "-225%", x: "0%", rotate: -8 },
+          }}
+          transition={resorte}
+          className="absolute inset-x-[1%] top-[44%] h-[13%] rounded-[10px] shadow-[0_10px_18px_-12px_rgb(43_29_23/0.6)]"
+          style={{ background: tono.frente }}
+        >
+          <span className="absolute inset-y-0 left-1/2 w-[11%] -translate-x-1/2 bg-[var(--fondo)]/90" />
+          <Lazo className="absolute -top-[62%] left-1/2 w-[34%] -translate-x-1/2" />
+        </motion.div>
+
+        {/* Fotos que salen en abanico; abajo se cortan en el fondo de la caja */}
+        <div className="absolute inset-0 [clip-path:inset(-60%_-60%_0_-60%)]">
+          {fotos.map((producto, k) => {
+            const f = abanico[k];
+            return (
+              <motion.div
+                key={producto.id}
+                initial={false}
+                animate={estado}
+                variants={{
+                  cerrada: { y: "95%", x: `${f * 8}%`, rotate: 0 },
+                  abierta: { y: "0%", x: `${f * 44}%`, rotate: f * 11 },
+                  mas: { y: "-8%", x: `${f * 58}%`, rotate: f * 16 },
+                }}
+                transition={{
+                  ...resorte,
+                  delay: estado === "abierta" ? retraso + 0.12 + k * 0.06 : k * 0.03,
+                }}
+                className="absolute top-[6%] left-[29%] aspect-[4/5] w-[42%] overflow-hidden rounded-[14px] bg-white shadow-[0_14px_26px_-14px_rgb(43_29_23/0.6)] ring-[3px] ring-white"
+                style={{ zIndex: f === 0 ? 3 : 1 }}
+              >
+                <FotoCarta slug={slug} producto={producto} className="size-full" />
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {/* Frente de la caja, con la cinta y la etiqueta */}
+        <div
+          className="absolute inset-x-[3%] top-[54%] bottom-0 overflow-hidden rounded-[14px] shadow-[0_24px_36px_-22px_rgb(43_29_23/0.65)]"
+          style={{ background: tono.frente }}
+        >
+          <span className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/0.13)_1.4px,transparent_1.8px)] [background-size:13px_13px]" />
+          <span className="absolute inset-y-0 left-1/2 w-[11%] -translate-x-1/2 bg-[var(--fondo)]/90" />
+          <span className="absolute inset-x-0 top-0 h-[18%] bg-gradient-to-b from-black/20 to-transparent" />
+        </div>
+        <div className="absolute inset-x-[14%] top-[64%] rounded-[12px] bg-white px-2 py-2 text-center shadow-[0_10px_20px_-12px_rgb(43_29_23/0.55)] transition-transform duration-300 group-hover:-rotate-2 sm:py-2.5">
+          <span className="tienda-titulo block truncate text-[16px] leading-tight sm:text-[21px]">
+            {nombre}
+          </span>
+          <span className="mt-0.5 block text-[12px] text-[var(--suave)] sm:text-[13px]">
+            {total} {total === 1 ? "producto" : "productos"}
+          </span>
+        </div>
+      </div>
+    </a>
   );
 }
 
-/** Cinta de pastelería con los nombres de la carta, repetidos de punta a punta. */
-function Cinta({ textos, x, className }: { textos: string[]; x?: MotionValue<string>; className: string }) {
-  const tira = [...textos, ...textos, ...textos];
+/** Lazo de la cinta, encima de la tapa. */
+function Lazo({ className }: { className: string }) {
   return (
-    <div
-      className={`absolute -inset-x-[10%] py-3.5 shadow-[0_14px_30px_-18px_rgb(43_29_23/0.5)] sm:py-4.5 ${className}`}
-    >
-      <motion.div style={x ? { x } : undefined} className="flex w-max items-center gap-7 whitespace-nowrap">
-        {tira.map((texto, i) => (
-          <Fragment key={i}>
-            <span className="tienda-titulo text-[22px] leading-none sm:text-[30px]">{texto}</span>
-            <span className="text-[16px] opacity-60">✦</span>
-          </Fragment>
-        ))}
-      </motion.div>
-    </div>
+    <svg viewBox="0 0 60 30" className={className} aria-hidden>
+      <g fill="var(--fondo)" stroke="rgb(43 29 23 / 0.18)" strokeWidth="1">
+        <path d="M30 18 C 18 2, 2 4, 6 16 C 9 25, 22 22, 30 18 Z" />
+        <path d="M30 18 C 42 2, 58 4, 54 16 C 51 25, 38 22, 30 18 Z" />
+        <circle cx="30" cy="18" r="5" />
+      </g>
+    </svg>
   );
 }
 
