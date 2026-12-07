@@ -300,11 +300,14 @@ export function Hoja({
   alCerrar,
   children,
   etiqueta,
+  ancha = false,
 }: {
   abierta: boolean;
   alCerrar: () => void;
   children: ReactNode;
   etiqueta: string;
+  /** Ventana ancha en escritorio (ficha del producto en dos columnas). */
+  ancha?: boolean;
 }) {
   useEffect(() => {
     if (!abierta) return;
@@ -337,7 +340,7 @@ export function Hoja({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0.6 }}
             transition={{ type: "spring", bounce: 0.12, duration: 0.45 }}
-            className="sombra-tienda-alta relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] bg-[var(--fondo)] text-[var(--tinta)] sm:max-w-[560px] sm:rounded-[30px]"
+            className={`sombra-tienda-alta relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[30px] bg-[var(--fondo)] text-[var(--tinta)] sm:rounded-[30px] ${ancha ? "sm:max-w-[600px] lg:max-w-[960px]" : "sm:max-w-[560px]"}`}
           >
             <span className="absolute top-2 left-1/2 z-10 h-1 w-10 -translate-x-1/2 rounded-full bg-black/15 sm:hidden" />
             {children}
@@ -348,17 +351,32 @@ export function Hoja({
   );
 }
 
-/** Ficha del producto: foto o 3D, precio y, si hay pase, agregar al pedido. */
+/** Otros productos para sugerir: primero los de la misma categoría, con foto. */
+export function relacionadosDe(producto: ProductoCarta, productos: ProductoCarta[], cuantos = 4) {
+  const otros = productos.filter((p) => p.id !== producto.id && p.tieneFoto);
+  const misma = otros.filter((p) => p.categoria.id === producto.categoria.id);
+  const resto = otros.filter((p) => p.categoria.id !== producto.categoria.id);
+  return [...misma, ...resto].slice(0, cuantos);
+}
+
+/**
+ * Ficha del producto: foto o 3D, precio, detalles y sugerencias. Con pase,
+ * se agrega al pedido desde aquí. En escritorio se abre en dos columnas.
+ */
 export function DetalleProducto({
   slug,
   producto,
   alCerrar,
   pedir,
+  relacionados = [],
+  alAbrir,
 }: {
   slug: string;
   producto: ProductoCarta | null;
   alCerrar: () => void;
   pedir?: { disponible: number; cantidad: number; alCambiar: (delta: number) => void };
+  relacionados?: ProductoCarta[];
+  alAbrir?: (p: ProductoCarta) => void;
 }) {
   const [en3d, setEn3d] = useState(false);
   const [soporte, setSoporte] = useState<SoporteRA>(null);
@@ -366,9 +384,13 @@ export function DetalleProducto({
   const ultimo = useRef(producto);
   if (producto) ultimo.current = producto;
   const visible = producto ?? ultimo.current;
+  const info = useRef<HTMLDivElement>(null);
 
   useEffect(() => setSoporte(soporteRealidadAumentada()), []);
-  useEffect(() => setEn3d(Boolean(producto?.tieneModelo && !producto.tieneFoto)), [producto]);
+  useEffect(() => {
+    setEn3d(Boolean(producto?.tieneModelo && !producto.tieneFoto));
+    info.current?.scrollTo({ top: 0 });
+  }, [producto]);
 
   async function verEnMesa() {
     if (!visible) return;
@@ -382,11 +404,21 @@ export function DetalleProducto({
     }
   }
 
+  const detalles = visible
+    ? ([
+        ["Categoría", visible.categoria.nombre],
+        ["Se vende por", unidadCorta(visible.unidad, visible.unidadNombre)],
+        pedir && ["Hoy quedan", pedir.disponible > 0 ? String(pedir.disponible) : "Agotado"],
+        visible.tieneModelo && ["Vista 3D", "Disponible"],
+      ].filter(Boolean) as [string, string][])
+    : [];
+
   return (
-    <Hoja abierta={producto !== null} alCerrar={alCerrar} etiqueta={visible?.nombre ?? "Producto"}>
+    <Hoja abierta={producto !== null} alCerrar={alCerrar} etiqueta={visible?.nombre ?? "Producto"} ancha>
       {visible && (
-        <>
-          <div className="relative aspect-[4/3] w-full shrink-0 bg-[var(--marca-suave)] sm:aspect-[16/11]">
+        <div className="flex min-h-0 flex-col lg:grid lg:grid-cols-[1.05fr_1fr]">
+          {/* Foto o 3D */}
+          <div className="relative aspect-[4/3] w-full shrink-0 bg-[var(--marca-suave)] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[560px]">
             {en3d && visible.tieneModelo ? (
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,#ffffff,var(--marca-suave))] text-[var(--marca)]">
                 <Visor3D url={urlModeloCarta(slug, visible.id)} />
@@ -394,8 +426,8 @@ export function DetalleProducto({
             ) : (
               <motion.div
                 key={visible.id}
-                initial={{ scale: 1.08 }}
-                animate={{ scale: 1 }}
+                initial={{ scale: 1.08, opacity: 0.6 }}
+                animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.9, ease: SALIDA }}
                 className="absolute inset-0"
               >
@@ -407,7 +439,7 @@ export function DetalleProducto({
               type="button"
               onClick={alCerrar}
               aria-label="Cerrar"
-              className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-[#2b1d17] shadow-lg backdrop-blur"
+              className="absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-[#2b1d17] shadow-lg backdrop-blur lg:hidden"
             >
               <X className="size-5" />
             </button>
@@ -440,66 +472,124 @@ export function DetalleProducto({
             )}
           </div>
 
-          <div className="overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-7">
-            <p className="text-[13px] font-semibold text-[var(--marca)]">{visible.categoria.nombre}</p>
-            <div className="mt-1 flex items-start justify-between gap-4">
-              <h2 className="tienda-titulo text-[28px] leading-[1.08]">{visible.nombre}</h2>
-              <p className="cifra shrink-0 pt-1 text-[20px] font-bold">
-                {formatoSoles(visible.precio)}
-                <span className="block text-right text-[12px] font-medium text-[var(--suave)]">
+          {/* Información */}
+          <div ref={info} className="flex min-h-0 flex-col overflow-y-auto lg:max-h-[min(92dvh,720px)]">
+            <div className="hidden justify-end px-5 pt-4 lg:flex">
+              <button
+                type="button"
+                onClick={alCerrar}
+                aria-label="Cerrar"
+                className="sombra-tienda grid size-10 place-items-center rounded-full bg-white"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+            <motion.div
+              key={visible.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: SALIDA }}
+              className="px-5 pt-5 sm:px-7 lg:pt-1"
+            >
+              <span className="inline-flex rounded-full bg-[var(--marca-suave)] px-3 py-1 text-[12.5px] font-semibold text-[var(--marca-oscura)]">
+                {visible.categoria.nombre}
+              </span>
+              <h2 className="tienda-titulo mt-3 text-[30px] leading-[1.05] sm:text-[36px]">{visible.nombre}</h2>
+              <p className="mt-2 flex items-baseline gap-2">
+                <span className="cifra text-[26px] font-bold">{formatoSoles(visible.precio)}</span>
+                <span className="text-[14px] text-[var(--suave)]">
                   por {unidadCorta(visible.unidad, visible.unidadNombre)}
                 </span>
               </p>
-            </div>
-            {visible.descripcion && (
-              <p className="mt-3 text-[15.5px] leading-[1.6] text-[var(--suave)]">{visible.descripcion}</p>
-            )}
+              {visible.descripcion && (
+                <p className="mt-4 text-[15.5px] leading-[1.65] text-[var(--suave)]">{visible.descripcion}</p>
+              )}
 
-            {visible.tieneModelo && soporte && (
-              <button
-                type="button"
-                onClick={verEnMesa}
-                disabled={abriendoRA}
-                className="sombra-tienda mt-5 flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-4 text-left transition active:scale-[0.99] disabled:opacity-70"
-              >
-                <span className="grid size-11 place-items-center rounded-xl bg-[var(--marca-suave)] text-[var(--marca)]">
-                  <Box className="size-5" />
-                </span>
-                <span className="flex-1">
-                  <span className="block font-semibold">{abriendoRA ? "Preparando…" : "Ver en tu mesa"}</span>
-                  <span className="block text-[13px] text-[var(--suave)]">
-                    Apunta la cámara y míralo en tamaño real
+              <dl className="mt-5 grid grid-cols-2 gap-2">
+                {detalles.map(([titulo, valor]) => (
+                  <div key={titulo} className="rounded-[var(--r-md)] bg-white px-3.5 py-2.5 ring-1 ring-black/5">
+                    <dt className="text-[12px] text-[var(--suave)]">{titulo}</dt>
+                    <dd className="text-[15px] font-semibold">{valor}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              {visible.tieneModelo && soporte && (
+                <button
+                  type="button"
+                  onClick={verEnMesa}
+                  disabled={abriendoRA}
+                  className="sombra-tienda mt-4 flex w-full items-center gap-3 rounded-2xl bg-white p-3 pr-4 text-left transition active:scale-[0.99] disabled:opacity-70"
+                >
+                  <span className="grid size-11 place-items-center rounded-xl bg-[var(--marca-suave)] text-[var(--marca)]">
+                    <Box className="size-5" />
                   </span>
-                </span>
-              </button>
-            )}
+                  <span className="flex-1">
+                    <span className="block font-semibold">{abriendoRA ? "Preparando…" : "Ver en tu mesa"}</span>
+                    <span className="block text-[13px] text-[var(--suave)]">
+                      Apunta la cámara y míralo en tamaño real
+                    </span>
+                  </span>
+                </button>
+              )}
+            </motion.div>
 
-            {pedir && (
-              <div className="mt-6 flex items-center justify-between gap-3 border-t border-black/5 pt-4">
-                {pedir.disponible <= 0 ? (
-                  <p className="text-sm font-semibold text-[var(--suave)]">Agotado por hoy</p>
-                ) : pedir.cantidad > 0 ? (
-                  <>
-                    <span className="text-sm font-medium text-[var(--suave)]">En tu pedido</span>
-                    <Cantidad
-                      cantidad={pedir.cantidad}
-                      maximo={pedir.disponible}
-                      alCambiar={pedir.alCambiar}
-                    />
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => pedir.alCambiar(1)}
-                    className="boton-marca flex h-13 w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[16px] font-semibold active:scale-[0.99]"
-                  >
-                    <Plus className="size-5" /> Agregar al pedido · {formatoSoles(visible.precio)}
-                  </button>
-                )}
+            {relacionados.length > 0 && alAbrir && (
+              <div className="mt-6 px-5 sm:px-7">
+                <p className="text-[14px] font-semibold">También te puede gustar</p>
+                <ul className="-mx-5 mt-2.5 flex gap-2.5 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7 [&::-webkit-scrollbar]:hidden">
+                  {relacionados.map((p) => (
+                    <li key={p.id} className="w-[132px] shrink-0">
+                      <button type="button" onClick={() => alAbrir(p)} className="group block w-full text-left">
+                        <span className="block aspect-square overflow-hidden rounded-[var(--r-md)] ring-1 ring-black/5">
+                          <FotoCarta
+                            slug={slug}
+                            producto={p}
+                            className="size-full transition-transform duration-500 group-hover:scale-[1.06]"
+                          />
+                        </span>
+                        <span className="mt-1.5 line-clamp-1 block text-[13px] font-semibold">{p.nombre}</span>
+                        <span className="cifra block text-[12.5px] text-[var(--suave)]">{formatoSoles(p.precio)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
+
+            <div className="mt-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-7">
+              {pedir ? (
+                <div className="flex items-center justify-between gap-3 border-t border-black/5 pt-4">
+                  {pedir.disponible <= 0 ? (
+                    <p className="text-sm font-semibold text-[var(--suave)]">Agotado por hoy</p>
+                  ) : pedir.cantidad > 0 ? (
+                    <>
+                      <span className="text-sm font-medium text-[var(--suave)]">
+                        En tu pedido ·{" "}
+                        <span className="cifra font-semibold text-[var(--tinta)]">
+                          {formatoSoles(visible.precio * pedir.cantidad)}
+                        </span>
+                      </span>
+                      <Cantidad cantidad={pedir.cantidad} maximo={pedir.disponible} alCambiar={pedir.alCambiar} />
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => pedir.alCambiar(1)}
+                      className="boton-marca flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-semibold active:scale-[0.99]"
+                    >
+                      <Plus className="size-5" /> Agregar al pedido · {formatoSoles(visible.precio)}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="rounded-[var(--r-md)] bg-[var(--marca-suave)] px-4 py-3 text-[13.5px] text-[var(--marca-oscura)]">
+                  Para pedirlo desde tu mesa, escanea el QR que está sobre ella.
+                </p>
+              )}
+            </div>
           </div>
-        </>
+        </div>
       )}
     </Hoja>
   );
