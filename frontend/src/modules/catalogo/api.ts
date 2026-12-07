@@ -22,6 +22,8 @@ export interface Producto {
   perecible: boolean;
   stockMinimo: number;
   tieneFoto: boolean;
+  /** Referencias de las fotos extra para la carta (hasta 4). */
+  galeria: string[];
   /** Modelo 3D (.glb) para la tienda virtual. */
   tieneModelo: boolean;
   activo: boolean;
@@ -70,7 +72,19 @@ export const catalogoApi = {
     return api.put<Producto>(`/productos/${id}/modelo`, formulario);
   },
   quitarModelo: (id: string) => api.delete<Producto>(`/productos/${id}/modelo`),
+  agregarFotoGaleria: (id: string, foto: Blob) => {
+    const formulario = new FormData();
+    formulario.append("foto", foto, "foto.webp");
+    return api.post<Producto>(`/productos/${id}/fotos`, formulario);
+  },
+  quitarFotoGaleria: (id: string, referencia: string) =>
+    api.delete<Producto>(`/productos/${id}/fotos/${referencia}`),
 };
+
+/** Fotos extra de la galería: la referencia no cambia, la caché puede ser larga. */
+export const urlFotoGaleria = (id: string, referencia: string) => urlApi(`/productos/${id}/fotos/${referencia}`);
+
+export const MAX_FOTOS_GALERIA = 4;
 
 /** La foto se pide a la API con la cookie de sesión (no es pública). */
 export const urlFoto = (id: string, version?: string | number) =>

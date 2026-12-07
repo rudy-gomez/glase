@@ -46,8 +46,10 @@ import {
   relacionadosDe,
   SALIDA,
   sitioDe,
+  urlMapaDe,
   Visor3D,
 } from "./comunes";
+import { PortadaArco } from "./PortadaArco";
 
 const ANCHO = "mx-auto max-w-[1240px] px-5 sm:px-8";
 
@@ -84,8 +86,13 @@ export function SitioTienda({ carta }: { carta: Carta }) {
   return (
     <div {...raizTienda(tienda)} className="tienda min-h-dvh overflow-x-clip">
       <Navegacion tienda={tienda} urlCarta={urlCarta} enlaces={enlaces} />
-      <Portada carta={carta} productos={bandeja} urlCarta={urlCarta} alAbrir={setDetalle} />
-      <Manifiesto carta={carta} />
+      {sitio.portada === "vitrina" ? (
+        <PortadaArco carta={carta} estrella={estrella} urlCarta={urlCarta} alAbrir={setDetalle} />
+      ) : (
+        <Portada carta={carta} productos={bandeja} urlCarta={urlCarta} alAbrir={setDetalle} />
+      )}
+      {/* La portada con arco ya muestra la descripción: aquí no se repite. */}
+      <Manifiesto carta={carta} conDescripcion={sitio.portada !== "vitrina"} />
       {secciones.favoritos && favoritos.length >= 3 && (
         <Vitrina slug={tienda.slug} productos={favoritos} alAbrir={setDetalle} />
       )}
@@ -129,9 +136,6 @@ function useAncho<T extends HTMLElement>(inicial: number) {
   }, []);
   return [ref, ancho] as const;
 }
-
-const urlMapaDe = (direccion: string | null) =>
-  direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : null;
 
 // ───────────────────────────── Navegación ─────────────────────────────
 
@@ -379,7 +383,7 @@ function Bandeja({
         }
       }}
       style={{ height: alto }}
-      className="relative mt-6 touch-pan-y overflow-hidden select-none sm:mt-4"
+      className="relative isolate mt-6 touch-pan-y overflow-hidden select-none sm:mt-4"
       aria-roledescription="carrusel"
       aria-label="Productos de la casa"
     >
@@ -632,12 +636,12 @@ function Contador({ valor }: { valor: number }) {
 }
 
 /** La presentación de la casa: las palabras se encienden a medida que se baja. */
-function Manifiesto({ carta }: { carta: Carta }) {
+function Manifiesto({ carta, conDescripcion }: { carta: Carta; conDescripcion: boolean }) {
   const { tienda, categorias, productos } = carta;
   const conProductos = categorias.filter((c) => productos.some((p) => p.categoria.id === c.id));
   const nombres = conProductos.slice(0, 3).map((c) => c.nombre.toLowerCase());
   const texto =
-    tienda.descripcion?.trim() ||
+    (conDescripcion && tienda.descripcion?.trim()) ||
     (nombres.length > 0
       ? `${nombres.join(", ").replace(/, ([^,]*)$/, " y $1")} de ${tienda.nombre}, con los mismos precios del mostrador.`
       : "");

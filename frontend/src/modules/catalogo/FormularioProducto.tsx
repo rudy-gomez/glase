@@ -17,6 +17,7 @@ import { Panel } from "@/shared/ui/Panel";
 import { type Categoria, catalogoApi, type DatosProducto, type Producto, type Unidad } from "./api";
 import { Escaner } from "./Escaner";
 import { FotoProducto } from "./FotoProducto";
+import { GaleriaProducto } from "./GaleriaProducto";
 import { ModeloProducto } from "./ModeloProducto";
 
 const UNIDADES: { valor: Unidad; texto: string }[] = [
@@ -495,7 +496,10 @@ export function FormularioProducto({
           {/* Al editar, con la tienda virtual contratada: el modelo 3D para la carta. */}
           {producto && !soloLectura && moduloTienda && (
             <Bloque titulo="Tienda virtual">
-              <ModeloProducto producto={producto} alCambiar={alGuardar} />
+              <div className="space-y-3">
+                <GaleriaProducto producto={producto} alCambiar={alGuardar} />
+                <ModeloProducto producto={producto} alCambiar={alGuardar} />
+              </div>
             </Bloque>
           )}
 

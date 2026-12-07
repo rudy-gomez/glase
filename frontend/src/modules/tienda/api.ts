@@ -6,11 +6,14 @@ import type { Venta } from "../ventas/api";
 
 /** Estilos del sitio: cambian letras, fondo, formas y adornos. */
 export type EstiloSitio = "clasico" | "moderno" | "artesanal";
+/** Diseño de la primera sección del sitio. */
+export type PortadaSitio = "bandeja" | "vitrina";
 export type SeccionSitio = "favoritos" | "carta" | "ver3d" | "comoPedir" | "visitanos";
 
 /** Lo que cada pastelería personaliza de su sitio. */
 export interface SitioTienda {
   estilo: EstiloSitio;
+  portada: PortadaSitio;
   titular: string | null;
   estrellaId: string | null;
   destacados: string[];
@@ -19,6 +22,7 @@ export interface SitioTienda {
 
 export const SITIO_POR_DEFECTO: SitioTienda = {
   estilo: "clasico",
+  portada: "bandeja",
   titular: null,
   estrellaId: null,
   destacados: [],
@@ -50,6 +54,8 @@ export interface ProductoCarta {
   unidad: string;
   unidadNombre: string | null;
   tieneFoto: boolean;
+  /** Referencias de las fotos extra (galería), en orden. */
+  galeria: string[];
   tieneModelo: boolean;
 }
 
@@ -98,6 +104,9 @@ export const urlImagenTienda = (slug: string, imagen: "logo" | "portada", versio
 
 export const urlFotoCarta = (slug: string, productoId: string) =>
   urlApi(`/publico/tiendas/${slug}/productos/${productoId}/foto`);
+
+export const urlFotoGaleriaCarta = (slug: string, productoId: string, referencia: string) =>
+  urlApi(`/publico/tiendas/${slug}/productos/${productoId}/fotos/${referencia}`);
 
 /** Dirección absoluta: la abren los visores de realidad aumentada del teléfono. */
 export const urlModeloCarta = (slug: string, productoId: string) =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Minus, Plus, X } from "lucide-react";
+import { Box, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import {
   SITIO_POR_DEFECTO,
   type SitioTienda,
   urlFotoCarta,
+  urlFotoGaleriaCarta,
   urlImagenTienda,
   urlModeloCarta,
 } from "../api";
@@ -84,6 +85,10 @@ export const ESTILOS: Record<
     radios: ["36px", "26px", "18px"],
   },
 };
+
+/** Enlace a Google Maps con la dirección de la tienda. */
+export const urlMapaDe = (direccion: string | null) =>
+  direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : null;
 
 export const sitioDe = (tienda: Carta["tienda"]): SitioTienda => tienda.sitio ?? SITIO_POR_DEFECTO;
 
@@ -354,6 +359,109 @@ export function Hoja({
   );
 }
 
+/**
+ * Fotos del producto en la ficha: la principal y su galería. Se pasan con el
+ * dedo o con flechas; con una sola foto queda quieta.
+ */
+function GaleriaFotos({
+  slug,
+  producto,
+  conModelo,
+}: {
+  slug: string;
+  producto: ProductoCarta;
+  conModelo: boolean;
+}) {
+  const fotos = [
+    ...(producto.tieneFoto ? [urlFotoCarta(slug, producto.id)] : []),
+    ...(producto.galeria ?? []).map((ref) => urlFotoGaleriaCarta(slug, producto.id, ref)),
+  ];
+  const [actual, setActual] = useState(0);
+  const [direccion, setDireccion] = useState(1);
+  const total = fotos.length;
+  const ir = (paso: number) => {
+    if (total < 2) return;
+    setDireccion(paso);
+    setActual((i) => (i + paso + total) % total);
+  };
+
+  if (total === 0)
+    return <FotoCarta slug={slug} producto={producto} className="absolute inset-0 size-full" />;
+
+  return (
+    <div className="group/galeria absolute inset-0 overflow-hidden">
+      <AnimatePresence initial={false} custom={direccion}>
+        <motion.img
+          key={actual}
+          src={fotos[actual]}
+          alt={actual === 0 ? producto.nombre : `${producto.nombre}, foto ${actual + 1}`}
+          draggable={false}
+          custom={direccion}
+          variants={{
+            entra: (d: number) => ({ x: `${d * 100}%`, opacity: 0.6 }),
+            quieta: { x: 0, opacity: 1 },
+            sale: (d: number) => ({ x: `${d * -100}%`, opacity: 0.6 }),
+          }}
+          initial="entra"
+          animate="quieta"
+          exit="sale"
+          transition={{ duration: 0.45, ease: SALIDA }}
+          drag={total > 1 ? "x" : false}
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.25}
+          onDragEnd={(_, info) => {
+            if (info.offset.x < -50) ir(1);
+            else if (info.offset.x > 50) ir(-1);
+          }}
+          className="absolute inset-0 size-full cursor-grab touch-pan-y object-cover active:cursor-grabbing"
+        />
+      </AnimatePresence>
+
+      {total > 1 && (
+        <>
+          <span className="cifra absolute top-3 left-3 rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur">
+            {actual + 1} / {total}
+          </span>
+          {[
+            { paso: -1, Icono: ChevronLeft, clase: "left-3", texto: "Foto anterior" },
+            { paso: 1, Icono: ChevronRight, clase: "right-3", texto: "Foto siguiente" },
+          ].map(({ paso, Icono, clase, texto }) => (
+            <button
+              key={paso}
+              type="button"
+              onClick={() => ir(paso)}
+              aria-label={texto}
+              className={`absolute top-1/2 ${clase} hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#2b1d17] opacity-0 shadow-lg transition group-hover/galeria:opacity-100 sm:grid`}
+            >
+              <Icono className="size-5" />
+            </button>
+          ))}
+          <div
+            className={`absolute left-1/2 flex -translate-x-1/2 gap-1.5 ${conModelo ? "bottom-16" : "bottom-4"}`}
+          >
+            {fotos.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  setDireccion(i > actual ? 1 : -1);
+                  setActual(i);
+                }}
+                aria-label={`Ver foto ${i + 1}`}
+                className="grid h-5 place-items-center"
+              >
+                <span
+                  className={`block h-1.5 rounded-full shadow transition-all duration-300 ${i === actual ? "w-6 bg-white" : "w-1.5 bg-white/60"}`}
+                />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Otros productos para sugerir: primero los de la misma categoría, con foto. */
 export function relacionadosDe(producto: ProductoCarta, productos: ProductoCarta[], cuantos = 4) {
   const otros = productos.filter((p) => p.id !== producto.id && p.tieneFoto);
@@ -427,15 +535,7 @@ export function DetalleProducto({
                 <Visor3D url={urlModeloCarta(slug, visible.id)} />
               </div>
             ) : (
-              <motion.div
-                key={visible.id}
-                initial={{ scale: 1.08, opacity: 0.6 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.9, ease: SALIDA }}
-                className="absolute inset-0"
-              >
-                <FotoCarta slug={slug} producto={visible} className="size-full" />
-              </motion.div>
+              <GaleriaFotos key={visible.id} slug={slug} producto={visible} conModelo={visible.tieneModelo} />
             )}
             <span className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/25 to-transparent" />
             <button

@@ -7,10 +7,23 @@ import { Campo, Interruptor } from "@/shared/ui/Campos";
 import { Seccion } from "@/shared/ui/Elementos";
 import { formatoSoles } from "@/shared/formato";
 import { catalogoApi, type Producto, urlFoto } from "../catalogo/api";
-import type { EstiloSitio, SeccionSitio, SitioTienda } from "./api";
+import type { EstiloSitio, PortadaSitio, SeccionSitio, SitioTienda } from "./api";
 import { ESTILOS } from "./publico/comunes";
 
 const MAX_DESTACADOS = 8;
+
+const PORTADAS: { clave: PortadaSitio; nombre: string; detalle: string }[] = [
+  {
+    clave: "bandeja",
+    nombre: "Bandeja giratoria",
+    detalle: "Tus productos giran sobre una base de torta. El de arriba muestra su nombre y precio.",
+  },
+  {
+    clave: "vitrina",
+    nombre: "Vitrina con arco",
+    detalle: "Tu producto estrella en un arco, con otros alrededor que siguen el movimiento.",
+  },
+];
 
 const SECCIONES: { clave: SeccionSitio; etiqueta: string; detalle: string }[] = [
   { clave: "favoritos", etiqueta: "Nuestros favoritos", detalle: "Tus productos destacados, con foto grande" },
@@ -115,6 +128,44 @@ export function PersonalizarSitio({
           </div>
         </div>
 
+        {/* Diseño de la primera sección */}
+        <div>
+          <p className="text-sm font-semibold text-chocolate-800">Diseño de la portada</p>
+          <p className="text-[13px] text-chocolate-500">Es lo primero que ven al abrir tu tienda.</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Diseño de la portada">
+            {PORTADAS.map(({ clave, nombre: titulo, detalle }) => {
+              const activo = sitio.portada === clave;
+              const e = ESTILOS[sitio.estilo];
+              return (
+                <button
+                  key={clave}
+                  type="button"
+                  role="radio"
+                  aria-checked={activo}
+                  onClick={() => cambiar("portada", clave)}
+                  className={`presionable relative overflow-hidden rounded-2xl text-left ring-1 ring-inset transition-shadow ${activo ? "ring-2 ring-cereza-500" : "ring-chocolate-200 hover:ring-chocolate-400"}`}
+                >
+                  <span className="block" style={{ background: e.fondo }}>
+                    <MiniaturaPortada tipo={clave} color={color} tinta={e.tinta} />
+                  </span>
+                  <span className="block px-4 py-3">
+                    <span className="block text-[15px] font-semibold text-chocolate-900">{titulo}</span>
+                    <span className="mt-0.5 block text-[12.5px] leading-snug text-chocolate-500">{detalle}</span>
+                  </span>
+                  {activo && (
+                    <motion.span
+                      layoutId="portada-elegida"
+                      className="absolute top-2.5 right-2.5 grid size-6 place-items-center rounded-full bg-cereza-600 text-white"
+                    >
+                      <Check className="size-3.5" />
+                    </motion.span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <Campo
           etiqueta="Frase de la portada"
           placeholder={nombre}
@@ -128,7 +179,7 @@ export function PersonalizarSitio({
         <div>
           <p className="text-sm font-semibold text-chocolate-800">Producto estrella</p>
           <p className="text-[13px] text-chocolate-500">
-            Va en el centro de la portada, sobre su base de torta. Si no eliges, se usa el de mayor precio con foto.
+            Va primero en la portada. Si no eliges, se usa el de mayor precio con foto.
           </p>
           <ListaProductos
             productos={conFoto}
@@ -232,5 +283,59 @@ function ListaProductos({
         );
       })}
     </ul>
+  );
+}
+
+/** Dibujo pequeño de cada portada, con el color de la tienda, para elegir sin adivinar. */
+function MiniaturaPortada({ tipo, color, tinta }: { tipo: PortadaSitio; color: string; tinta: string }) {
+  const suave = `color-mix(in oklab, ${color} 14%, white)`;
+  const medio = `color-mix(in oklab, ${color} 30%, white)`;
+  if (tipo === "bandeja") {
+    return (
+      <svg viewBox="0 0 320 150" className="block h-[132px] w-full" aria-hidden>
+        <rect x="120" y="14" width="80" height="7" rx="3.5" fill="white" />
+        <rect x="88" y="28" width="144" height="13" rx="4" fill={tinta} opacity="0.85" />
+        <rect x="108" y="46" width="104" height="13" rx="4" fill={tinta} opacity="0.85" />
+        <rect x="118" y="66" width="42" height="11" rx="5.5" fill={color} />
+        <rect x="164" y="66" width="38" height="11" rx="5.5" fill="white" />
+        <circle cx="160" cy="250" r="160" fill="white" />
+        <circle cx="160" cy="250" r="150" fill={suave} />
+        <circle cx="160" cy="250" r="138" fill="none" stroke={medio} strokeDasharray="2 5" />
+        {[
+          [160, 108, 22],
+          [96, 124, 16],
+          [224, 124, 16],
+        ].map(([x, y, r]) => (
+          <g key={x}>
+            <circle cx={x} cy={y} r={r + 3} fill="white" />
+            <circle cx={x} cy={y} r={r} fill={medio} />
+          </g>
+        ))}
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 320 150" className="block h-[132px] w-full" aria-hidden>
+      <rect x="24" y="30" width="62" height="7" rx="3.5" fill="white" />
+      <rect x="24" y="46" width="118" height="13" rx="4" fill={tinta} opacity="0.85" />
+      <rect x="24" y="64" width="92" height="13" rx="4" fill={tinta} opacity="0.85" />
+      <rect x="24" y="86" width="104" height="5" rx="2.5" fill={tinta} opacity="0.25" />
+      <rect x="24" y="96" width="84" height="5" rx="2.5" fill={tinta} opacity="0.25" />
+      <rect x="24" y="112" width="46" height="13" rx="6.5" fill={color} />
+      <circle cx="232" cy="74" r="62" fill={suave} />
+      <path d="M200 122 V60 a32 32 0 0 1 64 0 V122 z" fill="white" />
+      <path d="M205 118 V61 a27 27 0 0 1 54 0 V118 z" fill={medio} />
+      <ellipse cx="232" cy="126" rx="44" ry="6" fill="white" />
+      {[
+        [178, 40, 12],
+        [290, 70, 13],
+        [182, 106, 10],
+      ].map(([x, y, r]) => (
+        <g key={x}>
+          <circle cx={x} cy={y} r={r + 2.5} fill="white" />
+          <circle cx={x} cy={y} r={r} fill={medio} />
+        </g>
+      ))}
+    </svg>
   );
 }
