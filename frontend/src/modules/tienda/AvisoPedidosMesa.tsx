@@ -20,9 +20,9 @@ export function AvisoPedidosMesa({ sucursalId }: { sucursalId: string }) {
         >
           <Link
             href="/pedidos/"
-            className="presionable mb-5 flex items-center gap-3 rounded-[var(--radius-panel)] bg-hoja-800 p-3 pr-4 text-crema shadow-[var(--shadow-panel)]"
+            className="presionable mb-5 flex items-center gap-3 rounded-[20px] bg-superficie p-3 pr-4 text-chocolate-900 shadow-[0_1px_2px_rgb(28_46_38/0.05),0_10px_24px_-14px_rgb(28_46_38/0.28)] ring-1 ring-chocolate-200/60"
           >
-            <span className="relative grid size-10 place-items-center rounded-xl bg-crema/15">
+            <span className="relative grid size-10 place-items-center rounded-full bg-cereza-50 text-cereza-700">
               <BellRing className="size-5" />
               <span className="absolute -top-1 -right-1 size-3 animate-ping rounded-full bg-cereza-500 motion-reduce:animate-none" />
               <span className="absolute -top-1 -right-1 size-3 rounded-full bg-cereza-500" />
@@ -30,7 +30,7 @@ export function AvisoPedidosMesa({ sucursalId }: { sucursalId: string }) {
             <span className="flex-1 text-[15px] font-semibold">
               {nuevos === 1 ? "1 pedido nuevo de una mesa" : `${nuevos} pedidos nuevos de las mesas`}
             </span>
-            <span className="flex items-center gap-1 text-sm font-semibold text-crema/85">
+            <span className="flex items-center gap-1 text-sm font-semibold text-cereza-700">
               Ver pedidos <ChevronRight className="size-4" />
             </span>
           </Link>

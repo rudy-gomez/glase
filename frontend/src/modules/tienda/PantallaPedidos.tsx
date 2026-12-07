@@ -8,6 +8,7 @@ import {
   ConciergeBell,
   HandCoins,
   LoaderCircle,
+  MessageSquareText,
   QrCode,
   Receipt,
   Trash2,
@@ -151,7 +152,7 @@ export function PantallaPedidos() {
       <div
         role="tablist"
         aria-label="Estado de los pedidos"
-        className="sin-barra -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 xl:hidden"
+        className="sin-barra mb-5 flex gap-1 overflow-x-auto rounded-full bg-chocolate-100/80 p-1 xl:hidden"
       >
         {[
           ...COLUMNAS.map((c) => ({ v: c.estado as Vista, t: c.corto })),
@@ -163,19 +164,19 @@ export function PantallaPedidos() {
             role="tab"
             aria-selected={vista === v}
             onClick={() => setVista(v)}
-            className="relative flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold"
+            className="relative flex h-10 flex-1 shrink-0 items-center justify-center gap-2 rounded-full px-3.5 text-sm font-semibold"
           >
             {vista === v && (
               <motion.span
                 layoutId="pestana-pedidos"
-                className="absolute inset-0 rounded-full bg-hoja-800"
+                className="absolute inset-0 rounded-full bg-superficie shadow-[0_1px_2px_rgb(28_46_38/0.08),0_6px_16px_-8px_rgb(28_46_38/0.3)]"
                 transition={{ type: "spring", bounce: 0.18, duration: 0.4 }}
               />
             )}
-            <span className={`relative ${vista === v ? "text-crema" : "text-chocolate-700"}`}>{t}</span>
+            <span className={`relative ${vista === v ? "text-chocolate-900" : "text-chocolate-500"}`}>{t}</span>
             {contador(v) > 0 && (
               <span
-                className={`cifra relative grid min-w-5 place-items-center rounded-full px-1.5 text-xs ${vista === v ? "bg-crema text-hoja-900" : v === "PENDIENTE" ? "bg-cereza-600 text-white" : "bg-chocolate-200 text-chocolate-800"}`}
+                className={`cifra relative grid min-w-5 place-items-center rounded-full px-1.5 text-xs ${v === "PENDIENTE" ? "bg-cereza-600 text-white" : "bg-chocolate-200/80 text-chocolate-700"}`}
               >
                 {contador(v)}
               </span>
@@ -197,16 +198,16 @@ export function PantallaPedidos() {
                 aria-label={columna.titulo}
                 className={`${vista === columna.estado ? "block" : "hidden"} min-w-0 xl:block`}
               >
-                <h2 className="mb-3 hidden items-center gap-2 text-[15px] font-semibold xl:flex">
-                  <span className={`grid size-7 place-items-center rounded-lg ${columna.tono}`}>
+                <h2 className="mb-3 hidden items-center gap-2.5 px-1 text-[15px] font-semibold text-chocolate-900 xl:flex">
+                  <span className={`grid size-8 place-items-center rounded-full ${columna.tono}`}>
                     {columna.icono}
                   </span>
                   {columna.titulo}
-                  <span className="cifra ml-auto text-sm font-normal text-chocolate-500">
+                  <span className="cifra ml-auto rounded-full bg-superficie px-2.5 py-0.5 text-[13px] font-semibold text-chocolate-600 shadow-[0_1px_2px_rgb(28_46_38/0.08)] ring-1 ring-chocolate-200/70">
                     {porEstado(columna.estado).length}
                   </span>
                 </h2>
-                <ul className="flex min-h-24 flex-col gap-3 rounded-[var(--radius-panel)] bg-harina-200/60 p-2.5">
+                <ul className="relative flex min-h-24 flex-col gap-3 rounded-[24px] bg-gradient-to-b from-chocolate-100/70 to-chocolate-100/20 p-2.5 ring-1 ring-chocolate-200/40 ring-inset">
                   <AnimatePresence initial={false} mode="popLayout">
                     {porEstado(columna.estado).map((pedido) => (
                       <motion.li
@@ -228,7 +229,12 @@ export function PantallaPedidos() {
                     ))}
                   </AnimatePresence>
                   {porEstado(columna.estado).length === 0 && (
-                    <li className="px-4 py-8 text-center text-sm text-chocolate-500">{columna.vacio}</li>
+                    <li className="flex flex-col items-center gap-3 px-4 py-9 text-center text-sm text-chocolate-500">
+                      <span className="grid size-11 place-items-center rounded-full bg-superficie text-chocolate-400 shadow-[0_6px_16px_-10px_rgb(28_46_38/0.4)]">
+                        {columna.icono}
+                      </span>
+                      {columna.vacio}
+                    </li>
                   )}
                 </ul>
               </section>
@@ -238,8 +244,8 @@ export function PantallaPedidos() {
               aria-label="Cuentas por mesa"
               className={`${vista === "CUENTAS" ? "block" : "hidden"} min-w-0 xl:block`}
             >
-              <h2 className="mb-3 hidden items-center gap-2 text-[15px] font-semibold xl:flex">
-                <span className="grid size-7 place-items-center rounded-lg bg-hoja-100 text-hoja-800">
+              <h2 className="mb-3 hidden items-center gap-2.5 px-1 text-[15px] font-semibold text-chocolate-900 xl:flex">
+                <span className="grid size-8 place-items-center rounded-full bg-arandano-100 text-arandano-600">
                   <Receipt className="size-4" />
                 </span>
                 Cuentas por mesa
@@ -263,7 +269,7 @@ export function PantallaPedidos() {
                   ))}
                 </AnimatePresence>
                 {cuentas.length === 0 && (
-                  <p className="rounded-[var(--radius-panel)] bg-harina-200/60 px-4 py-8 text-center text-sm text-chocolate-500">
+                  <p className="rounded-[24px] bg-gradient-to-b from-chocolate-100/70 to-chocolate-100/20 px-4 py-9 text-center text-sm text-chocolate-500 ring-1 ring-chocolate-200/40 ring-inset">
                     Al aceptar un pedido, se suma a la cuenta de su mesa.
                   </p>
                 )}
@@ -325,8 +331,11 @@ function EstadoCaja({
   sesion: { caja: { nombre: string }; sucursal: { nombre: string } } | null;
 }) {
   return sesion ? (
-    <span className="inline-flex items-center gap-2 rounded-full bg-superficie px-3 py-1.5 text-sm font-medium text-chocolate-700 ring-1 ring-chocolate-200">
-      <span className="size-2 rounded-full bg-pistacho-500" />
+    <span className="inline-flex items-center gap-2 rounded-full bg-superficie px-3.5 py-1.5 text-sm font-medium text-chocolate-700 shadow-[0_1px_2px_rgb(28_46_38/0.06),0_8px_20px_-12px_rgb(28_46_38/0.3)] ring-1 ring-chocolate-200/70">
+      <span className="relative flex size-2">
+        <span className="absolute inset-0 animate-ping rounded-full bg-pistacho-500 opacity-50 motion-reduce:hidden" />
+        <span className="relative size-2 rounded-full bg-pistacho-500" />
+      </span>
       Cobras en {sesion.caja.nombre} · {sesion.sucursal.nombre}
     </span>
   ) : (
@@ -357,7 +366,8 @@ function TarjetaPedido({
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
 
   return (
-    <article className="rounded-2xl bg-superficie p-4 shadow-[0_1px_2px_rgb(28_46_38/0.05),0_10px_24px_-18px_rgb(28_52_41/0.35)] ring-1 ring-chocolate-200/60">
+    <article className="relative overflow-hidden rounded-[20px] bg-superficie p-4 pl-5 shadow-[0_1px_2px_rgb(28_46_38/0.05),0_8px_18px_-10px_rgb(28_46_38/0.16),0_24px_44px_-28px_rgb(28_46_38/0.3)] ring-1 ring-chocolate-200/50 transition-shadow hover:shadow-[0_1px_2px_rgb(28_46_38/0.05),0_12px_24px_-10px_rgb(28_46_38/0.2),0_32px_56px_-28px_rgb(28_46_38/0.36)]">
+      <span className={`absolute inset-y-3 left-0 w-1 rounded-r-full ${punto}`} aria-hidden />
       <div className="flex items-start gap-3">
         <span className="relative mt-2 flex size-2.5 shrink-0">
           {nuevo && (
@@ -390,17 +400,20 @@ function TarjetaPedido({
         </div>
       </div>
 
-      <ul className="mt-3 space-y-1 border-t border-dashed border-chocolate-200 pt-3 text-[14.5px]">
+      <ul className="mt-3 space-y-1.5 border-t border-dashed border-chocolate-200 pt-3 text-[14.5px]">
         {pedido.lineas.map((linea) => (
-          <li key={linea.productoId} className="flex gap-2">
-            <span className="cifra w-7 shrink-0 font-bold text-chocolate-900">{linea.cantidad}×</span>
+          <li key={linea.productoId} className="flex items-center gap-2.5">
+            <span className="cifra grid h-6 min-w-7 shrink-0 place-items-center rounded-md bg-chocolate-100 px-1 text-[13px] font-bold text-chocolate-900">
+              {linea.cantidad}
+            </span>
             <span className="min-w-0 text-chocolate-800">{linea.nombre}</span>
           </li>
         ))}
       </ul>
       {pedido.nota && (
-        <p className="mt-3 rounded-xl bg-caramelo-100 px-3 py-2 text-[13.5px] text-caramelo-700">
-          “{pedido.nota}”
+        <p className="mt-3 flex gap-2 rounded-xl border border-dashed border-caramelo-500/40 bg-caramelo-100/50 px-3 py-2 text-[13.5px] text-caramelo-700">
+          <MessageSquareText className="mt-0.5 size-4 shrink-0" />
+          <span>{pedido.nota}</span>
         </p>
       )}
 
@@ -439,16 +452,16 @@ function TarjetaPedido({
             {pedido.estado === "EN_PREPARACION" && (
               <Boton
                 tamano="sm"
-                variante="oscuro"
+                variante="secundario"
                 className="flex-1"
                 cargando={ocupado}
                 onClick={() => alCambiar("listo")}
               >
-                <ConciergeBell className="size-4" /> Listo para servir
+                <ConciergeBell className="size-4 text-pistacho-700" /> Listo para servir
               </Boton>
             )}
             {pedido.estado === "LISTO" && (
-              <span className="flex flex-1 items-center justify-center gap-1.5 text-[13px] font-semibold text-pistacho-700">
+              <span className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-pistacho-100/70 text-[13px] font-semibold text-pistacho-700">
                 <Check className="size-4" /> Servido · por cobrar
               </span>
             )}
@@ -469,38 +482,42 @@ function TarjetaCuenta({
   alCobrar: () => void;
 }) {
   return (
-    <article className="overflow-hidden rounded-[var(--radius-panel)] bg-hoja-800 text-crema shadow-[var(--shadow-panel)]">
+    <article className="overflow-hidden rounded-[22px] bg-superficie shadow-[0_1px_2px_rgb(28_46_38/0.05),0_10px_22px_-12px_rgb(28_46_38/0.18),0_30px_56px_-32px_rgb(28_46_38/0.34)] ring-1 ring-chocolate-200/50">
       <div className="p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-display text-[22px] font-semibold">{cuenta.mesa.nombre}</h3>
-          <span className="text-[13px] text-crema/70">
-            {cuenta.pedidos.length} {cuenta.pedidos.length === 1 ? "pedido" : "pedidos"}
-            {cuenta.listos ? " · todo servido" : ""}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-[22px] leading-tight font-semibold text-chocolate-900">
+              {cuenta.mesa.nombre}
+            </h3>
+            <p className="text-[13px] text-chocolate-500">
+              {cuenta.pedidos.length} {cuenta.pedidos.length === 1 ? "pedido" : "pedidos"}
+            </p>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${cuenta.listos ? "bg-pistacho-100 text-pistacho-700" : "bg-caramelo-100 text-caramelo-700"}`}
+          >
+            {cuenta.listos ? "Todo servido" : "En preparación"}
           </span>
         </div>
-        <ul className="mt-2 space-y-0.5 text-[14px] text-crema/85">
+        <ul className="mt-3 space-y-1 text-[14px] text-chocolate-700">
           {cuenta.lineas.map((linea) => (
             <li key={linea.nombre} className="flex gap-2">
-              <span className="cifra w-7 shrink-0 font-semibold">{linea.cantidad}×</span>
+              <span className="cifra w-7 shrink-0 font-semibold text-chocolate-900">{linea.cantidad}×</span>
               <span className="truncate">{linea.nombre}</span>
             </li>
           ))}
         </ul>
+        <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-chocolate-200 pt-3">
+          <span className="text-[13px] text-chocolate-500">Total de la mesa</span>
+          <span className="cifra text-[20px] font-bold text-chocolate-900">{formatoSoles(cuenta.total)}</span>
+        </div>
       </div>
-      <div className="bg-black/15 p-3">
-        <button
-          type="button"
-          onClick={alCobrar}
-          disabled={!puedeCobrar}
-          className="presionable flex h-12 w-full items-center justify-between rounded-xl bg-crema px-4 font-semibold text-hoja-900 transition-opacity disabled:opacity-50"
-        >
-          <span className="flex items-center gap-2">
-            <HandCoins className="size-[18px]" /> Cobrar
-          </span>
-          <span className="cifra text-[17px]">{formatoSoles(cuenta.total)}</span>
-        </button>
+      <div className="px-4 pb-4">
+        <Boton ancho onClick={alCobrar} disabled={!puedeCobrar}>
+          <HandCoins className="size-[18px]" /> Cobrar {formatoSoles(cuenta.total)}
+        </Boton>
         {!puedeCobrar && (
-          <p className="mt-2 px-1 text-[12.5px] text-crema/70">
+          <p className="mt-2 px-1 text-[12.5px] text-chocolate-500">
             Abre tu caja en la sucursal de esta mesa para cobrar.
           </p>
         )}
