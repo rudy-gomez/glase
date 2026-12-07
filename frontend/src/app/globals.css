@@ -485,6 +485,21 @@
   background-position: left center;
   opacity: 0.35;
 }
+/* Toldo a rayas de la carta: cada raya termina en un festón. */
+.toldo {
+  --feston: 18px;
+  background:
+    linear-gradient(180deg, rgb(43 29 23 / 0.16), transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      var(--marca) 0 calc(2 * var(--feston)),
+      var(--fondo) calc(2 * var(--feston)) calc(4 * var(--feston))
+    );
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--feston)) no-repeat,
+    radial-gradient(circle at 50% 0, #000 calc(var(--feston) - 0.5px), #0000 var(--feston)) bottom left /
+      calc(2 * var(--feston)) var(--feston) repeat-x;
+}
 
 @media print {
   @page {

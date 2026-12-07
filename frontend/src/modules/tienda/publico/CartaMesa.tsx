@@ -21,14 +21,7 @@ import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } fr
 import { ErrorApi } from "@/shared/api/cliente";
 import { formatoSoles, unidadCorta } from "@/shared/formato";
 import { sonarAgregar, sonarExito } from "@/shared/sonidos";
-import {
-  type Carta,
-  type PaseMesa,
-  type PedidoMesa,
-  type ProductoCarta,
-  tiendaPublicaApi,
-  urlImagenTienda,
-} from "../api";
+import { type Carta, type PaseMesa, type PedidoMesa, type ProductoCarta, tiendaPublicaApi } from "../api";
 import {
   Cantidad,
   Chispas,
@@ -187,16 +180,16 @@ export function CartaMesa({
 
   return (
     <div {...raizTienda(tienda)} className="tienda min-h-dvh bg-[var(--fondo-2)] pb-40 lg:pb-16">
-      <Portadilla tienda={tienda} />
+      <Toldo tienda={tienda} />
 
-      <div className="relative mx-auto max-w-[1320px] lg:grid lg:grid-cols-[220px_minmax(0,1fr)_340px] lg:gap-8 lg:px-8">
+      <div className="relative mx-auto max-w-[1480px] lg:grid lg:grid-cols-[200px_minmax(0,1fr)_330px] lg:gap-8 lg:px-8 xl:grid-cols-[230px_minmax(0,1fr)_360px] xl:gap-12">
         {/* Escritorio: índice de la carta */}
         <aside className="hidden lg:block lg:pt-6">
           <IndiceCarta secciones={secciones} activa={activa} />
         </aside>
 
-        {/* La hoja de la carta, sobre la portada */}
-        <main className="relative -mt-8 min-w-0 rounded-t-[28px] bg-white px-4 pb-12 shadow-[0_-14px_30px_-22px_rgb(43_29_23/0.4)] sm:-mt-10 sm:px-8 lg:-mt-20 lg:rounded-[28px] lg:px-14 lg:pb-14 lg:shadow-[0_34px_70px_-40px_rgb(43_29_23/0.5)]">
+        {/* La hoja de la carta, con el letrero colgando del toldo */}
+        <main className="relative mt-[96px] min-w-0 rounded-t-[28px] bg-white px-4 pb-12 shadow-[0_-14px_30px_-22px_rgb(43_29_23/0.35)] sm:px-8 lg:rounded-[28px] lg:px-14 lg:pb-14 lg:shadow-[0_34px_70px_-40px_rgb(43_29_23/0.5)]">
           <span
             aria-hidden
             className="pointer-events-none absolute inset-3 hidden rounded-[20px] border border-[var(--marca-media)] opacity-70 lg:block"
@@ -260,7 +253,7 @@ export function CartaMesa({
                 className="scroll-mt-40 pt-12 lg:scroll-mt-6"
               >
                 <EncabezadoSeccion nombre={seccion.nombre} cantidad={seccion.productos.length} />
-                <ul className="mt-3 grid grid-cols-1 2xl:grid-cols-2 2xl:gap-x-12">
+                <ul className="mt-3">
                   {seccion.productos.map((producto, k) => (
                     <TarjetaProducto key={producto.id} indice={k} {...propsFila(producto)} />
                   ))}
@@ -422,55 +415,35 @@ function useSeccionActiva(ids: string[]) {
 
 // ───────────────────────────── Cabecera ─────────────────────────────
 
-/** La foto del local arriba, como la tapa de la carta. */
-function Portadilla({ tienda }: { tienda: Carta["tienda"] }) {
+/** El toldo a rayas de la pastelería, con su festón; se despliega al abrir. */
+function Toldo({ tienda }: { tienda: Carta["tienda"] }) {
+  const reducir = useReducedMotion();
   return (
-    <div className="relative h-[180px] overflow-hidden sm:h-[230px] lg:h-[280px]">
-      {tienda.tienePortada ? (
-        <motion.img
-          src={urlImagenTienda(tienda.slug, "portada", tienda.version)}
-          alt=""
-          initial={{ scale: 1.12 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 1.4, ease: SALIDA }}
-          className="absolute inset-0 size-full object-cover"
+    <div className="relative z-20">
+      <div className="[filter:drop-shadow(0_12px_10px_rgb(43_29_23/0.16))]">
+        <motion.div
+          initial={reducir ? false : { scaleY: 0.15 }}
+          animate={{ scaleY: 1 }}
+          transition={{ type: "spring", bounce: 0.3, duration: 0.9 }}
+          style={{ transformOrigin: "50% 0%" }}
+          className="toldo h-[88px] pt-[env(safe-area-inset-top)] sm:h-[100px]"
         />
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,var(--marca-media),var(--marca-suave)_55%,var(--fondo-2))]">
-          <Chispas />
-        </div>
-      )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/5 to-black/30" />
-      <div className="absolute inset-x-0 top-0 mx-auto flex max-w-[1320px] items-center px-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 lg:px-8">
-        <a
-          href={`/${tienda.slug}/`}
-          aria-label={`Ir a ${tienda.nombre}`}
-          className="grid size-11 place-items-center rounded-full bg-white/85 text-[#2b1d17] shadow-lg backdrop-blur transition active:scale-95"
-        >
-          <ChevronLeft className="size-5" />
-        </a>
       </div>
+      <a
+        href={`/${tienda.slug}/`}
+        aria-label={`Ir a ${tienda.nombre}`}
+        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-4 grid size-11 place-items-center rounded-full bg-white text-[#2b1d17] shadow-lg transition active:scale-95 sm:left-6 lg:left-8"
+      >
+        <ChevronLeft className="size-5" />
+      </a>
     </div>
   );
 }
 
-/** Ramitas de carta impresa, a los lados de un punto. */
-function Ramitas({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 120 16" className={`h-4 w-28 text-[var(--marca)] ${className}`} aria-hidden>
-      <path
-        d="M4 8 C 24 2, 36 14, 52 8 M116 8 C 96 2, 84 14, 68 8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <circle cx="60" cy="8" r="3.2" fill="currentColor" />
-    </svg>
-  );
-}
-
-/** Membrete de la hoja: logo, nombre, la mesa y lo que se puede hacer. */
+/**
+ * Membrete de la hoja: un letrero que cuelga del toldo con el nombre de la
+ * mesa (se mece al llegar) y, debajo, lo que se puede hacer.
+ */
 function Membrete({
   tienda,
   pase,
@@ -488,6 +461,7 @@ function Membrete({
   productos: number;
   categorias: number;
 }) {
+  const reducir = useReducedMotion();
   const [titulo, texto] = pase
     ? puedePedir
       ? [pase.mesa.nombre, "Elige lo que se te antoje y envía tu pedido. Pagas al final, en caja."]
@@ -497,55 +471,82 @@ function Membrete({
       : ["Nuestra carta", "Para pedir desde tu mesa, escanea el código QR que está sobre ella."];
 
   return (
-    <motion.header
-      initial={{ opacity: 0, y: 18 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay: 0.1, ease: SALIDA }}
-      className="relative text-center"
-    >
-      <LogoTienda
-        tienda={tienda}
-        className="relative mx-auto -mt-11 size-[80px] rounded-full text-[32px] shadow-[0_12px_28px_-12px_rgb(43_29_23/0.5)] ring-[5px] ring-white lg:-mt-14 lg:size-[96px]"
-      />
-      <p className="mt-3 text-[14px] font-medium text-[var(--suave)]">{tienda.nombre}</p>
-      <h1 className="tienda-titulo mt-1 text-[clamp(36px,9vw,62px)] leading-[1.02] text-balance">{titulo}</h1>
-      <Ramitas className="mx-auto mt-3" />
-      {pase && (
-        <p className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--marca-oscura)]">
-          <MapPin className="size-4" /> {pase.mesa.sucursal}
-        </p>
-      )}
-      <p className="mx-auto mt-2 max-w-[44ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
-
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] text-[var(--suave)]">
-        <span>
-          <b className="cifra font-semibold text-[var(--tinta)]">{productos}</b>{" "}
-          {productos === 1 ? "producto" : "productos"}
-        </span>
-        <span className="text-[var(--marca-media)]" aria-hidden>
-          ✦
-        </span>
-        <span>
-          <b className="cifra font-semibold text-[var(--tinta)]">{categorias}</b>{" "}
-          {categorias === 1 ? "categoría" : "categorías"}
-        </span>
-        <span className="text-[var(--marca-media)]" aria-hidden>
-          ✦
-        </span>
-        {pase && puedePedir ? <RelojMesa restante={restante} compacto /> : <span>Pagas en caja</span>}
-      </div>
-
-      {!pase && (
-        <div className="mx-auto mt-5 flex max-w-[420px] items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3 text-left">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
-            <ScanLine className="size-5" />
+    <header className="relative text-center">
+      {/* El letrero: los cordones nacen bajo el toldo y giran con él. */}
+      <motion.div
+        initial={reducir ? false : { rotate: -9 }}
+        animate={{ rotate: 0 }}
+        transition={{ type: "spring", stiffness: 60, damping: 5, mass: 1.1, delay: 0.25 }}
+        style={{ transformOrigin: "50% 0%" }}
+        className="relative z-10 mx-auto -mt-[104px] w-[88%] max-w-[440px] pt-16"
+      >
+        {["left-[22%]", "right-[22%]"].map((lado) => (
+          <span
+            key={lado}
+            aria-hidden
+            className={`absolute top-0 ${lado} h-16 w-0.5 bg-[var(--marca-oscura)]/55`}
+          >
+            <span className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rounded-full border-2 border-[var(--marca-oscura)]/60 bg-white" />
           </span>
-          <p className="text-[13.5px] leading-snug text-[var(--suave)]">
-            El QR de la mesa te da 15 minutos para enviar tu pedido desde aquí.
-          </p>
+        ))}
+        <div className="relative rounded-[22px] bg-[var(--marca-oscura)] px-6 pt-10 pb-6 text-white shadow-[0_26px_44px_-24px_rgb(43_29_23/0.75)] sm:px-10">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-[7px] rounded-[16px] border border-dashed border-white/30"
+          />
+          <LogoTienda
+            tienda={tienda}
+            className="absolute -top-8 left-1/2 size-16 -translate-x-1/2 rounded-full text-[26px] shadow-lg ring-4 ring-white"
+          />
+          <p className="relative text-[13.5px] font-medium text-white/75">{tienda.nombre}</p>
+          <h1 className="tienda-titulo relative mt-1 text-[clamp(34px,8vw,54px)] leading-[1.02] text-balance">
+            {titulo}
+          </h1>
+          {pase && (
+            <p className="relative mt-2.5 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white/85">
+              <MapPin className="size-4" /> {pase.mesa.sucursal}
+            </p>
+          )}
         </div>
-      )}
-    </motion.header>
+      </motion.div>
+
+      <motion.div
+        initial={reducir ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.45, ease: SALIDA }}
+      >
+        <p className="mx-auto mt-6 max-w-[44ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] text-[var(--suave)]">
+          <span>
+            <b className="cifra font-semibold text-[var(--tinta)]">{productos}</b>{" "}
+            {productos === 1 ? "producto" : "productos"}
+          </span>
+          <span className="text-[var(--marca-media)]" aria-hidden>
+            ✦
+          </span>
+          <span>
+            <b className="cifra font-semibold text-[var(--tinta)]">{categorias}</b>{" "}
+            {categorias === 1 ? "categoría" : "categorías"}
+          </span>
+          <span className="text-[var(--marca-media)]" aria-hidden>
+            ✦
+          </span>
+          {pase && puedePedir ? <RelojMesa restante={restante} compacto /> : <span>Pagas en caja</span>}
+        </div>
+
+        {!pase && (
+          <div className="mx-auto mt-5 flex max-w-[420px] items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3 text-left">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
+              <ScanLine className="size-5" />
+            </span>
+            <p className="text-[13.5px] leading-snug text-[var(--suave)]">
+              El QR de la mesa te da 15 minutos para enviar tu pedido desde aquí.
+            </p>
+          </div>
+        )}
+      </motion.div>
+    </header>
   );
 }
 
