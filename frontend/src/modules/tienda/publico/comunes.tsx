@@ -1,8 +1,9 @@
 "use client";
 
-import { Box, ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { Box, ChevronLeft, ChevronRight, Maximize2, Minus, Plus, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { formatoSoles, unidadCorta } from "@/shared/formato";
 import { Isotipo } from "@/shared/ui/Logo";
@@ -401,6 +402,7 @@ function GaleriaFotos({
   ];
   const [actual, setActual] = useState(0);
   const [direccion, setDireccion] = useState(1);
+  const [grande, setGrande] = useState(false);
   const total = fotos.length;
   const ir = (paso: number) => {
     if (total < 2) return;
@@ -440,11 +442,37 @@ function GaleriaFotos({
         />
       </AnimatePresence>
 
-      {total > 1 && (
-        <>
-          <span className="cifra absolute top-3 left-3 rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur">
+      <div className="absolute top-3 left-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setGrande(true)}
+          aria-label="Ver las fotos en grande"
+          title="Ver en grande"
+          className="grid size-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/60 active:scale-95"
+        >
+          <Maximize2 className="size-4" />
+        </button>
+        {total > 1 && (
+          <span className="cifra rounded-full bg-black/45 px-2.5 py-1 text-[12px] font-semibold text-white backdrop-blur">
             {actual + 1} / {total}
           </span>
+        )}
+      </div>
+
+      <VisorFotos
+        abierto={grande}
+        fotos={fotos}
+        nombre={producto.nombre}
+        actual={actual}
+        alCambiar={(i) => {
+          setDireccion(i > actual ? 1 : -1);
+          setActual(i);
+        }}
+        alCerrar={() => setGrande(false)}
+      />
+
+      {total > 1 && (
+        <>
           {[
             { paso: -1, Icono: ChevronLeft, clase: "left-3", texto: "Foto anterior" },
             { paso: 1, Icono: ChevronRight, clase: "right-3", texto: "Foto siguiente" },
@@ -482,6 +510,146 @@ function GaleriaFotos({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Las fotos del producto a pantalla completa, enteras (sin recortar). Se pasan
+ * con flechas, con el teclado o deslizando; Esc o la X la cierran.
+ */
+function VisorFotos({
+  abierto,
+  fotos,
+  nombre,
+  actual,
+  alCambiar,
+  alCerrar,
+}: {
+  abierto: boolean;
+  fotos: string[];
+  nombre: string;
+  actual: number;
+  alCambiar: (i: number) => void;
+  alCerrar: () => void;
+}) {
+  const total = fotos.length;
+  const ir = (paso: number) => total > 1 && alCambiar((actual + paso + total) % total);
+  const irRef = useRef(ir);
+  irRef.current = ir;
+
+  useEffect(() => {
+    if (!abierto) return;
+    // En captura: Esc cierra solo el visor, no la ficha que está debajo.
+    const teclas = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        alCerrar();
+      } else if (e.key === "ArrowRight") irRef.current(1);
+      else if (e.key === "ArrowLeft") irRef.current(-1);
+    };
+    window.addEventListener("keydown", teclas, true);
+    return () => window.removeEventListener("keydown", teclas, true);
+  }, [abierto, alCerrar]);
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Fotos de ${nombre}`}
+          className="fixed inset-0 z-[90] flex flex-col bg-[#120c09]/95 backdrop-blur-sm"
+          onClick={alCerrar}
+        >
+          <div className="flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] text-white sm:px-6">
+            <p className="min-w-0 truncate text-[15px] font-semibold">
+              {nombre}
+              {total > 1 && (
+                <span className="cifra ml-2 font-normal text-white/60">
+                  {actual + 1} / {total}
+                </span>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={alCerrar}
+              aria-label="Cerrar"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+
+          <div className="relative min-h-0 flex-1">
+            <AnimatePresence initial={false} mode="popLayout">
+              <motion.img
+                key={actual}
+                src={fotos[actual]}
+                alt={`${nombre}, foto ${actual + 1}`}
+                draggable={false}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3, ease: SALIDA }}
+                drag={total > 1 ? "x" : false}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.3}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x < -60) ir(1);
+                  else if (info.offset.x > 60) ir(-1);
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="absolute inset-0 m-auto max-h-full max-w-full touch-pan-y object-contain p-3 sm:p-8"
+              />
+            </AnimatePresence>
+            {total > 1 &&
+              [
+                { paso: -1, Icono: ChevronLeft, clase: "left-3 sm:left-6", texto: "Foto anterior" },
+                { paso: 1, Icono: ChevronRight, clase: "right-3 sm:right-6", texto: "Foto siguiente" },
+              ].map(({ paso, Icono, clase, texto }) => (
+                <button
+                  key={paso}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    ir(paso);
+                  }}
+                  aria-label={texto}
+                  className={`absolute top-1/2 ${clase} grid size-12 -translate-y-1/2 place-items-center rounded-full bg-white/12 text-white transition hover:bg-white/25`}
+                >
+                  <Icono className="size-6" />
+                </button>
+              ))}
+          </div>
+
+          {total > 1 && (
+            <div className="flex justify-center gap-2 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {fotos.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    alCambiar(i);
+                  }}
+                  aria-label={`Ver foto ${i + 1}`}
+                  className={`size-14 overflow-hidden rounded-[10px] transition sm:size-16 ${i === actual ? "opacity-100 ring-2 ring-white" : "opacity-50 hover:opacity-80"}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" className="size-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
   );
 }
 
