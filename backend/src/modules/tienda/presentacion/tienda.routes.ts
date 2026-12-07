@@ -15,6 +15,7 @@ import {
   esquemaCobroMesa,
   esquemaCodigoMesa,
   esquemaFiltroMesas,
+  esquemaFotoGaleria,
   esquemaImagen,
   esquemaNuevaMesa,
   esquemaPedido,
@@ -221,6 +222,18 @@ export function crearRutasTienda(
     manejar(async (req, res) => {
       const { slug, id } = validar(esquemaArchivoProducto, req.params);
       enviarArchivo(res, await deps.carta.archivoDeProducto(slug, id, "foto"), "public, max-age=3600");
+    }),
+  );
+
+  router.get(
+    "/publico/tiendas/:slug/productos/:id/fotos/:referencia",
+    manejar(async (req, res) => {
+      const { slug, id, referencia } = validar(esquemaFotoGaleria, req.params);
+      enviarArchivo(
+        res,
+        await deps.carta.fotoDeGaleria(slug, id, referencia),
+        "public, max-age=86400, immutable",
+      );
     }),
   );
 

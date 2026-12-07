@@ -7,12 +7,13 @@ import type { BuscarProductos } from "../aplicacion/buscar-productos";
 import type { EditarProducto } from "../aplicacion/editar-producto";
 import type { CategoriaRepository } from "../aplicacion/puertos";
 import type { RegistrarCategoria, RegistrarProducto } from "../aplicacion/registrar-producto";
-import type { GestionarModelo, ObtenerFoto, SubirFoto } from "../aplicacion/subir-foto";
+import type { GestionarGaleria, GestionarModelo, ObtenerFoto, SubirFoto } from "../aplicacion/subir-foto";
 import { TAMANO_MAXIMO_IMAGEN } from "../dominio/imagen";
 import { TAMANO_MAXIMO_MODELO } from "../dominio/modelo3d";
 import {
   esquemaCodigo,
   esquemaEdicionProducto,
+  esquemaFotoGaleria,
   esquemaListaProductos,
   esquemaNuevaCategoria,
   esquemaNuevoProducto,
@@ -25,6 +26,7 @@ export interface DependenciasCatalogo {
   registrarCategoria: RegistrarCategoria;
   subirFoto: SubirFoto;
   obtenerFoto: ObtenerFoto;
+  galeria: GestionarGaleria;
   modelo: GestionarModelo;
   categorias: CategoriaRepository;
 }
@@ -140,6 +142,42 @@ export function crearRutasCatalogo(deps: DependenciasCatalogo, seguridad: Seguri
 
       // Caché privada del navegador: la foto es de este negocio.
       res.setHeader("Cache-Control", "private, max-age=3600");
+      res.type(foto.tipo).send(foto.contenido);
+    }),
+  );
+
+  // ─────────────────────────── Galería ───────────────────────────
+
+  router.post(
+    "/productos/:id/fotos",
+    ...gestiona,
+    recibirFoto.single("foto"),
+    manejar(async (req, res) => {
+      const { id } = validar(esquemaId, req.params);
+      const contenido = req.file?.buffer ?? Buffer.alloc(0);
+
+      res.status(201).json(await deps.galeria.agregar(actorDeNegocio(req).negocioId, id, contenido));
+    }),
+  );
+
+  router.delete(
+    "/productos/:id/fotos/:referencia",
+    ...gestiona,
+    manejar(async (req, res) => {
+      const { id, referencia } = validar(esquemaFotoGaleria, req.params);
+      res.json(await deps.galeria.quitar(actorDeNegocio(req).negocioId, id, referencia));
+    }),
+  );
+
+  router.get(
+    "/productos/:id/fotos/:referencia",
+    ...delNegocio,
+    manejar(async (req, res) => {
+      const { id, referencia } = validar(esquemaFotoGaleria, req.params);
+      const foto = await deps.galeria.obtener(actorDeNegocio(req).negocioId, id, referencia);
+
+      // Cada referencia es una foto distinta: no cambia nunca.
+      res.setHeader("Cache-Control", "private, max-age=86400, immutable");
       res.type(foto.tipo).send(foto.contenido);
     }),
   );

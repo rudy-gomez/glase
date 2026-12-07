@@ -253,6 +253,8 @@ model Producto {
   perecible      Boolean  @default(true)
   stockMinimo    Int      @default(0)
   fotoKey        String?
+  /// Fotos extra de la galería (claves del almacén), en orden.
+  galeria        String[] @default([])
   /// Modelo 3D (.glb) para verlo en la carta y en realidad aumentada.
   modeloKey      String?
   activo         Boolean  @default(true)

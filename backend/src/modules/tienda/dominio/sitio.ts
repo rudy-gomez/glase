@@ -7,6 +7,10 @@
 export const ESTILOS_SITIO = ["clasico", "moderno", "artesanal"] as const;
 export type EstiloSitio = (typeof ESTILOS_SITIO)[number];
 
+/** Diseños de la primera sección: la bandeja que gira o la vitrina con arco. */
+export const PORTADAS_SITIO = ["bandeja", "vitrina"] as const;
+export type PortadaSitio = (typeof PORTADAS_SITIO)[number];
+
 export const SECCIONES_SITIO = ["favoritos", "carta", "ver3d", "comoPedir", "visitanos"] as const;
 export type SeccionSitio = (typeof SECCIONES_SITIO)[number];
 
@@ -15,6 +19,7 @@ export const MAX_DESTACADOS = 8;
 
 export interface SitioTienda {
   estilo: EstiloSitio;
+  portada: PortadaSitio;
   /** Frase grande de la portada; sin ella se usa el nombre del negocio. */
   titular: string | null;
   /** Producto de la portada; sin él se usa el de mayor precio con foto. */
@@ -26,6 +31,7 @@ export interface SitioTienda {
 
 export const SITIO_POR_DEFECTO: SitioTienda = {
   estilo: "clasico",
+  portada: "bandeja",
   titular: null,
   estrellaId: null,
   destacados: [],
@@ -50,6 +56,9 @@ export function normalizarSitio(valor: unknown): SitioTienda {
     estilo: ESTILOS_SITIO.includes(datos.estilo as EstiloSitio)
       ? (datos.estilo as EstiloSitio)
       : SITIO_POR_DEFECTO.estilo,
+    portada: PORTADAS_SITIO.includes(datos.portada as PortadaSitio)
+      ? (datos.portada as PortadaSitio)
+      : SITIO_POR_DEFECTO.portada,
     titular: titular || null,
     estrellaId: typeof datos.estrellaId === "string" && UUID.test(datos.estrellaId) ? datos.estrellaId : null,
     destacados: destacados.slice(0, MAX_DESTACADOS),

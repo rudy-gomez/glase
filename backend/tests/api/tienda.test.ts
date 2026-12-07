@@ -143,6 +143,7 @@ describe("API · Tienda · módulo y configuración", () => {
     const { adminA } = await tiendaPublicada();
     const sitio = {
       estilo: "artesanal",
+      portada: "vitrina",
       titular: "Tortas de casa, como las de la abuela",
       estrellaId: tortaId,
       destacados: [tortaId, tortaId],
@@ -158,12 +159,17 @@ describe("API · Tienda · módulo y configuración", () => {
     // Guardar solo los datos (sin «sitio») no borra la personalización.
     await adminA.put("/api/v1/tienda").send({ slug: "dulce-a", colorMarca: "#a0522d", publicada: true });
     const { body } = await request(app).get("/api/v1/publico/tiendas/dulce-a");
-    expect(body.tienda.sitio).toMatchObject({ estilo: "artesanal", estrellaId: tortaId });
+    expect(body.tienda.sitio).toMatchObject({ estilo: "artesanal", portada: "vitrina", estrellaId: tortaId });
 
     const invalido = await adminA
       .put("/api/v1/tienda")
       .send({ slug: "dulce-a", colorMarca: "#a0522d", publicada: true, sitio: { ...sitio, estilo: "neon" } });
     expect(invalido.status).toBe(400);
+
+    const otraPortada = await adminA
+      .put("/api/v1/tienda")
+      .send({ slug: "dulce-a", colorMarca: "#a0522d", publicada: true, sitio: { ...sitio, portada: "carrusel" } });
+    expect(otraPortada.status).toBe(400);
   });
 
   it("solo el administrador configura la tienda", async () => {
@@ -201,6 +207,24 @@ describe("API · Tienda · carta pública", () => {
     expect((await request(app).get(`/api/v1/publico/tiendas/dulce-a/productos/${panB.id}/foto`)).status).toBe(
       404,
     );
+  });
+
+  it("la carta muestra la galería del producto y sirve sus fotos", async () => {
+    const { adminA } = await tiendaPublicada();
+    const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+    const { body: producto } = await adminA.post(`/api/v1/productos/${tortaId}/fotos`).attach("foto", PNG, "t.png");
+    const [referencia] = producto.galeria;
+
+    const { body } = await request(app).get("/api/v1/publico/tiendas/dulce-a");
+    const torta = body.productos.find((p: { id: string }) => p.id === tortaId);
+    expect(torta.galeria).toEqual([referencia]);
+
+    const foto = await request(app).get(`/api/v1/publico/tiendas/dulce-a/productos/${tortaId}/fotos/${referencia}`);
+    expect(foto.status).toBe(200);
+    expect(foto.headers["cache-control"]).toContain("immutable");
+    expect(
+      (await request(app).get(`/api/v1/publico/tiendas/dulce-a/productos/${tortaId}/fotos/1700000000000`)).status,
+    ).toBe(404);
   });
 
   it("una tienda sin publicar o de un negocio suspendido no se muestra", async () => {

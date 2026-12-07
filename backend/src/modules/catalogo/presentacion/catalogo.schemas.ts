@@ -47,3 +47,8 @@ export const esquemaNuevaCategoria = z.object({
 });
 
 export const esquemaCodigo = z.object({ codigo: z.string().max(20) });
+
+export const esquemaFotoGaleria = z.object({
+  id: z.string().uuid("Identificador no válido."),
+  referencia: z.string().regex(/^\d{10,16}$/, "Foto no válida."),
+});

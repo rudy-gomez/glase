@@ -13,5 +13,8 @@ export const codigoEnUso = () =>
 
 export const fotoNoEncontrada = () => noEncontrado("FOTO_NO_ENCONTRADA", "El producto no tiene foto.");
 
+export const galeriaLlena = (maximo: number) =>
+  conflicto("GALERIA_LLENA", `El producto ya tiene ${maximo} fotos extra. Quita una para agregar otra.`);
+
 export const modeloNoEncontrado = () =>
   noEncontrado("MODELO_NO_ENCONTRADO", "El producto no tiene modelo 3D.");

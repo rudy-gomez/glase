@@ -8,6 +8,7 @@ import type {
   Producto,
   ProductoRepository,
 } from "../aplicacion/puertos";
+import { referenciaDe } from "../dominio/galeria";
 import type { ProductoValido } from "../dominio/producto";
 
 // ──────────────────────────── Categorías ────────────────────────────
@@ -60,6 +61,7 @@ function aProducto(fila: FilaProducto): Producto {
     perecible: fila.perecible,
     stockMinimo: fila.stockMinimo,
     tieneFoto: fila.fotoKey !== null,
+    galeria: fila.galeria.map(referenciaDe),
     tieneModelo: fila.modeloKey !== null,
     activo: fila.activo,
   };
@@ -148,6 +150,20 @@ export class ProductoRepositoryPrisma implements ProductoRepository {
     const fila = await this.db.producto.update({
       where: { id, negocioId },
       data: { fotoKey: clave },
+      include: conCategoria,
+    });
+    return aProducto(fila);
+  }
+
+  async clavesDeGaleria(negocioId: string, id: string) {
+    const fila = await this.db.producto.findFirst({ where: { id, negocioId }, select: { galeria: true } });
+    return fila?.galeria ?? [];
+  }
+
+  async guardarGaleria(negocioId: string, id: string, claves: string[]) {
+    const fila = await this.db.producto.update({
+      where: { id, negocioId },
+      data: { galeria: claves },
       include: conCategoria,
     });
     return aProducto(fila);

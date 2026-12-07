@@ -21,6 +21,8 @@ export interface Producto {
   perecible: boolean;
   stockMinimo: number;
   tieneFoto: boolean;
+  /** Referencias de las fotos extra, en orden. */
+  galeria: string[];
   tieneModelo: boolean;
   activo: boolean;
 }
@@ -59,6 +61,8 @@ export interface ProductoRepository {
   ): Promise<Producto>;
   claveDeFoto(negocioId: string, id: string): Promise<string | null>;
   guardarClaveFoto(negocioId: string, id: string, clave: string): Promise<Producto>;
+  clavesDeGaleria(negocioId: string, id: string): Promise<string[]>;
+  guardarGaleria(negocioId: string, id: string, claves: string[]): Promise<Producto>;
   claveDeModelo(negocioId: string, id: string): Promise<string | null>;
   guardarClaveModelo(negocioId: string, id: string, clave: string | null): Promise<Producto>;
 }

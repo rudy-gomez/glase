@@ -310,6 +310,43 @@ paths:
         "200": { description: Modelo., content: { model/gltf-binary: {} } }
         "404": { $ref: "#/components/responses/NoEncontrado" }
 
+  /productos/{id}/fotos:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Tienda]
+      summary: Agregar una foto a la galería del producto (hasta 4; JPEG, PNG o WebP de hasta 5 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto: { type: string, format: binary }
+      responses:
+        "201": { description: Producto con la nueva referencia al final de `galeria`. }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409": { description: "GALERIA_LLENA: ya tiene 4 fotos extra." }
+        "422": { description: Formato de imagen no válido. }
+
+  /productos/{id}/fotos/{referencia}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { $ref: "#/components/parameters/ReferenciaFoto" }
+    get:
+      tags: [Tienda]
+      summary: Ver una foto de la galería (con sesión)
+      responses:
+        "200": { description: Imagen. }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    delete:
+      tags: [Tienda]
+      summary: Quitar una foto de la galería
+      responses:
+        "200": { description: Producto sin esa referencia en `galeria`. }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
   /publico/tiendas/{slug}:
     get:
       tags: [Tienda pública]
@@ -342,6 +379,19 @@ paths:
       summary: Foto de un producto de la carta
       security: []
       parameters: [{ $ref: "#/components/parameters/Slug" }, { $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Imagen. }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /publico/tiendas/{slug}/productos/{id}/fotos/{referencia}:
+    get:
+      tags: [Tienda pública]
+      summary: Foto de la galería de un producto (no cambia nunca; caché inmutable)
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/Slug" }
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/ReferenciaFoto" }
       responses:
         "200": { description: Imagen. }
         "404": { $ref: "#/components/responses/NoEncontrado" }
@@ -429,6 +479,12 @@ components:
       in: path
       required: true
       schema: { type: string, example: dulce-ayacucho }
+    ReferenciaFoto:
+      name: referencia
+      in: path
+      required: true
+      description: Referencia de la foto en la galería del producto.
+      schema: { type: string, pattern: "^[0-9]{10,16}$", example: "1765110000000" }
 
   responses:
     ConflictoTienda:
@@ -464,6 +520,7 @@ components:
       required: [estilo, destacados, secciones]
       properties:
         estilo: { type: string, enum: [clasico, moderno, artesanal] }
+        portada: { type: string, enum: [bandeja, vitrina], default: bandeja, description: "Diseño de la primera sección." }
         titular: { type: string, nullable: true, maxLength: 80, description: "Frase de la portada; sin ella se usa el nombre." }
         estrellaId: { type: string, format: uuid, nullable: true, description: "Producto de la portada." }
         destacados: { type: array, maxItems: 8, items: { type: string, format: uuid } }
@@ -535,6 +592,11 @@ components:
               unidad: { type: string }
               unidadNombre: { type: string, nullable: true }
               tieneFoto: { type: boolean }
+              galeria:
+                type: array
+                maxItems: 4
+                description: Referencias de las fotos extra, en orden.
+                items: { type: string, example: "1765110000000" }
               tieneModelo: { type: boolean }
 
     PaseMesa:

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ESTILOS_SITIO, MAX_DESTACADOS, SECCIONES_SITIO } from "../dominio/sitio";
+import { ESTILOS_SITIO, MAX_DESTACADOS, PORTADAS_SITIO, SECCIONES_SITIO } from "../dominio/sitio";
 
 const textoOpcional = (maximo: number) =>
   z
@@ -37,6 +37,7 @@ export const esquemaTienda = z.object({
   sitio: z
     .object({
       estilo: z.enum(ESTILOS_SITIO),
+      portada: z.enum(PORTADAS_SITIO).default("bandeja"),
       titular: textoOpcional(80),
       estrellaId: z.string().uuid().nullish().transform((valor) => valor ?? null),
       destacados: z
@@ -71,6 +72,10 @@ export const esquemaSlug = z.object({ slug: z.string().trim().toLowerCase().max(
 export const esquemaArchivoProducto = z.object({
   slug: z.string().trim().toLowerCase().max(40),
   id: z.string().uuid(),
+});
+
+export const esquemaFotoGaleria = esquemaArchivoProducto.extend({
+  referencia: z.string().regex(/^\d{10,16}$/),
 });
 
 export const esquemaCodigoMesa = z.object({

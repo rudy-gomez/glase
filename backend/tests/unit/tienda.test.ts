@@ -23,6 +23,7 @@ describe("Tienda · personalización del sitio", () => {
     const id = "6f1c2b9e-3a4d-4c5e-8f70-112233445566";
     const sitio = normalizarSitio({
       estilo: "neon",
+      portada: "carrusel",
       titular: "   ",
       estrellaId: "no-es-uuid",
       destacados: [id, id, 7, "x"],
@@ -30,6 +31,7 @@ describe("Tienda · personalización del sitio", () => {
     });
     expect(sitio).toEqual({
       estilo: "clasico",
+      portada: "bandeja",
       titular: null,
       estrellaId: null,
       destacados: [id],

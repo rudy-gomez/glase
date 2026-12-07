@@ -160,6 +160,8 @@ export interface ProductoCarta {
   unidad: string;
   unidadNombre: string | null;
   tieneFoto: boolean;
+  /** Referencias de las fotos extra (galería), en orden. */
+  galeria: string[];
   tieneModelo: boolean;
 }
 
@@ -170,6 +172,8 @@ export interface CartaConsulta {
   disponibles(negocioId: string, sucursalId: string): Promise<Record<string, number>>;
   /** Clave del archivo de un producto activo del negocio. */
   claveArchivo(negocioId: string, productoId: string, tipo: "foto" | "modelo"): Promise<string | null>;
+  /** Clave de una foto de la galería de un producto activo del negocio. */
+  claveDeGaleria(negocioId: string, productoId: string, referencia: string): Promise<string | null>;
 }
 
 /** Contratos de otros módulos que usa la tienda. */

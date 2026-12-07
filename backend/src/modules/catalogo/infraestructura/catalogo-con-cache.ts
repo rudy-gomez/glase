@@ -36,6 +36,10 @@ export class ProductoRepositoryConCache implements ProductoRepository {
     return this.repositorio.claveDeFoto(negocioId, id);
   }
 
+  clavesDeGaleria(negocioId: string, id: string) {
+    return this.repositorio.clavesDeGaleria(negocioId, id);
+  }
+
   claveDeModelo(negocioId: string, id: string) {
     return this.repositorio.claveDeModelo(negocioId, id);
   }
@@ -56,6 +60,12 @@ export class ProductoRepositoryConCache implements ProductoRepository {
 
   async guardarClaveFoto(...argumentos: Parameters<ProductoRepository["guardarClaveFoto"]>) {
     const producto = await this.repositorio.guardarClaveFoto(...argumentos);
+    this.cache.invalidar(`${argumentos[0]}:`);
+    return producto;
+  }
+
+  async guardarGaleria(...argumentos: Parameters<ProductoRepository["guardarGaleria"]>) {
+    const producto = await this.repositorio.guardarGaleria(...argumentos);
     this.cache.invalidar(`${argumentos[0]}:`);
     return producto;
   }

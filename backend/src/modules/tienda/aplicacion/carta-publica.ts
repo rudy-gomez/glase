@@ -56,6 +56,11 @@ export class CartaPublica {
     return this.archivo(await this.carta.claveArchivo(tienda.negocioId, productoId, tipo));
   }
 
+  async fotoDeGaleria(slug: string, productoId: string, referencia: string) {
+    const tienda = await this.tienda(slug);
+    return this.archivo(await this.carta.claveDeGaleria(tienda.negocioId, productoId, referencia));
+  }
+
   private async archivo(clave: string | null) {
     const archivo = clave ? await this.almacen.obtener(clave) : null;
     if (!archivo) throw tiendaNoEncontrada();

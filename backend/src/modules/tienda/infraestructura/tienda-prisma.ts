@@ -22,6 +22,7 @@ import type {
   TiendaPublica,
   TiendaRepository,
 } from "../aplicacion/puertos";
+import { claveDeReferencia, referenciaDe } from "../../catalogo";
 import { normalizarSitio } from "../dominio/sitio";
 
 // ───────────────────────────── Tienda ─────────────────────────────
@@ -378,6 +379,7 @@ export class CartaConsultaPrisma implements CartaConsulta {
       unidad: fila.unidad,
       unidadNombre: fila.unidadNombre,
       tieneFoto: fila.fotoKey !== null,
+      galeria: fila.galeria.map(referenciaDe),
       tieneModelo: fila.modeloKey !== null,
     }));
   }
@@ -403,5 +405,13 @@ export class CartaConsultaPrisma implements CartaConsulta {
       select: { fotoKey: true, modeloKey: true },
     });
     return (tipo === "foto" ? fila?.fotoKey : fila?.modeloKey) ?? null;
+  }
+
+  async claveDeGaleria(negocioId: string, productoId: string, referencia: string) {
+    const fila = await this.db.producto.findFirst({
+      where: { id: productoId, negocioId, activo: true },
+      select: { galeria: true },
+    });
+    return claveDeReferencia(fila?.galeria ?? [], referencia);
   }
 }

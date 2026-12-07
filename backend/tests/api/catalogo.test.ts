@@ -81,6 +81,38 @@ describe("API · Catálogo", () => {
     expect(invalida.status).toBe(422);
   });
 
+  it("guarda hasta 4 fotos extra en la galería y permite quitarlas", async () => {
+    const adminA = await ingresar("admin@a.pe");
+    const adminB = await ingresar("admin@b.pe");
+    const { body: producto } = await adminA
+      .post("/api/v1/productos")
+      .send({ nombre: "Torta helada", categoriaId: escenario.categoriaA, precio: 45 });
+    expect(producto.galeria).toEqual([]);
+
+    let ultima = producto;
+    for (let i = 0; i < 4; i++) {
+      const subida = await adminA.post(`/api/v1/productos/${producto.id}/fotos`).attach("foto", PNG, "torta.png");
+      expect(subida.status).toBe(201);
+      ultima = subida.body;
+    }
+    expect(ultima.galeria).toHaveLength(4);
+
+    const llena = await adminA.post(`/api/v1/productos/${producto.id}/fotos`).attach("foto", PNG, "otra.png");
+    expect(llena.status).toBe(409);
+    expect(llena.body.error.codigo).toBe("GALERIA_LLENA");
+
+    const [primera, segunda] = ultima.galeria;
+    const foto = await adminA.get(`/api/v1/productos/${producto.id}/fotos/${segunda}`);
+    expect(foto.headers["content-type"]).toBe("image/png");
+    // Otro negocio no ve las fotos.
+    expect((await adminB.get(`/api/v1/productos/${producto.id}/fotos/${segunda}`)).status).toBe(404);
+
+    const sinPrimera = await adminA.delete(`/api/v1/productos/${producto.id}/fotos/${primera}`);
+    expect(sinPrimera.body.galeria).toHaveLength(3);
+    expect(sinPrimera.body.galeria[0]).toBe(segunda);
+    expect((await adminA.delete(`/api/v1/productos/${producto.id}/fotos/${primera}`)).status).toBe(404);
+  });
+
   it("un producto desactivado no aparece en la búsqueda (CA-03.5)", async () => {
     const adminA = await ingresar("admin@a.pe");
     const { body: producto } = await adminA
