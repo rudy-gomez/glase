@@ -31,7 +31,9 @@ En la interfaz, `frontend/src/modules/tienda/` contiene el sitio público y la c
 
 **7. Fotos livianas y 3D opcional.** Logo y portada se reducen en el navegador (WebP) antes de subir. three.js y los decodificadores Draco y Meshopt se cargan solo al abrir la vista 3D. La realidad aumentada usa el visor del propio teléfono: no instala nada.
 
+**8. Sitio personalizable sin editor libre.** Cada tienda elige entre tres estilos cerrados y decide su frase, su producto estrella, sus favoritos y sus secciones. Así cada sitio se ve propio sin que nadie tenga que diseñar, y todos se mantienen legibles en el celular. Se guarda en una columna JSON (`Tienda.sitio`) que el dominio valida y completa con valores por defecto.
+
 ## Despliegue
 
-- Las migraciones `20261206045930_tienda_mesas_pedidos` y `20261206210000_pedidos_en_cocina_y_cobro` se aplican con `prisma migrate deploy` en el CI. La segunda renombra `ATENDIDO` a `EN_PREPARACION`, así que los pedidos atendidos antes quedan en la cuenta de su mesa.
+- Las migraciones `20261206045930_tienda_mesas_pedidos` y `20261206210000_pedidos_en_cocina_y_cobro` se aplican con `prisma migrate deploy` en el CI. La segunda renombra `ATENDIDO` a `EN_PREPARACION`, así que los pedidos atendidos antes quedan en la cuenta de su mesa. `20261207120000_tienda_sitio_personalizado` agrega `Tienda.sitio`: las tiendas existentes quedan con el estilo clásico.
 - En producción `WEB_URL` queda vacío: la redirección del QR es relativa, porque la API y la interfaz comparten dominio.

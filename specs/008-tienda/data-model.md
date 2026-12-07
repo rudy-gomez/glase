@@ -27,6 +27,7 @@ Negocio 1 ──── 0..1 Tienda
 | whatsapp, direccion, horario, instagram | texto o nulo | Opcionales. |
 | logoKey, portadaKey | texto o nulo | Claves de las imágenes en el almacén. |
 | publicada | booleano | Por defecto falso. |
+| sitio | JSON o nulo | Personalización: `estilo`, `titular`, `estrellaId`, `destacados` (hasta 8) y `secciones`. Nulo = valores por defecto. |
 | actualizadaEn | fecha y hora | Automático. |
 
 ## Mesa

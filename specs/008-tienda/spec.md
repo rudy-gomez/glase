@@ -13,6 +13,7 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 ## Conceptos
 
 - **Tienda:** datos públicos del negocio: enlace, descripción, color, logo, portada, horario, dirección, WhatsApp e Instagram.
+- **Sitio:** lo que cada tienda personaliza: estilo (clásico, moderno o artesanal), frase de la portada, producto estrella, favoritos (hasta 8) y qué secciones muestra.
 - **Enlace:** parte de la dirección (`dulce-ayacucho`). Es único entre todos los negocios. No puede usar palabras reservadas del sistema (`api`, `vender`, `caja`, …).
 - **Mesa:** pertenece a una sucursal y tiene un código fijo que va impreso en su QR.
 - **Pase:** permiso de 15 minutos para pedir. Se entrega al escanear el QR y se guarda en una cookie `httpOnly`. La base de datos solo guarda su huella SHA-256.
@@ -42,6 +43,11 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 - **Cuando** guarda su enlace, color y datos, y la publica
 - **Entonces** la carta se ve en `/<enlace>/`. Un enlace en uso responde `409 ENLACE_EN_USO`; uno reservado o mal formado, `422 ENLACE_INVALIDO`.
 
+**CA-T7 Personalizar el sitio**
+- **Dado** un administrador en Mi tienda
+- **Cuando** elige el estilo, la frase, el producto estrella, sus favoritos y las secciones, y guarda
+- **Entonces** su sitio usa esas letras, colores y productos. Lo que no elija toma un valor por defecto. Guardar sin enviar `sitio` conserva lo guardado; un estilo desconocido responde `400`.
+
 **CA-T2 Mesas y QR**
 - **Dado** un administrador
 - **Cuando** crea "Mesa 1" en la sucursal Centro
@@ -69,5 +75,5 @@ Módulo adicional (de pago): el superadministrador lo incluye en un plan o lo ac
 
 ## Pruebas
 
-- `backend/tests/api/tienda.test.ts`: 24 pruebas de API que cubren todas las reglas de esta tabla, incluido el cobro por mesa (venta única, vuelta de los pedidos si la venta falla, caja de otra sucursal).
-- `backend/tests/unit/tienda.test.ts`: 6 pruebas de dominio (enlace, pedido, código, modelo 3D).
+- `backend/tests/api/tienda.test.ts`: 25 pruebas de API que cubren todas las reglas de esta tabla, incluido el cobro por mesa (venta única, vuelta de los pedidos si la venta falla, caja de otra sucursal).
+- `backend/tests/unit/tienda.test.ts`: 8 pruebas de dominio (enlace, pedido, código, modelo 3D, personalización del sitio).
