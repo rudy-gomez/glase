@@ -649,7 +649,85 @@ function VisorFotos({
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body,
+    destinoPantallaCompleta(),
+  );
+}
+
+/** Las capas a pantalla completa van dentro de la tienda, para usar sus colores y letras. */
+function destinoPantallaCompleta() {
+  return document.querySelector<HTMLElement>(".tienda") ?? document.body;
+}
+
+/** Cierra con Esc solo la capa de arriba, no la ficha que queda debajo. */
+function useEscapeArriba(activo: boolean, alCerrar: () => void) {
+  useEffect(() => {
+    if (!activo) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      alCerrar();
+    };
+    window.addEventListener("keydown", tecla, true);
+    return () => window.removeEventListener("keydown", tecla, true);
+  }, [activo, alCerrar]);
+}
+
+/** El modelo 3D a pantalla completa, sobre un fondo cálido, para girarlo y acercarlo. */
+function Visor3DGrande({
+  abierto,
+  url,
+  nombre,
+  alCerrar,
+}: {
+  abierto: boolean;
+  url: string;
+  nombre: string;
+  alCerrar: () => void;
+}) {
+  useEscapeArriba(abierto, alCerrar);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {abierto && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${nombre} en 3D`}
+          className="fixed inset-0 z-[90] flex flex-col bg-[radial-gradient(circle_at_50%_40%,#ffffff_0%,var(--marca-suave)_55%,var(--marca-media)_120%)] text-[var(--marca)]"
+        >
+          <div className="relative z-10 flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+            <p className="tienda-titulo min-w-0 truncate text-[20px] text-[#2b1d17] sm:text-[24px]">
+              {nombre}
+            </p>
+            <button
+              type="button"
+              onClick={alCerrar}
+              aria-label="Cerrar"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#2b1d17] shadow-lg transition hover:bg-white"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+          <motion.div
+            initial={{ scale: 0.94, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.4, ease: SALIDA }}
+            className="relative min-h-0 flex-1"
+          >
+            <Visor3D url={url} />
+            <span className="pointer-events-none absolute bottom-[14%] left-1/2 h-6 w-[40%] max-w-[420px] -translate-x-1/2 rounded-[50%] bg-black/10 blur-lg" />
+          </motion.div>
+          <p className="relative z-10 flex items-center justify-center gap-2 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[14px] text-[#2b1d17]/70">
+            <Box className="size-4" /> Arrastra para girar · pellizca o usa la rueda para acercar
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    destinoPantallaCompleta(),
   );
 }
 
@@ -681,6 +759,7 @@ export function DetalleProducto({
   alAbrir?: (p: ProductoCarta) => void;
 }) {
   const [en3d, setEn3d] = useState(false);
+  const [grande3d, setGrande3d] = useState(false);
   const [soporte, setSoporte] = useState<SoporteRA>(null);
   const [abriendoRA, setAbriendoRA] = useState(false);
   const ultimo = useRef(producto);
@@ -724,7 +803,22 @@ export function DetalleProducto({
           <div className="relative aspect-[4/3] w-full shrink-0 bg-[var(--marca-suave)] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[560px]">
             {en3d && visible.tieneModelo ? (
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,#ffffff,var(--marca-suave))] text-[var(--marca)]">
-                <Visor3D url={urlModeloCarta(slug, visible.id)} />
+                {!grande3d && <Visor3D url={urlModeloCarta(slug, visible.id)} />}
+                <button
+                  type="button"
+                  onClick={() => setGrande3d(true)}
+                  aria-label="Ver el modelo 3D en grande"
+                  title="Ver en grande"
+                  className="absolute top-3 left-3 grid size-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/60 active:scale-95"
+                >
+                  <Maximize2 className="size-4" />
+                </button>
+                <Visor3DGrande
+                  abierto={grande3d}
+                  url={urlModeloCarta(slug, visible.id)}
+                  nombre={visible.nombre}
+                  alCerrar={() => setGrande3d(false)}
+                />
               </div>
             ) : (
               <GaleriaFotos key={visible.id} slug={slug} producto={visible} conModelo={visible.tieneModelo} />
