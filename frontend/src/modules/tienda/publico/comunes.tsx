@@ -30,6 +30,29 @@ export const Visor3D = dynamic(() => import("../Visor3D"), { ssr: false });
 export const SALIDA = [0.23, 1, 0.32, 1] as const;
 
 /**
+ * Filas que se desplazan de lado: con la rueda del mouse también avanzan,
+ * no solo con el dedo o el panel táctil. Al llegar al borde la página sigue.
+ */
+export function useRuedaHorizontal<T extends HTMLElement>() {
+  const [el, setEl] = useState<T | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    const alRodar = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      const maximo = el.scrollWidth - el.clientWidth;
+      if (maximo <= 1) return;
+      const avanza = e.deltaY > 0 ? el.scrollLeft < maximo - 1 : el.scrollLeft > 0;
+      if (!avanza) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+    };
+    el.addEventListener("wheel", alRodar, { passive: false });
+    return () => el.removeEventListener("wheel", alRodar);
+  }, [el]);
+  return setEl;
+}
+
+/**
  * Los tres estilos que una pastelería puede elegir. Cambian el papel, la tinta,
  * las letras de los títulos y las curvas; el color de marca lo pone cada una.
  */
@@ -496,6 +519,7 @@ export function DetalleProducto({
   if (producto) ultimo.current = producto;
   const visible = producto ?? ultimo.current;
   const info = useRef<HTMLDivElement>(null);
+  const filaRelacionados = useRuedaHorizontal<HTMLUListElement>();
 
   useEffect(() => setSoporte(soporteRealidadAumentada()), []);
   useEffect(() => {
@@ -647,7 +671,10 @@ export function DetalleProducto({
             {relacionados.length > 0 && alAbrir && (
               <div className="mt-6 px-5 sm:px-7">
                 <p className="text-[14px] font-semibold">También te puede gustar</p>
-                <ul className="-mx-5 mt-2.5 flex gap-2.5 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7 [&::-webkit-scrollbar]:hidden">
+                <ul
+                  ref={filaRelacionados}
+                  className="-mx-5 mt-2.5 flex gap-2.5 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7 [&::-webkit-scrollbar]:hidden"
+                >
                   {relacionados.map((p) => (
                     <li key={p.id} className="w-[132px] shrink-0">
                       <button

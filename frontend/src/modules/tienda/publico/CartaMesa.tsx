@@ -4,6 +4,7 @@ import {
   Check,
   ChefHat,
   ChevronLeft,
+  ChevronRight,
   ConciergeBell,
   MapPin,
   Plus,
@@ -33,6 +34,7 @@ import {
   raizTienda,
   relacionadosDe,
   SALIDA,
+  useRuedaHorizontal,
 } from "./comunes";
 import { useCuentaRegresiva } from "./useTiendaPublica";
 
@@ -75,6 +77,14 @@ export function CartaMesa({
 
   useEffect(() => {
     setMesaInactiva(new URLSearchParams(window.location.search).get("mesa") === "inactiva");
+  }, []);
+
+  // Desde el sitio se llega a una categoría (#c-<id>): se baja hasta ella.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("c-")) return;
+    const tiempo = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 350);
+    return () => clearTimeout(tiempo);
   }, []);
 
   // Con pase: el estado del pedido y el stock se actualizan solos.
@@ -198,15 +208,7 @@ export function CartaMesa({
             aria-hidden
             className="pointer-events-none absolute inset-[18px] hidden rounded-[15px] border border-[var(--marca-media)] opacity-35 lg:block"
           />
-          <Membrete
-            tienda={tienda}
-            pase={pase}
-            puedePedir={puedePedir}
-            mesaInactiva={mesaInactiva}
-            restante={restante}
-            productos={productos.length}
-            categorias={carta.categorias.length}
-          />
+          <Membrete tienda={tienda} pase={pase} mesaInactiva={mesaInactiva} />
 
           <div className="lg:hidden">
             <AnimatePresence>
@@ -440,35 +442,18 @@ function Toldo({ tienda }: { tienda: Carta["tienda"] }) {
   );
 }
 
-/**
- * Membrete de la hoja: un letrero que cuelga del toldo con el nombre de la
- * mesa (se mece al llegar) y, debajo, lo que se puede hacer.
- */
+/** Membrete de la hoja: un letrero que cuelga del toldo con el nombre de la mesa y se mece al llegar. */
 function Membrete({
   tienda,
   pase,
-  puedePedir,
   mesaInactiva,
-  restante,
-  productos,
-  categorias,
 }: {
   tienda: Carta["tienda"];
   pase: PaseMesa | null;
-  puedePedir: boolean;
   mesaInactiva: boolean;
-  restante: number;
-  productos: number;
-  categorias: number;
 }) {
   const reducir = useReducedMotion();
-  const [titulo, texto] = pase
-    ? puedePedir
-      ? [pase.mesa.nombre, "Elige lo que se te antoje y envía tu pedido. Pagas al final, en caja."]
-      : [pase.mesa.nombre, "En este momento no recibimos pedidos en mesa. Consulta en el mostrador."]
-    : mesaInactiva
-      ? ["Esta mesa no toma pedidos", "Puedes ver la carta y pedir en el mostrador."]
-      : ["Nuestra carta", "Para pedir desde tu mesa, escanea el código QR que está sobre ella."];
+  const titulo = pase ? pase.mesa.nombre : mesaInactiva ? "Esta mesa no toma pedidos" : "Nuestra carta";
 
   return (
     <header className="relative text-center">
@@ -508,43 +493,6 @@ function Membrete({
             </p>
           )}
         </div>
-      </motion.div>
-
-      <motion.div
-        initial={reducir ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.45, ease: SALIDA }}
-      >
-        <p className="mx-auto mt-6 max-w-[44ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
-
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] text-[var(--suave)]">
-          <span>
-            <b className="cifra font-semibold text-[var(--tinta)]">{productos}</b>{" "}
-            {productos === 1 ? "producto" : "productos"}
-          </span>
-          <span className="text-[var(--marca-media)]" aria-hidden>
-            ✦
-          </span>
-          <span>
-            <b className="cifra font-semibold text-[var(--tinta)]">{categorias}</b>{" "}
-            {categorias === 1 ? "categoría" : "categorías"}
-          </span>
-          <span className="text-[var(--marca-media)]" aria-hidden>
-            ✦
-          </span>
-          {pase && puedePedir ? <RelojMesa restante={restante} compacto /> : <span>Pagas en caja</span>}
-        </div>
-
-        {!pase && (
-          <div className="mx-auto mt-5 flex max-w-[420px] items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3 text-left">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
-              <ScanLine className="size-5" />
-            </span>
-            <p className="text-[13.5px] leading-snug text-[var(--suave)]">
-              El QR de la mesa te da 15 minutos para enviar tu pedido desde aquí.
-            </p>
-          </div>
-        )}
       </motion.div>
     </header>
   );
@@ -606,6 +554,7 @@ function BarraCategorias({
 }) {
   const { scrollY } = useScroll();
   const barra = useRef<HTMLDivElement>(null);
+  const filaCategorias = useRuedaHorizontal<HTMLDivElement>();
   const [pegada, setPegada] = useState(false);
   useEffect(
     () =>
@@ -642,7 +591,10 @@ function BarraCategorias({
         </AnimatePresence>
         {secciones.length > 1 && (
           <nav aria-label="Categorías">
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden">
+            <div
+              ref={filaCategorias}
+              className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 [&::-webkit-scrollbar]:hidden"
+            >
               {secciones.map((s) => (
                 <a
                   key={s.id}
@@ -1017,12 +969,37 @@ function Recomendados({
   productos: ProductoCarta[];
   children: (p: ProductoCarta) => React.ReactNode;
 }) {
+  const [fila, setFila] = useState<HTMLUListElement | null>(null);
+  const conRueda = useRuedaHorizontal<HTMLUListElement>();
+  const mover = (lado: 1 | -1) => fila?.scrollBy({ left: lado * fila.clientWidth * 0.8, behavior: "smooth" });
   return (
     <section className="pt-8">
-      <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--suave)]">
-        <Sparkles className="size-4 text-[var(--marca)]" /> Recomendados de la casa
-      </h2>
-      <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--suave)]">
+          <Sparkles className="size-4 text-[var(--marca)]" /> Recomendados de la casa
+        </h2>
+        {/* Con mouse: flechas además de la rueda. */}
+        <div className="hidden gap-1.5 [@media(hover:hover)]:flex">
+          {([-1, 1] as const).map((lado) => (
+            <button
+              key={lado}
+              type="button"
+              onClick={() => mover(lado)}
+              aria-label={lado < 0 ? "Ver anteriores" : "Ver siguientes"}
+              className="grid size-9 place-items-center rounded-full bg-[var(--fondo)] text-[var(--tinta)] ring-1 ring-black/[0.06] transition hover:bg-[var(--marca-suave)] active:scale-95"
+            >
+              {lado < 0 ? <ChevronLeft className="size-[18px]" /> : <ChevronRight className="size-[18px]" />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul
+        ref={(el) => {
+          setFila(el);
+          conRueda(el);
+        }}
+        className="-mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pt-1 pb-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden [@media(hover:hover)]:snap-none"
+      >
         {productos.map((p) => children(p))}
       </ul>
     </section>
