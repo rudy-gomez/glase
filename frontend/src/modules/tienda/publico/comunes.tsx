@@ -125,7 +125,10 @@ export const conFoto = (productos: ProductoCarta[]) =>
 export function elegirEstrella(carta: Carta): ProductoCarta | null {
   const { estrellaId } = sitioDe(carta.tienda);
   return (
-    carta.productos.find((p) => p.id === estrellaId) ?? conFoto(carta.productos)[0] ?? carta.productos[0] ?? null
+    carta.productos.find((p) => p.id === estrellaId) ??
+    conFoto(carta.productos)[0] ??
+    carta.productos[0] ??
+    null
   );
 }
 
@@ -494,7 +497,9 @@ export function DetalleProducto({
               <span className="inline-flex rounded-full bg-[var(--marca-suave)] px-3 py-1 text-[12.5px] font-semibold text-[var(--marca-oscura)]">
                 {visible.categoria.nombre}
               </span>
-              <h2 className="tienda-titulo mt-3 text-[30px] leading-[1.05] sm:text-[36px]">{visible.nombre}</h2>
+              <h2 className="tienda-titulo mt-3 text-[30px] leading-[1.05] sm:text-[36px]">
+                {visible.nombre}
+              </h2>
               <p className="mt-2 flex items-baseline gap-2">
                 <span className="cifra text-[26px] font-bold">{formatoSoles(visible.precio)}</span>
                 <span className="text-[14px] text-[var(--suave)]">
@@ -507,7 +512,10 @@ export function DetalleProducto({
 
               <dl className="mt-5 grid grid-cols-2 gap-2">
                 {detalles.map(([titulo, valor]) => (
-                  <div key={titulo} className="rounded-[var(--r-md)] bg-white px-3.5 py-2.5 ring-1 ring-black/5">
+                  <div
+                    key={titulo}
+                    className="rounded-[var(--r-md)] bg-white px-3.5 py-2.5 ring-1 ring-black/5"
+                  >
                     <dt className="text-[12px] text-[var(--suave)]">{titulo}</dt>
                     <dd className="text-[15px] font-semibold">{valor}</dd>
                   </div>
@@ -525,7 +533,9 @@ export function DetalleProducto({
                     <Box className="size-5" />
                   </span>
                   <span className="flex-1">
-                    <span className="block font-semibold">{abriendoRA ? "Preparando…" : "Ver en tu mesa"}</span>
+                    <span className="block font-semibold">
+                      {abriendoRA ? "Preparando…" : "Ver en tu mesa"}
+                    </span>
                     <span className="block text-[13px] text-[var(--suave)]">
                       Apunta la cámara y míralo en tamaño real
                     </span>
@@ -540,7 +550,11 @@ export function DetalleProducto({
                 <ul className="-mx-5 mt-2.5 flex gap-2.5 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-7 sm:px-7 [&::-webkit-scrollbar]:hidden">
                   {relacionados.map((p) => (
                     <li key={p.id} className="w-[132px] shrink-0">
-                      <button type="button" onClick={() => alAbrir(p)} className="group block w-full text-left">
+                      <button
+                        type="button"
+                        onClick={() => alAbrir(p)}
+                        className="group block w-full text-left"
+                      >
                         <span className="block aspect-square overflow-hidden rounded-[var(--r-md)] ring-1 ring-black/5">
                           <FotoCarta
                             slug={slug}
@@ -548,8 +562,12 @@ export function DetalleProducto({
                             className="size-full transition-transform duration-500 group-hover:scale-[1.06]"
                           />
                         </span>
-                        <span className="mt-1.5 line-clamp-1 block text-[13px] font-semibold">{p.nombre}</span>
-                        <span className="cifra block text-[12.5px] text-[var(--suave)]">{formatoSoles(p.precio)}</span>
+                        <span className="mt-1.5 line-clamp-1 block text-[13px] font-semibold">
+                          {p.nombre}
+                        </span>
+                        <span className="cifra block text-[12.5px] text-[var(--suave)]">
+                          {formatoSoles(p.precio)}
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -570,7 +588,11 @@ export function DetalleProducto({
                           {formatoSoles(visible.precio * pedir.cantidad)}
                         </span>
                       </span>
-                      <Cantidad cantidad={pedir.cantidad} maximo={pedir.disponible} alCambiar={pedir.alCambiar} />
+                      <Cantidad
+                        cantidad={pedir.cantidad}
+                        maximo={pedir.disponible}
+                        alCambiar={pedir.alCambiar}
+                      />
                     </>
                   ) : (
                     <button

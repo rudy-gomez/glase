@@ -467,6 +467,16 @@
     transform: rotate(360deg);
   }
 }
+/* Borde troquelado de estampilla (Visítanos). */
+.estampilla {
+  --r: 6px;
+  padding: calc(2.2 * var(--r));
+  background: #fff;
+  mask:
+    radial-gradient(var(--r), #0000 98%, #000) round calc(-1.5 * var(--r)) calc(-1.5 * var(--r)) /
+      calc(3 * var(--r)) calc(3 * var(--r)),
+    linear-gradient(#000 0 0) no-repeat 50% / calc(100% - 3 * var(--r)) calc(100% - 3 * var(--r));
+}
 /* Línea de puntos entre el nombre y el precio, como en una carta impresa. */
 .puntos-carta {
   background-image: radial-gradient(currentColor 1px, transparent 1.3px);

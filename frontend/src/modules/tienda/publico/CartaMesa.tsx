@@ -142,10 +142,7 @@ export function CartaMesa({
     .map((c) => ({ ...c, productos: filtrados.filter((p) => p.categoria.id === c.id) }))
     .filter((s) => s.productos.length > 0);
   const activa = useSeccionActiva(secciones.map((s) => s.id));
-  const recomendados = useMemo(
-    () => elegirDestacados(carta, 6).filter((p) => p.tieneFoto),
-    [carta],
-  );
+  const recomendados = useMemo(() => elegirDestacados(carta, 6).filter((p) => p.tieneFoto), [carta]);
 
   const ultimo = pase?.pedido ?? null;
   const pendiente = ultimo?.estado === "PENDIENTE";
@@ -210,7 +207,9 @@ export function CartaMesa({
 
         <main className="min-w-0">
           <div className="lg:hidden">
-            <AnimatePresence>{ultimo && <SeguimientoPedido key={ultimo.id} pedido={ultimo} />}</AnimatePresence>
+            <AnimatePresence>
+              {ultimo && <SeguimientoPedido key={ultimo.id} pedido={ultimo} />}
+            </AnimatePresence>
           </div>
 
           {/* Celular: buscar y categorías siguen arriba al bajar */}
@@ -478,28 +477,28 @@ function Cabecera({
           className="sombra-tienda-alta relative rounded-[var(--r-lg)] bg-white px-5 pt-12 pb-5 sm:px-7 lg:flex lg:items-end lg:gap-10 lg:px-10 lg:pt-14 lg:pb-8"
         >
           <div className="min-w-0 flex-1">
-          <LogoTienda
-            tienda={tienda}
-            className="absolute -top-9 left-5 size-[72px] rounded-full text-[30px] shadow-lg ring-4 ring-white sm:left-7"
-          />
-          <p className="text-[14px] font-medium text-[var(--suave)]">{tienda.nombre}</p>
-          <h1 className="tienda-titulo mt-1 text-[clamp(30px,7vw,44px)] leading-[1.02]">{titulo}</h1>
-          {pase && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--marca-suave)] px-3 py-1 text-[13px] font-semibold text-[var(--marca-oscura)]">
-              <MapPin className="size-3.5" /> {pase.mesa.sucursal}
-            </p>
-          )}
-          <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
-          {!pase && (
-            <div className="mt-4 flex items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
-                <ScanLine className="size-5" />
-              </span>
-              <p className="text-[13.5px] leading-snug text-[var(--suave)]">
-                Estás viendo la carta. El QR de la mesa te da 15 minutos para enviar tu pedido.
+            <LogoTienda
+              tienda={tienda}
+              className="absolute -top-9 left-5 size-[72px] rounded-full text-[30px] shadow-lg ring-4 ring-white sm:left-7"
+            />
+            <p className="text-[14px] font-medium text-[var(--suave)]">{tienda.nombre}</p>
+            <h1 className="tienda-titulo mt-1 text-[clamp(30px,7vw,44px)] leading-[1.02]">{titulo}</h1>
+            {pase && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--marca-suave)] px-3 py-1 text-[13px] font-semibold text-[var(--marca-oscura)]">
+                <MapPin className="size-3.5" /> {pase.mesa.sucursal}
               </p>
-            </div>
-          )}
+            )}
+            <p className="mt-3 max-w-[52ch] text-[15px] leading-relaxed text-[var(--suave)]">{texto}</p>
+            {!pase && (
+              <div className="mt-4 flex items-center gap-3 rounded-[var(--r-md)] bg-[var(--fondo)] p-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-sm">
+                  <ScanLine className="size-5" />
+                </span>
+                <p className="text-[13.5px] leading-snug text-[var(--suave)]">
+                  Estás viendo la carta. El QR de la mesa te da 15 minutos para enviar tu pedido.
+                </p>
+              </div>
+            )}
           </div>
           <dl className="mt-5 grid grid-cols-3 border-t border-dashed border-black/10 pt-4 lg:mt-0 lg:w-[380px] lg:shrink-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
             {[
@@ -513,7 +512,9 @@ function Cabecera({
                   {valor === null ? (
                     <RelojMesa restante={restante} compacto />
                   ) : (
-                    <span className="tienda-titulo block text-[26px] leading-none lg:text-[32px]">{valor}</span>
+                    <span className="tienda-titulo block text-[26px] leading-none lg:text-[32px]">
+                      {valor}
+                    </span>
                   )}
                   <span className="mt-1.5 block text-[12.5px] text-[var(--suave)]">{texto}</span>
                 </dd>
@@ -538,7 +539,15 @@ function RelojMesa({ restante, compacto = false }: { restante: number; compacto?
       title="Tiempo para enviar tu pedido"
     >
       <svg viewBox="0 0 36 36" className="size-7 -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="4" />
+        <circle
+          cx="18"
+          cy="18"
+          r="15"
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.15"
+          strokeWidth="4"
+        />
         <circle
           cx="18"
           cy="18"
@@ -616,7 +625,8 @@ function BarraCategorias({
                   key={s.id}
                   href={`#c-${s.id}`}
                   ref={(el) => {
-                    if (el && activa === s.id && pegada) el.scrollIntoView({ inline: "center", block: "nearest" });
+                    if (el && activa === s.id && pegada)
+                      el.scrollIntoView({ inline: "center", block: "nearest" });
                   }}
                   className="relative shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold"
                 >
@@ -695,7 +705,15 @@ function IndiceCarta({
 }
 
 /** Título de categoría con una blonda que se dibuja al llegar. */
-function EncabezadoSeccion({ nombre, cantidad, indice }: { nombre: string; cantidad: number; indice: number }) {
+function EncabezadoSeccion({
+  nombre,
+  cantidad,
+  indice,
+}: {
+  nombre: string;
+  cantidad: number;
+  indice: number;
+}) {
   const reducir = useReducedMotion();
   return (
     <div className="flex items-end gap-4">
@@ -708,7 +726,12 @@ function EncabezadoSeccion({ nombre, cantidad, indice }: { nombre: string; canti
       >
         {nombre}
       </motion.h2>
-      <svg viewBox="0 0 200 12" preserveAspectRatio="none" className="mb-1.5 h-3 min-w-0 flex-1 text-[var(--marca-media)]" aria-hidden>
+      <svg
+        viewBox="0 0 200 12"
+        preserveAspectRatio="none"
+        className="mb-1.5 h-3 min-w-0 flex-1 text-[var(--marca-media)]"
+        aria-hidden
+      >
         <motion.path
           d={`M0 6 ${Array.from({ length: 20 }, (_, i) => `q 5 ${i % 2 === indice % 2 ? -6 : 6} 10 0`).join(" ")}`}
           fill="none"
@@ -936,7 +959,9 @@ function TarjetaProducto(props: PropsProducto & { indice: number }) {
       </button>
       <div className="flex min-w-0 flex-1 flex-col px-2 pt-2.5 pb-1.5 lg:px-4 lg:pt-3 lg:pb-2">
         <button type="button" onClick={alAbrir} className="text-left">
-          <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold lg:text-[17px]">{producto.nombre}</h3>
+          <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold lg:text-[17px]">
+            {producto.nombre}
+          </h3>
           {producto.descripcion && (
             <p className="mt-1 line-clamp-2 text-[13px] leading-[1.45] text-[var(--suave)] lg:text-[14px]">
               {producto.descripcion}
@@ -951,7 +976,9 @@ function TarjetaProducto(props: PropsProducto & { indice: number }) {
           )}
           <div className="flex min-h-10 items-center justify-between gap-2">
             <span className="leading-tight">
-              <span className="cifra block text-[16px] font-bold lg:text-[18px]">{formatoSoles(producto.precio)}</span>
+              <span className="cifra block text-[16px] font-bold lg:text-[18px]">
+                {formatoSoles(producto.precio)}
+              </span>
               <span className="hidden text-[12px] text-[var(--suave)] lg:block">
                 por {unidadCorta(producto.unidad, producto.unidadNombre)}
               </span>
@@ -1112,7 +1139,9 @@ function ContenidoPedido({
 
   return (
     <div className={`flex min-h-0 flex-col ${panel ? "max-h-[calc(100dvh-3rem)]" : ""}`}>
-      <div className={`flex items-center justify-between gap-3 ${panel ? "px-5 pt-5 pb-3" : "px-5 pt-7 pb-3 sm:px-7"}`}>
+      <div
+        className={`flex items-center justify-between gap-3 ${panel ? "px-5 pt-5 pb-3" : "px-5 pt-7 pb-3 sm:px-7"}`}
+      >
         <div className="flex min-w-0 items-center gap-3">
           {panel && (
             <span
@@ -1134,7 +1163,9 @@ function ContenidoPedido({
             </span>
           )}
           <div className="min-w-0">
-            <h2 className={`tienda-titulo leading-none ${panel ? "text-[23px]" : "text-[28px]"}`}>Tu pedido</h2>
+            <h2 className={`tienda-titulo leading-none ${panel ? "text-[23px]" : "text-[28px]"}`}>
+              Tu pedido
+            </h2>
             <p className="mt-1.5 truncate text-[13.5px] text-[var(--suave)]">
               Para {mesa}
               {!vacio && ` · ${unidades} ${unidades === 1 ? "producto" : "productos"}`}
@@ -1167,7 +1198,8 @@ function ContenidoPedido({
           </div>
           <p className="tienda-titulo mt-4 text-[19px]">Aún no eliges nada</p>
           <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-relaxed text-[var(--suave)]">
-            Toca <Plus className="inline size-3.5 align-[-2px]" /> en lo que se te antoje. Lo verás aquí antes de enviarlo.
+            Toca <Plus className="inline size-3.5 align-[-2px]" /> en lo que se te antoje. Lo verás aquí antes
+            de enviarlo.
           </p>
         </div>
       ) : (
@@ -1189,7 +1221,9 @@ function ContenidoPedido({
                     <FotoCarta slug={slug} producto={producto} className="size-14 shrink-0 rounded-[12px]" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14.5px] font-semibold">{producto.nombre}</p>
-                      <p className="cifra text-[13.5px] text-[var(--suave)]">{formatoSoles(producto.precio * cantidad)}</p>
+                      <p className="cifra text-[13.5px] text-[var(--suave)]">
+                        {formatoSoles(producto.precio * cantidad)}
+                      </p>
                     </div>
                     <Cantidad
                       cantidad={cantidad}
@@ -1208,7 +1242,10 @@ function ContenidoPedido({
             <p className="text-[14px] font-semibold">¿Algo que debamos saber?</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {NOTAS_RAPIDAS.map((texto) => {
-                const activa = nota.split(",").map((p) => p.trim()).includes(texto);
+                const activa = nota
+                  .split(",")
+                  .map((p) => p.trim())
+                  .includes(texto);
                 return (
                   <button
                     key={texto}
@@ -1258,7 +1295,9 @@ function ContenidoPedido({
             >
               <Send className="size-[18px]" /> {enviando ? "Enviando…" : "Enviar pedido"}
             </button>
-            <p className="mt-2.5 text-center text-[13px] text-[var(--suave)]">Pagas en caja al final, como siempre.</p>
+            <p className="mt-2.5 text-center text-[13px] text-[var(--suave)]">
+              Pagas en caja al final, como siempre.
+            </p>
           </div>
         </>
       )}

@@ -5,6 +5,8 @@ import {
   AtSign,
   Box,
   Cake,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   MessageCircle,
@@ -15,15 +17,19 @@ import {
   Wallet,
 } from "lucide-react";
 import {
+  animate,
+  AnimatePresence,
   motion,
   type MotionValue,
+  useInView,
   useMotionValue,
+  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
 } from "motion/react";
-import { Fragment, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { formatoSoles } from "@/shared/formato";
 import { Isotipo } from "@/shared/ui/Logo";
 import { type Carta, type ProductoCarta, urlImagenTienda, urlModeloCarta } from "../api";
@@ -37,6 +43,7 @@ import {
   FotoCarta,
   LogoTienda,
   raizTienda,
+  relacionadosDe,
   SALIDA,
   sitioDe,
   Visor3D,
@@ -55,7 +62,15 @@ export function SitioTienda({ carta }: { carta: Carta }) {
   const [detalle, setDetalle] = useState<ProductoCarta | null>(null);
   const urlCarta = `/${tienda.slug}/carta/`;
   const estrella = useMemo(() => elegirEstrella(carta), [carta]);
-  const favoritos = useMemo(() => elegirDestacados(carta, 9), [carta]);
+  const favoritos = useMemo(() => elegirDestacados(carta, 8), [carta]);
+  const bandeja = useMemo(() => {
+    const vistos = new Set<string>();
+    return [estrella, ...favoritos, ...conFoto(productos)]
+      .filter(
+        (p): p is ProductoCarta => Boolean(p?.tieneFoto) && !vistos.has(p!.id) && Boolean(vistos.add(p!.id)),
+      )
+      .slice(0, 8);
+  }, [estrella, favoritos, productos]);
   const con3d = productos.find((p) => p.tieneModelo) ?? null;
   const { secciones } = sitio;
   const conDatos = Boolean(tienda.direccion || tienda.horario || tienda.instagram || tienda.whatsapp);
@@ -69,10 +84,10 @@ export function SitioTienda({ carta }: { carta: Carta }) {
   return (
     <div {...raizTienda(tienda)} className="tienda min-h-dvh overflow-x-clip">
       <Navegacion tienda={tienda} urlCarta={urlCarta} enlaces={enlaces} />
-      <Portada carta={carta} estrella={estrella} urlCarta={urlCarta} alAbrir={setDetalle} />
-      <Cinta categorias={carta.categorias.map((c) => c.nombre)} />
+      <Portada carta={carta} productos={bandeja} urlCarta={urlCarta} alAbrir={setDetalle} />
+      <Manifiesto carta={carta} />
       {secciones.favoritos && favoritos.length >= 3 && (
-        <Favoritos slug={tienda.slug} productos={favoritos} alAbrir={setDetalle} />
+        <Vitrina slug={tienda.slug} productos={favoritos} alAbrir={setDetalle} />
       )}
       {secciones.carta && <LaCarta carta={carta} urlCarta={urlCarta} alAbrir={setDetalle} />}
       {secciones.ver3d && con3d && (
@@ -82,7 +97,13 @@ export function SitioTienda({ carta }: { carta: Carta }) {
       {secciones.visitanos && conDatos && <Visitanos tienda={tienda} />}
       <Pie tienda={tienda} urlCarta={urlCarta} />
       <BotonCartaMovil urlCarta={urlCarta} />
-      <DetalleProducto slug={tienda.slug} producto={detalle} alCerrar={() => setDetalle(null)} />
+      <DetalleProducto
+        slug={tienda.slug}
+        producto={detalle}
+        alCerrar={() => setDetalle(null)}
+        relacionados={detalle ? relacionadosDe(detalle, productos) : []}
+        alAbrir={setDetalle}
+      />
     </div>
   );
 }
@@ -94,6 +115,23 @@ function Titulo({ children, className = "" }: { children: ReactNode; className?:
     </h2>
   );
 }
+
+/** Ancho de un elemento, al día con el tamaño de la ventana. */
+function useAncho<T extends HTMLElement>(inicial: number) {
+  const ref = useRef<T>(null);
+  const [ancho, setAncho] = useState(inicial);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observador = new ResizeObserver(([e]) => setAncho(e.contentRect.width));
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+  return [ref, ancho] as const;
+}
+
+const urlMapaDe = (direccion: string | null) =>
+  direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : null;
 
 // ───────────────────────────── Navegación ─────────────────────────────
 
@@ -143,50 +181,32 @@ function Navegacion({
 
 // ───────────────────────────── Portada ─────────────────────────────
 
-/** Puntero normalizado (-1 a 1) dentro de la portada, suavizado. */
-function usePuntero() {
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const suaveX = useSpring(x, { stiffness: 60, damping: 18 });
-  const suaveY = useSpring(y, { stiffness: 60, damping: 18 });
-  const mover = (e: PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse") return;
-    const caja = e.currentTarget.getBoundingClientRect();
-    x.set(((e.clientX - caja.left) / caja.width) * 2 - 1);
-    y.set(((e.clientY - caja.top) / caja.height) * 2 - 1);
-  };
-  return { x: suaveX, y: suaveY, mover };
-}
-
-const urlMapaDe = (direccion: string | null) =>
-  direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : null;
-
 function Portada({
   carta,
-  estrella,
+  productos,
   urlCarta,
   alAbrir,
 }: {
   carta: Carta;
-  estrella: ProductoCarta | null;
+  productos: ProductoCarta[];
   urlCarta: string;
   alAbrir: (p: ProductoCarta) => void;
 }) {
-  const { tienda, productos } = carta;
+  const { tienda } = carta;
   const titular = sitioDe(tienda).titular ?? tienda.nombre;
-  const reducir = useReducedMotion();
-  const puntero = usePuntero();
   const urlMapa = urlMapaDe(tienda.direccion);
-  const fotos = conFoto(productos).filter((p) => p.id !== estrella?.id);
-  const satelites = (fotos.length >= 2 ? fotos : productos.filter((p) => p.id !== estrella?.id)).slice(0, 4);
+  const seccion = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: seccion, offset: ["start start", "end start"] });
+  const subeTexto = useTransform(scrollYProgress, [0, 1], [0, -90]);
+  const apagaTexto = useTransform(scrollYProgress, [0, 0.55], [1, 0]);
+  const reducir = useReducedMotion();
 
   return (
-    <section
-      id="inicio"
-      onPointerMove={reducir ? undefined : puntero.mover}
-      className={`relative grid items-center gap-8 pt-[104px] pb-10 lg:min-h-[min(100svh,920px)] lg:grid-cols-[1fr_1.02fr] lg:gap-4 lg:pt-[96px] ${ANCHO}`}
-    >
-      <div className="relative z-10 max-w-[620px]">
+    <section ref={seccion} id="inicio" className="relative pt-[108px] sm:pt-[124px]">
+      <motion.div
+        style={reducir ? undefined : { y: subeTexto, opacity: apagaTexto }}
+        className={`${ANCHO} text-center`}
+      >
         {tienda.horario && (
           <motion.p
             initial={{ opacity: 0, y: 10 }}
@@ -202,7 +222,7 @@ function Portada({
           </motion.p>
         )}
 
-        <h1 className="tienda-titulo mt-6 text-[clamp(44px,6.6vw,92px)] leading-[0.98] text-balance">
+        <h1 className="tienda-titulo mx-auto mt-5 max-w-[16ch] text-[clamp(42px,6vw,86px)] leading-[0.98] text-balance">
           {/* El espacio va fuera de cada palabra: dentro de un inline-block se pierde. */}
           {titular.split(/\s+/).map((palabra, i) => (
             <Fragment key={i}>
@@ -210,9 +230,9 @@ function Portada({
               <span className="inline-block overflow-hidden pb-[0.1em] align-top">
                 <motion.span
                   className="inline-block"
-                  initial={{ y: "105%" }}
-                  animate={{ y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.08 + i * 0.06, ease: SALIDA }}
+                  initial={{ y: "105%", rotate: 4 }}
+                  animate={{ y: 0, rotate: 0 }}
+                  transition={{ duration: 0.85, delay: 0.08 + i * 0.07, ease: SALIDA }}
                 >
                   {palabra}
                 </motion.span>
@@ -220,31 +240,19 @@ function Portada({
             </Fragment>
           ))}
         </h1>
-        <Glaseado />
-
-        {tienda.descripcion && (
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.45, ease: SALIDA }}
-            className="mt-6 max-w-[46ch] text-[17px] leading-[1.65] text-[var(--suave)] sm:text-[19px]"
-          >
-            {tienda.descripcion}
-          </motion.p>
-        )}
 
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.55, ease: SALIDA }}
-          className="mt-9 flex flex-wrap items-center gap-3"
+          transition={{ duration: 0.6, delay: 0.5, ease: SALIDA }}
+          className="mt-8 flex flex-wrap items-center justify-center gap-3"
         >
           <a
             href={urlCarta}
-            className="boton-marca group inline-flex h-[60px] items-center gap-4 rounded-full pr-2 pl-7 text-[17px] font-semibold transition active:scale-[0.98]"
+            className="boton-marca group inline-flex h-[56px] items-center gap-4 rounded-full pr-2 pl-7 text-[16.5px] font-semibold transition active:scale-[0.98]"
           >
             Ver la carta
-            <span className="grid size-11 place-items-center rounded-full bg-white text-[var(--marca)] transition-transform duration-300 group-hover:rotate-45">
+            <span className="grid size-10 place-items-center rounded-full bg-white text-[var(--marca)] transition-transform duration-300 group-hover:rotate-45">
               <ArrowUpRight className="size-5" />
             </span>
           </a>
@@ -253,7 +261,7 @@ function Portada({
               href={urlMapa}
               target="_blank"
               rel="noreferrer"
-              className="sombra-tienda inline-flex h-[60px] items-center gap-2 rounded-full bg-white px-7 text-[17px] font-semibold transition hover:-translate-y-0.5"
+              className="sombra-tienda inline-flex h-[56px] items-center gap-2 rounded-full bg-white px-7 text-[16.5px] font-semibold transition hover:-translate-y-0.5"
             >
               <Navigation className="size-[18px] text-[var(--marca)]" /> Cómo llegar
             </a>
@@ -263,292 +271,462 @@ function Portada({
                 href={`https://wa.me/${tienda.whatsapp}`}
                 target="_blank"
                 rel="noreferrer"
-                className="sombra-tienda inline-flex h-[60px] items-center gap-2 rounded-full bg-white px-7 text-[17px] font-semibold"
+                className="sombra-tienda inline-flex h-[56px] items-center gap-2 rounded-full bg-white px-7 text-[16.5px] font-semibold"
               >
                 <MessageCircle className="size-[18px] text-[#1f9d55]" /> Escríbenos
               </a>
             )
           )}
         </motion.div>
+      </motion.div>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.75 }}
-          className="mt-8 flex max-w-[44ch] items-center gap-3 text-[15px] leading-snug text-[var(--suave)]"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--marca)] shadow-[0_6px_18px_-10px_rgb(43_29_23/0.5)]">
-            <ScanLine className="size-[18px]" />
-          </span>
-          ¿Estás en el local? Escanea el QR de tu mesa y pide desde tu celular.
-        </motion.p>
-      </div>
-
-      {estrella && (
-        <Vitrina
-          slug={tienda.slug}
-          nombreTienda={tienda.nombre}
-          estrella={estrella}
-          satelites={satelites}
-          puntero={puntero}
-          reducir={reducir}
-          alAbrir={alAbrir}
-        />
+      {productos.length > 0 ? (
+        <Bandeja slug={tienda.slug} productos={productos} alAbrir={alAbrir} giroScroll={scrollYProgress} />
+      ) : (
+        <div className="h-16" />
       )}
     </section>
   );
 }
 
-/** Trazo de glasé bajo el titular: se dibuja una vez al cargar. */
-function Glaseado() {
-  return (
-    <svg viewBox="0 0 320 24" className="mt-3 h-5 w-[min(320px,70%)] text-[var(--marca)]" aria-hidden>
-      <motion.path
-        d="M3 14 C 28 2, 44 22, 70 12 S 112 2, 138 12 S 182 22, 206 11 S 252 2, 278 12 S 306 18, 317 9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="5"
-        strokeLinecap="round"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 1.1, delay: 0.5, ease: "easeInOut" }}
-      />
-    </svg>
-  );
+/** Ángulo (grados) de la pieza i cuando la bandeja va en la fase f. */
+function anguloDe(i: number, f: number, n: number, paso: number) {
+  let relativo = (((i - f) % n) + n) % n;
+  if (relativo > n / 2) relativo -= n;
+  return relativo * paso;
 }
 
-function Flotar({ retraso, reducir, children }: { retraso: number; reducir: boolean | null; children: ReactNode }) {
-  if (reducir) return <>{children}</>;
+/** Borde de blonda: un círculo con festones, en coordenadas de -100 a 100. */
+function caminoFestoneado(festones: number, radio: number, alto: number) {
+  const punto = (a: number, r: number) => `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
+  let d = `M ${punto(0, radio)}`;
+  for (let k = 0; k < festones; k++) {
+    const a0 = (k / festones) * Math.PI * 2;
+    const a1 = ((k + 1) / festones) * Math.PI * 2;
+    d += ` Q ${punto((a0 + a1) / 2, radio + alto)} ${punto(a1, radio)}`;
+  }
+  return `${d} Z`;
+}
+
+/**
+ * La bandeja giratoria de la portada: los productos viajan sobre el borde de
+ * una base de torta con blonda. Gira sola, con flechas o deslizando el dedo;
+ * el que queda arriba muestra su nombre y precio.
+ */
+function Bandeja({
+  slug,
+  productos,
+  alAbrir,
+  giroScroll,
+}: {
+  slug: string;
+  productos: ProductoCarta[];
+  alAbrir: (p: ProductoCarta) => void;
+  giroScroll: MotionValue<number>;
+}) {
+  const reducir = useReducedMotion();
+  const [escenario, ancho] = useAncho<HTMLDivElement>(1200);
+  const n = productos.length;
+  const movil = ancho < 640;
+  const lado = movil ? Math.min(180, ancho * 0.46) : Math.min(250, Math.max(190, ancho * 0.17));
+  const radio = Math.min(880, Math.max(movil ? 300 : 420, ancho * 0.6));
+  const orbita = radio - lado * 0.6;
+  const paso = Math.max(movil ? 60 : 36, 210 / Math.max(n, 1));
+  const arriba = 28;
+  const centroY = arriba + radio;
+  const tope = arriba + lado * 0.6 + lado / 2;
+  const alto = tope + (movil ? 196 : 206);
+
+  const objetivo = useMotionValue(0);
+  const fase = useSpring(
+    objetivo,
+    reducir ? { stiffness: 900, damping: 90 } : { stiffness: 60, damping: 16 },
+  );
+  const [activo, setActivo] = useState(0);
+  const [pausa, setPausa] = useState(false);
+  useMotionValueEvent(objetivo, "change", (v) => setActivo(((Math.round(v) % n) + n) % n));
+
+  const girar = (pasos: number) => objetivo.set(Math.round(objetivo.get()) + pasos);
+  const irA = (i: number) => {
+    const actual = Math.round(objetivo.get());
+    let delta = (((i - actual) % n) + n) % n;
+    if (delta > n / 2) delta -= n;
+    objetivo.set(actual + delta);
+  };
+
+  useEffect(() => {
+    if (reducir || pausa || n < 2) return;
+    const reloj = setInterval(() => {
+      if (document.visibilityState === "visible") objetivo.set(Math.round(objetivo.get()) + 1);
+    }, 3600);
+    return () => clearInterval(reloj);
+  }, [reducir, pausa, n, objetivo]);
+
+  const giroDisco = useTransform(() => -fase.get() * paso - giroScroll.get() * 50);
+  const festones = useMemo(() => caminoFestoneado(64, 93, 5), []);
+  const producto = productos[activo];
+
   return (
     <motion.div
-      animate={{ y: [0, -9, 0] }}
-      transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: retraso }}
+      ref={escenario}
+      onHoverStart={() => setPausa(true)}
+      onHoverEnd={() => setPausa(false)}
+      onFocus={() => setPausa(true)}
+      onBlur={() => setPausa(false)}
+      onPanEnd={(_, info) => {
+        if (Math.abs(info.offset.x) > 40 && Math.abs(info.offset.x) > Math.abs(info.offset.y)) {
+          girar(info.offset.x < 0 ? 1 : -1);
+        }
+      }}
+      style={{ height: alto }}
+      className="relative mt-6 touch-pan-y overflow-hidden select-none sm:mt-4"
+      aria-roledescription="carrusel"
+      aria-label="Productos de la casa"
     >
-      {children}
+      {/* Mesa: el fondo se entibia hacia abajo */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-b from-transparent to-[var(--fondo-2)]" />
+
+      {/* La base con su blonda */}
+      <motion.div
+        initial={{ y: 140, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 1.2, delay: 0.15, ease: SALIDA }}
+        className="pointer-events-none absolute left-1/2"
+        style={{ top: arriba - 14, width: radio * 2 + 28, height: radio * 2 + 28, marginLeft: -radio - 14 }}
+        aria-hidden
+      >
+        <span className="absolute inset-[3%] rounded-full shadow-[0_-10px_40px_-12px_rgb(43_29_23/0.22)]" />
+        <motion.svg
+          viewBox="-100 -100 200 200"
+          className="relative size-full will-change-transform"
+          style={{ rotate: giroDisco }}
+        >
+          <defs>
+            <radialGradient
+              id="cara-bandeja"
+              cx="0"
+              cy="0"
+              r="1"
+              gradientUnits="userSpaceOnUse"
+              gradientTransform="scale(90)"
+            >
+              <stop offset="0.55" stopColor="var(--fondo)" />
+              <stop offset="1" stopColor="var(--marca-suave)" />
+            </radialGradient>
+          </defs>
+          <path d={festones} fill="white" />
+          {Array.from({ length: 64 }, (_, k) => {
+            const a = ((k + 0.5) / 64) * Math.PI * 2;
+            return (
+              <circle
+                key={k}
+                cx={Math.sin(a) * 94.6}
+                cy={-Math.cos(a) * 94.6}
+                r="0.9"
+                fill="var(--marca-media)"
+                opacity="0.7"
+              />
+            );
+          })}
+          <circle r="90" fill="url(#cara-bandeja)" />
+          <circle
+            r="85.5"
+            fill="none"
+            stroke="var(--marca-media)"
+            strokeWidth="0.5"
+            strokeDasharray="0.6 2.2"
+            strokeLinecap="round"
+          />
+          <circle r="62" fill="none" stroke="var(--marca-media)" strokeOpacity="0.45" strokeWidth="0.35" />
+        </motion.svg>
+      </motion.div>
+
+      {/* Las piezas sobre el borde */}
+      {productos.map((p, i) => (
+        <PiezaBandeja
+          key={p.id}
+          slug={slug}
+          producto={p}
+          indice={i}
+          total={n}
+          fase={fase}
+          paso={paso}
+          orbita={orbita}
+          lado={lado}
+          centroY={centroY}
+          activa={i === activo}
+          alTocar={() => (i === activo ? alAbrir(p) : irA(i))}
+        />
+      ))}
+
+      {/* Nombre y precio del que está arriba */}
+      <div className="absolute inset-x-0 z-[120] px-5 text-center" style={{ top: tope + 14 }}>
+        <div className="mx-auto flex max-w-[560px] items-center justify-center gap-3 sm:gap-6">
+          {n > 1 && (
+            <button
+              type="button"
+              onClick={() => girar(-1)}
+              aria-label="Anterior"
+              className="sombra-tienda grid size-11 shrink-0 place-items-center rounded-full bg-white transition active:scale-90"
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1" aria-live="polite">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={producto.id}
+                initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+                transition={{ duration: 0.32, ease: SALIDA }}
+              >
+                <p className="text-[13px] font-medium text-[var(--suave)]">{producto.categoria.nombre}</p>
+                <p className="tienda-titulo mt-1 line-clamp-2 text-[22px] leading-tight sm:line-clamp-1 sm:text-[30px]">
+                  {producto.nombre}
+                </p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          {n > 1 && (
+            <button
+              type="button"
+              onClick={() => girar(1)}
+              aria-label="Siguiente"
+              className="sombra-tienda grid size-11 shrink-0 place-items-center rounded-full bg-white transition active:scale-90"
+            >
+              <ChevronRight className="size-5" />
+            </button>
+          )}
+        </div>
+        <div className="mt-3 flex items-center justify-center gap-3">
+          <span className="cifra text-[18px] font-bold">{formatoSoles(producto.precio)}</span>
+          <button
+            type="button"
+            onClick={() => alAbrir(producto)}
+            className="inline-flex items-center gap-1 rounded-full bg-[var(--marca-suave)] px-3.5 py-1.5 text-[13.5px] font-semibold text-[var(--marca-oscura)] transition hover:brightness-95"
+          >
+            Verlo de cerca <ArrowUpRight className="size-3.5" />
+          </button>
+        </div>
+        {n > 1 && (
+          <div className="mt-4 flex justify-center gap-1.5">
+            {productos.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => irA(i)}
+                aria-label={`Ir a ${p.nombre}`}
+                className="grid h-5 place-items-center"
+              >
+                <span
+                  className={`block h-1.5 rounded-full transition-all duration-500 ${i === activo ? "w-6 bg-[var(--marca)]" : "w-1.5 bg-black/15"}`}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </motion.div>
   );
 }
 
-/** Lugares de los productos que acompañan a la estrella (porcentajes de la vitrina). */
-const SATELITES = [
-  { clase: "top-[7%] left-[1%] w-[25%]", prof: 22, giro: -6 },
-  { clase: "top-[34%] right-[0%] w-[26%]", prof: 30, giro: 5 },
-  { clase: "bottom-[34%] left-[-1%] w-[20%]", prof: 16, giro: 4 },
-  { clase: "bottom-[3%] right-[9%] w-[20%]", prof: 24, giro: -5 },
-];
-
-/**
- * La vitrina de la portada: el producto estrella en un arco, sobre su base de
- * torta, con otros productos alrededor que siguen al puntero.
- */
-function Vitrina({
-  slug,
-  nombreTienda,
-  estrella,
-  satelites,
-  puntero,
-  reducir,
-  alAbrir,
-}: {
-  slug: string;
-  nombreTienda: string;
-  estrella: ProductoCarta;
-  satelites: ProductoCarta[];
-  puntero: { x: MotionValue<number>; y: MotionValue<number> };
-  reducir: boolean | null;
-  alAbrir: (p: ProductoCarta) => void;
-}) {
-  const x = useTransform(puntero.x, [-1, 1], [-8, 8]);
-  const y = useTransform(puntero.y, [-1, 1], [-6, 6]);
-
-  return (
-    <div className="relative mx-auto aspect-[1/1.04] w-full max-w-[600px]">
-      {/* Halo de color detrás del arco */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1.2, ease: SALIDA }}
-        className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle_at_50%_45%,var(--marca-media),transparent_68%)]"
-        aria-hidden
-      />
-      <Chispas />
-
-      {/* Estrella en su arco */}
-      <motion.div
-        style={reducir ? undefined : { x, y }}
-        className="absolute top-[5%] left-1/2 z-10 w-[56%] -translate-x-1/2"
-      >
-        <motion.button
-          type="button"
-          onClick={() => alAbrir(estrella)}
-          aria-label={`Ver ${estrella.nombre}`}
-          initial={{ opacity: 0, y: 50 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, delay: 0.15, ease: SALIDA }}
-          className="group block w-full"
-        >
-          <span className="sombra-tienda-alta block aspect-[4/5] w-full overflow-hidden rounded-t-[999px] rounded-b-[var(--r-lg)] border-[9px] border-white bg-white">
-            <FotoCarta
-              slug={slug}
-              producto={estrella}
-              prioridad
-              className="size-full transition-transform duration-[1.2s] ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.05]"
-            />
-          </span>
-        </motion.button>
-        {/* Base de torta */}
-        <svg viewBox="0 0 300 70" className="mx-auto -mt-[6%] w-[112%] max-w-none -translate-x-[5%]" aria-hidden>
-          <ellipse cx="150" cy="22" rx="146" ry="18" fill="white" />
-          <ellipse cx="150" cy="20" rx="146" ry="16" fill="url(#plato)" />
-          <path d="M128 36 h44 l8 26 h-60z" fill="white" />
-          <ellipse cx="150" cy="63" rx="44" ry="6" fill="white" />
-          <ellipse cx="150" cy="68" rx="60" ry="3" fill="rgb(43 29 23 / 0.12)" />
-          <defs>
-            <linearGradient id="plato" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="1" stopColor="var(--marca-suave)" />
-            </linearGradient>
-          </defs>
-        </svg>
-      </motion.div>
-
-      {/* Etiqueta de la estrella */}
-      <motion.button
-        type="button"
-        onClick={() => alAbrir(estrella)}
-        initial={{ opacity: 0, rotate: -12, y: 20 }}
-        animate={{ opacity: 1, rotate: -4, y: 0 }}
-        transition={{ type: "spring", bounce: 0.4, duration: 0.9, delay: 0.9 }}
-        className="sombra-tienda-alta absolute bottom-[2%] left-[22%] z-20 max-w-[50%] rounded-[var(--r-md)] bg-white px-3.5 py-2.5 text-left sm:bottom-[10%] sm:left-[6%] sm:px-4 sm:py-3"
-      >
-        <span className="block text-[12px] font-semibold text-[var(--marca)]">La estrella de la casa</span>
-        <span className="tienda-titulo mt-0.5 line-clamp-2 block text-[15px] leading-tight sm:text-[19px]">
-          {estrella.nombre}
-        </span>
-        <span className="cifra mt-1 block text-[15px] font-bold">{formatoSoles(estrella.precio)}</span>
-      </motion.button>
-
-      {/* Sello que gira */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.6 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ type: "spring", bounce: 0.4, duration: 0.8, delay: 1.1 }}
-        className="absolute top-[3%] right-[4%] z-20 size-[22%] min-w-[84px]"
-      >
-        <Sello texto={`${nombreTienda} · hecho cada día ·`} />
-      </motion.div>
-
-      {satelites.map((producto, i) => (
-        <Satelite
-          key={producto.id}
-          slug={slug}
-          producto={producto}
-          posicion={i}
-          puntero={puntero}
-          reducir={reducir}
-          alAbrir={() => alAbrir(producto)}
-        />
-      ))}
-    </div>
-  );
-}
-
-function Sello({ texto }: { texto: string }) {
-  return (
-    <div className="sombra-tienda relative grid size-full place-items-center rounded-full bg-white">
-      <svg viewBox="0 0 100 100" className="sello-gira absolute inset-0 size-full" aria-hidden>
-        <defs>
-          <path id="circulo-sello" d="M50 50 m-37 0 a37 37 0 1 1 74 0 a37 37 0 1 1 -74 0" />
-        </defs>
-        {/* El texto ocupa justo la vuelta completa, sea corto o largo el nombre. */}
-        <text className="fill-[var(--tinta)] text-[9.5px] font-semibold">
-          <textPath href="#circulo-sello" textLength={228} lengthAdjust="spacingAndGlyphs">
-            {texto}
-          </textPath>
-        </text>
-      </svg>
-      <Cake className="size-[34%] text-[var(--marca)]" strokeWidth={1.6} />
-    </div>
-  );
-}
-
-function Satelite({
+function PiezaBandeja({
   slug,
   producto,
-  posicion,
-  puntero,
-  reducir,
-  alAbrir,
+  indice,
+  total,
+  fase,
+  paso,
+  orbita,
+  lado,
+  centroY,
+  activa,
+  alTocar,
 }: {
   slug: string;
   producto: ProductoCarta;
-  posicion: number;
-  puntero: { x: MotionValue<number>; y: MotionValue<number> };
-  reducir: boolean | null;
-  alAbrir: () => void;
+  indice: number;
+  total: number;
+  fase: MotionValue<number>;
+  paso: number;
+  orbita: number;
+  lado: number;
+  centroY: number;
+  activa: boolean;
+  alTocar: () => void;
 }) {
-  const { clase, prof, giro } = SATELITES[posicion];
-  const x = useTransform(puntero.x, [-1, 1], [-prof, prof]);
-  const y = useTransform(puntero.y, [-1, 1], [-prof, prof]);
+  const angulo = useTransform(fase, (f) => anguloDe(indice, f, total, paso));
+  const rad = (t: number) => (t * Math.PI) / 180;
+  const x = useTransform(angulo, (t) => Math.sin(rad(t)) * orbita);
+  const y = useTransform(angulo, (t) => -Math.cos(rad(t)) * orbita);
+  const scale = useTransform(angulo, (t) => 0.42 + 0.58 * Math.cos(rad(Math.min(Math.abs(t), 90))) ** 2);
+  const opacity = useTransform(angulo, (t) => Math.max(0, Math.min(1, (100 - Math.abs(t)) / 18)));
+  const zIndex = useTransform(angulo, (t) => Math.round(100 - Math.abs(t)));
+  const rotate = useTransform(angulo, (t) => t * 0.3);
 
   return (
-    <motion.div style={reducir ? undefined : { x, y }} className={`absolute z-[15] ${clase}`}>
-      <motion.button
-        type="button"
-        onClick={alAbrir}
-        aria-label={`Ver ${producto.nombre}`}
-        initial={{ opacity: 0, scale: 0.5 }}
-        animate={{ opacity: 1, scale: 1, rotate: giro }}
-        whileHover={{ scale: 1.06, rotate: 0 }}
-        transition={{ type: "spring", bounce: 0.35, duration: 0.9, delay: 0.6 + posicion * 0.12 }}
-        className="group relative block w-full"
+    <motion.button
+      type="button"
+      onClick={alTocar}
+      aria-label={activa ? `Ver ${producto.nombre}` : `Girar hasta ${producto.nombre}`}
+      tabIndex={activa ? 0 : -1}
+      style={{
+        x,
+        y,
+        scale,
+        opacity,
+        zIndex,
+        rotate,
+        left: "50%",
+        top: centroY,
+        width: lado,
+        height: lado,
+        marginLeft: -lado / 2,
+        marginTop: -lado / 2,
+      }}
+      className="group absolute"
+    >
+      <motion.span
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", bounce: 0.35, duration: 1, delay: 0.35 + indice * 0.06 }}
+        className="relative block size-full"
       >
-        <Flotar retraso={posicion * 1.1 + 0.6} reducir={reducir}>
-          <span className="sombra-tienda-alta block aspect-square overflow-hidden rounded-full border-[5px] border-white bg-white">
-            <FotoCarta slug={slug} producto={producto} prioridad className="size-full" />
-          </span>
-          <span className="cifra sombra-tienda absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-white px-2.5 py-1 text-[12px] font-bold whitespace-nowrap">
-            {formatoSoles(producto.precio)}
-          </span>
-        </Flotar>
-      </motion.button>
-    </motion.div>
-  );
-}
-
-// ───────────────────────────── Cinta ─────────────────────────────
-
-function Cinta({ categorias }: { categorias: string[] }) {
-  if (categorias.length === 0) return null;
-  const vuelta = [...categorias, ...categorias, ...categorias].slice(0, Math.max(8, categorias.length));
-  const fila = (oculta: boolean) => (
-    <div className="flex shrink-0 items-center" aria-hidden={oculta}>
-      {vuelta.map((nombre, i) => (
-        <span key={i} className="flex items-center">
-          <span className="tienda-titulo px-7 text-[26px] whitespace-nowrap sm:text-[32px]">{nombre}</span>
-          <span
-            className="block h-[6px] w-[18px] rounded-full"
-            style={{ background: i % 2 ? "var(--marca)" : "#f2b84b", transform: `rotate(${i % 2 ? 35 : -35}deg)` }}
+        <span className="absolute inset-x-[12%] -bottom-[7%] h-[14%] rounded-[50%] bg-[rgb(43_29_23/0.18)] blur-md" />
+        <span className="sombra-tienda-alta relative block size-full overflow-hidden rounded-full border-[6px] border-white bg-white sm:border-[8px]">
+          <FotoCarta
+            slug={slug}
+            producto={producto}
+            prioridad
+            className="size-full transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.07]"
           />
         </span>
-      ))}
-    </div>
-  );
-  return (
-    <div className="relative py-8 sm:py-12" aria-label={`Categorías: ${categorias.join(", ")}`}>
-      <div className="sombra-tienda -mx-4 flex -rotate-[1.4deg] overflow-hidden bg-white py-4 sm:py-5">
-        <div className="cinta flex w-max">
-          {fila(false)}
-          {fila(true)}
-        </div>
-      </div>
-    </div>
+      </motion.span>
+    </motion.button>
   );
 }
 
-// ───────────────────────────── Favoritos ─────────────────────────────
+// ───────────────────────────── Manifiesto ─────────────────────────────
 
-function Favoritos({
+/** Número que cuenta hasta su valor la primera vez que se ve. */
+function Contador({ valor }: { valor: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const visto = useInView(ref, { once: true, margin: "-60px" });
+  const reducir = useReducedMotion();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !visto) return;
+    if (reducir) {
+      el.textContent = String(valor);
+      return;
+    }
+    const control = animate(0, valor, {
+      duration: 1.2,
+      ease: SALIDA,
+      onUpdate: (v) => (el.textContent = String(Math.round(v))),
+    });
+    return () => control.stop();
+  }, [visto, valor, reducir]);
+  return <span ref={ref}>0</span>;
+}
+
+/** La presentación de la casa: las palabras se encienden a medida que se baja. */
+function Manifiesto({ carta }: { carta: Carta }) {
+  const { tienda, categorias, productos } = carta;
+  const conProductos = categorias.filter((c) => productos.some((p) => p.categoria.id === c.id));
+  const nombres = conProductos.slice(0, 3).map((c) => c.nombre.toLowerCase());
+  const texto =
+    tienda.descripcion?.trim() ||
+    (nombres.length > 0
+      ? `${nombres.join(", ").replace(/, ([^,]*)$/, " y $1")} de ${tienda.nombre}, con los mismos precios del mostrador.`
+      : "");
+  const frase = texto.charAt(0).toUpperCase() + texto.slice(1);
+  const palabras = frase.split(/\s+/).filter(Boolean);
+  const zona = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: zona, offset: ["start 0.85", "end 0.5"] });
+  const reducir = useReducedMotion();
+  const en3d = productos.filter((p) => p.tieneModelo).length;
+
+  const datos = [
+    {
+      valor: productos.length,
+      texto: productos.length === 1 ? "producto en la carta" : "productos en la carta",
+    },
+    { valor: conProductos.length, texto: conProductos.length === 1 ? "categoría" : "categorías" },
+    en3d > 0 && { valor: en3d, texto: en3d === 1 ? "producto para ver en 3D" : "productos para ver en 3D" },
+  ].filter(Boolean) as { valor: number; texto: string }[];
+
+  if (palabras.length === 0) return null;
+
+  return (
+    <section className={`py-24 sm:py-36 ${ANCHO}`}>
+      <div ref={zona} className="mx-auto max-w-[980px] text-center">
+        <Cake className="mx-auto size-7 text-[var(--marca)]" strokeWidth={1.6} />
+        <p className="tienda-titulo mt-6 text-[clamp(28px,4.2vw,56px)] leading-[1.16] text-balance">
+          {palabras.map((palabra, i) => (
+            <Fragment key={i}>
+              {i > 0 && " "}
+              <Palabra
+                progreso={scrollYProgress}
+                desde={i / palabras.length}
+                hasta={(i + 1) / palabras.length}
+                quieta={Boolean(reducir)}
+              >
+                {palabra}
+              </Palabra>
+            </Fragment>
+          ))}
+        </p>
+      </div>
+      <dl className="mx-auto mt-16 flex max-w-[860px] flex-wrap justify-center gap-x-4 gap-y-8 sm:mt-20">
+        {datos.map((dato, i) => (
+          <Fragment key={dato.texto}>
+            {i > 0 && (
+              <span className="hidden self-center text-[var(--marca-media)] sm:block" aria-hidden>
+                ✦
+              </span>
+            )}
+            <div className="min-w-[150px] px-4 text-center">
+              <dt className="sr-only">{dato.texto}</dt>
+              <dd>
+                <span className="tienda-titulo cifra block text-[clamp(44px,5vw,68px)] leading-none text-[var(--marca)]">
+                  <Contador valor={dato.valor} />
+                </span>
+                <span className="mt-2 block text-[15px] text-[var(--suave)]">{dato.texto}</span>
+              </dd>
+            </div>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Palabra({
+  progreso,
+  desde,
+  hasta,
+  quieta,
+  children,
+}: {
+  progreso: MotionValue<number>;
+  desde: number;
+  hasta: number;
+  quieta: boolean;
+  children: ReactNode;
+}) {
+  const opacity = useTransform(progreso, [desde, hasta], [0.16, 1]);
+  return <motion.span style={quieta ? undefined : { opacity }}>{children}</motion.span>;
+}
+
+// ───────────────────────────── Vitrina (favoritos) ─────────────────────────────
+
+/**
+ * Los favoritos detrás del vidrio de la vitrina, cada uno en su base con su
+ * etiqueta colgando. En escritorio la vitrina corre de lado mientras se baja.
+ */
+function Vitrina({
   slug,
   productos,
   alAbrir,
@@ -557,79 +735,169 @@ function Favoritos({
   productos: ProductoCarta[];
   alAbrir: (p: ProductoCarta) => void;
 }) {
-  // El primero ocupa cuatro lugares: con 5 o 9 la cuadrícula queda completa en celular y escritorio.
-  const lista = productos.slice(0, productos.length >= 9 ? 9 : productos.length >= 5 ? 5 : productos.length);
+  const reducir = useReducedMotion();
+  const seccion = useRef<HTMLElement>(null);
+  const pista = useRef<HTMLUListElement>(null);
+  const [recorrido, setRecorrido] = useState(0);
+
+  useEffect(() => {
+    const el = pista.current;
+    if (!el) return;
+    const medir = () => {
+      const escritorio = window.matchMedia("(min-width: 768px)").matches;
+      setRecorrido(escritorio && !reducir ? Math.max(0, el.scrollWidth - window.innerWidth) : 0);
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    window.addEventListener("resize", medir);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, [reducir, productos.length]);
+
+  const corre = recorrido > 0;
+  const { scrollYProgress } = useScroll({ target: seccion, offset: ["start start", "end end"] });
+  const x = useTransform(scrollYProgress, [0, 1], [0, -recorrido]);
+  const avance = useTransform(scrollYProgress, [0, 1], [0.08, 1]);
+
   return (
-    <section id="favoritos" className={`scroll-mt-24 py-14 sm:py-20 ${ANCHO}`}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Titulo>Nuestros favoritos</Titulo>
-          <p className="mt-3 max-w-[44ch] text-[17px] text-[var(--suave)]">
-            Lo que más sale de la vitrina. Toca uno para verlo de cerca.
-          </p>
+    <section
+      ref={seccion}
+      id="favoritos"
+      className="relative scroll-mt-0"
+      style={corre ? { height: `calc(100svh + ${recorrido}px)` } : undefined}
+    >
+      <div
+        className={
+          corre ? "sticky top-0 flex h-svh flex-col justify-center overflow-hidden" : "py-16 sm:py-24"
+        }
+      >
+        <div className={`flex flex-wrap items-end justify-between gap-6 ${ANCHO}`}>
+          <div>
+            <Titulo>Nuestros favoritos</Titulo>
+            <p className="mt-3 max-w-[44ch] text-[17px] text-[var(--suave)]">
+              Lo que más sale de la vitrina. Toca uno para verlo de cerca.
+            </p>
+          </div>
+          {corre && (
+            <div className="h-1 w-40 overflow-hidden rounded-full bg-black/[0.07]" aria-hidden>
+              <motion.span
+                style={{ scaleX: avance }}
+                className="block h-full origin-left rounded-full bg-[var(--marca)]"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* La vitrina: marco, vidrio y repisa */}
+        <div className="relative mt-10 sm:mt-14">
+          <span className="absolute inset-x-0 top-0 h-2 bg-[var(--marca-oscura)] opacity-80" aria-hidden />
+          <div
+            className="absolute inset-x-0 top-2 bottom-7 bg-gradient-to-b from-white/70 via-white/30 to-[var(--marca-suave)]/40"
+            aria-hidden
+          />
+          <motion.ul
+            ref={pista}
+            style={corre ? { x } : undefined}
+            className={`relative flex w-max gap-6 px-5 pt-0 pb-7 sm:gap-10 sm:px-[max(32px,calc((100vw-1240px)/2+32px))] ${corre ? "" : "max-w-[100vw] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}`}
+          >
+            {productos.map((producto, i) => (
+              <PiezaVitrina
+                key={producto.id}
+                slug={slug}
+                producto={producto}
+                indice={i}
+                alAbrir={() => alAbrir(producto)}
+              />
+            ))}
+          </motion.ul>
+          {/* Repisa */}
+          <div className="absolute inset-x-0 bottom-0 h-7" aria-hidden>
+            <span className="block h-3 bg-gradient-to-b from-white to-[var(--fondo-2)] shadow-[0_1px_0_rgb(43_29_23/0.06)]" />
+            <span className="block h-4 bg-gradient-to-b from-[rgb(43_29_23/0.12)] to-transparent" />
+          </div>
+          {/* Reflejos del vidrio */}
+          <div
+            className="pointer-events-none absolute inset-x-0 top-2 bottom-7 bg-[linear-gradient(112deg,transparent_18%,rgb(255_255_255/0.5)_19%,transparent_25%,transparent_58%,rgb(255_255_255/0.35)_59%,transparent_62%)]"
+            aria-hidden
+          />
         </div>
       </div>
-
-      <motion.ul
-        initial="oculto"
-        whileInView="visible"
-        viewport={{ once: true, margin: "-80px" }}
-        variants={{ visible: { transition: { staggerChildren: 0.06 } } }}
-        className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
-      >
-        {lista.map((producto, i) => {
-          const grande = i === 0;
-          return (
-            <motion.li
-              key={producto.id}
-              variants={{ oculto: { opacity: 0, y: 24 }, visible: { opacity: 1, y: 0 } }}
-              transition={{ duration: 0.6, ease: SALIDA }}
-              className={grande ? "col-span-2 lg:row-span-2" : ""}
-            >
-              <button
-                type="button"
-                onClick={() => alAbrir(producto)}
-                className="group sombra-tienda flex size-full flex-col rounded-[var(--r-lg)] bg-white p-2 text-left transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 hover:shadow-[0_2px_4px_rgb(43_29_23/0.05),0_30px_60px_-28px_rgb(43_29_23/0.4)]"
-              >
-                <span
-                  className={`relative block overflow-hidden rounded-[calc(var(--r-lg)-8px)] ${grande ? "aspect-[4/3] lg:aspect-auto lg:flex-1" : "aspect-square"}`}
-                >
-                  <FotoCarta
-                    slug={slug}
-                    producto={producto}
-                    className="absolute inset-0 size-full transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.06]"
-                  />
-                  {producto.tieneModelo && (
-                    <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold backdrop-blur">
-                      <Box className="size-3.5 text-[var(--marca)]" /> 3D
-                    </span>
-                  )}
-                </span>
-                <span className="flex items-end justify-between gap-3 px-2.5 pt-3 pb-2">
-                  <span className="min-w-0">
-                    <span className="block text-[12.5px] text-[var(--suave)]">{producto.categoria.nombre}</span>
-                    <span
-                      className={`tienda-titulo mt-0.5 block leading-tight ${grande ? "text-[24px] sm:text-[30px]" : "line-clamp-2 text-[17px] sm:text-[19px]"}`}
-                    >
-                      {producto.nombre}
-                    </span>
-                  </span>
-                  <span className="cifra shrink-0 rounded-full bg-[var(--marca-suave)] px-3 py-1.5 text-[14px] font-bold text-[var(--marca-oscura)]">
-                    {formatoSoles(producto.precio)}
-                  </span>
-                </span>
-              </button>
-            </motion.li>
-          );
-        })}
-      </motion.ul>
     </section>
+  );
+}
+
+function PiezaVitrina({
+  slug,
+  producto,
+  indice,
+  alAbrir,
+}: {
+  slug: string;
+  producto: ProductoCarta;
+  indice: number;
+  alAbrir: () => void;
+}) {
+  const reducir = useReducedMotion();
+  return (
+    <motion.li
+      initial={reducir ? false : { opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.7, ease: SALIDA, delay: Math.min(indice, 4) * 0.07 }}
+      className="w-[220px] shrink-0 snap-center sm:w-[250px]"
+    >
+      <button type="button" onClick={alAbrir} className="group flex w-full flex-col items-center text-center">
+        {/* Etiqueta colgando del marco */}
+        <span className="flex flex-col items-center">
+          <span className="h-7 w-px bg-[var(--marca-oscura)]/50 sm:h-9" />
+          <motion.span
+            whileHover={reducir ? undefined : { rotate: [0, -8, 6, -3, 0] }}
+            transition={{ duration: 0.9 }}
+            style={{ rotate: indice % 2 ? 4 : -4, transformOrigin: "50% 0%" }}
+            className="cifra relative -mt-px rounded-[8px] bg-white px-3 pt-2.5 pb-1.5 text-[14px] font-bold shadow-[0_8px_18px_-10px_rgb(43_29_23/0.5)] ring-1 ring-black/5"
+          >
+            <span className="absolute top-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-[var(--fondo-2)] ring-1 ring-black/10" />
+            {formatoSoles(producto.precio)}
+          </motion.span>
+        </span>
+
+        {/* El producto sobre su base */}
+        <span className="relative mt-5 block w-[86%]">
+          <span className="sombra-tienda-alta block aspect-square overflow-hidden rounded-full border-[7px] border-white bg-white transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-2">
+            <FotoCarta
+              slug={slug}
+              producto={producto}
+              className="size-full transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.06]"
+            />
+          </span>
+          {producto.tieneModelo && (
+            <span className="absolute top-2 right-0 inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11.5px] font-bold shadow">
+              <Box className="size-3 text-[var(--marca)]" /> 3D
+            </span>
+          )}
+        </span>
+        <svg viewBox="0 0 200 50" className="-mt-3 w-full" aria-hidden>
+          <ellipse cx="100" cy="46" rx="44" ry="3.5" fill="rgb(43 29 23 / 0.14)" />
+          <g stroke="rgb(43 29 23 / 0.12)" strokeWidth="1">
+            <path d="M88 17 h24 l5 23 h-34z" fill="white" />
+            <ellipse cx="100" cy="41" rx="30" ry="4" fill="white" />
+            <ellipse cx="100" cy="11" rx="96" ry="9" fill="white" />
+          </g>
+          <ellipse cx="100" cy="9.5" rx="90" ry="6" fill="var(--marca-suave)" opacity="0.7" />
+        </svg>
+        <span className="mt-1 text-[12.5px] text-[var(--suave)]">{producto.categoria.nombre}</span>
+        <span className="tienda-titulo mt-0.5 line-clamp-2 text-[19px] leading-tight">{producto.nombre}</span>
+      </button>
+    </motion.li>
   );
 }
 
 // ───────────────────────────── La carta ─────────────────────────────
 
-/** La carta como una hoja impresa: nombre, línea de puntos y precio. */
+/** La carta como una hoja impresa que se endereza al llegar a ella. */
 function LaCarta({
   carta,
   urlCarta,
@@ -644,11 +912,21 @@ function LaCarta({
   const conProductos = categorias.filter((c) => productos.some((p) => p.categoria.id === c.id));
   const [activa, setActiva] = useState(conProductos[0]?.id ?? null);
   const visibles = productos.filter((p) => p.categoria.id === activa);
+  const reducir = useReducedMotion();
+  const hoja = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: hoja, offset: ["start end", "start 0.25"] });
+  const rotateX = useTransform(scrollYProgress, [0, 1], [24, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.9, 1]);
+  const y = useTransform(scrollYProgress, [0, 1], [60, 0]);
 
   return (
     <section id="carta" className="scroll-mt-20 bg-[var(--fondo-2)] py-16 sm:py-24">
-      <div className={ANCHO}>
-        <div className="sombra-tienda-alta relative mx-auto max-w-[1080px] rounded-[var(--r-xl)] bg-white px-5 pt-10 pb-8 sm:px-12 sm:pt-14 sm:pb-12">
+      <div className={`${ANCHO} [perspective:1600px]`}>
+        <motion.div
+          ref={hoja}
+          style={reducir ? undefined : { rotateX, scale, y, transformOrigin: "50% 0%" }}
+          className="sombra-tienda-alta relative mx-auto max-w-[1080px] rounded-[var(--r-xl)] bg-white px-5 pt-10 pb-8 sm:px-12 sm:pt-14 sm:pb-12"
+        >
           {artesanal && <Blonda color="white" className="absolute -top-[15px] left-0 rotate-180" />}
           <div className="text-center">
             <Adorno />
@@ -711,8 +989,10 @@ function LaCarta({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className="tienda-titulo text-[18px] leading-snug sm:text-[19px]">{producto.nombre}</span>
-                      <span className="puntos-carta h-2 min-w-6 flex-1 self-end mb-1.5" aria-hidden />
+                      <span className="tienda-titulo text-[18px] leading-snug sm:text-[19px]">
+                        {producto.nombre}
+                      </span>
+                      <span className="puntos-carta mb-1.5 h-2 min-w-6 flex-1 self-end" aria-hidden />
                       <span className="cifra shrink-0 text-[16.5px] font-bold text-[var(--marca-oscura)]">
                         {formatoSoles(producto.precio)}
                       </span>
@@ -736,7 +1016,7 @@ function LaCarta({
               Abrir la carta completa <ArrowUpRight className="size-4" />
             </a>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );
@@ -763,6 +1043,9 @@ function Adorno() {
 function Ver3D({ slug, producto, alAbrir }: { slug: string; producto: ProductoCarta; alAbrir: () => void }) {
   const zona = useRef<HTMLDivElement>(null);
   const [cerca, setCerca] = useState(false);
+  const { scrollYProgress } = useScroll({ target: zona, offset: ["start end", "end start"] });
+  const giro = useTransform(scrollYProgress, [0, 1], [-30, 30]);
+  const reducir = useReducedMotion();
 
   // three.js se descarga solo cuando la sección está por aparecer.
   useEffect(() => {
@@ -779,26 +1062,31 @@ function Ver3D({ slug, producto, alAbrir }: { slug: string; producto: ProductoCa
     <section className={`py-16 sm:py-24 ${ANCHO}`}>
       <div
         ref={zona}
-        className="sombra-tienda-alta relative grid items-center gap-6 overflow-hidden rounded-[var(--r-xl)] bg-white p-6 sm:p-12 lg:grid-cols-[1fr_1.1fr]"
+        className="relative grid items-center gap-8 overflow-hidden rounded-[var(--r-xl)] bg-[var(--marca-oscura)] p-6 text-white sm:p-12 lg:grid-cols-[1fr_1.1fr]"
       >
+        <motion.div
+          style={reducir ? undefined : { rotate: giro }}
+          className="pointer-events-none absolute -right-[20%] -bottom-[60%] size-[120%] rounded-full border border-dashed border-white/15"
+          aria-hidden
+        />
         <div className="relative z-10">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--marca-suave)] px-3 py-1 text-[13px] font-semibold text-[var(--marca-oscura)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[13px] font-semibold">
             <Box className="size-4" /> En 3D
           </span>
-          <Titulo className="mt-4">Míralo antes de pedirlo</Titulo>
-          <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-[var(--suave)]">
+          <Titulo className="mt-4 text-white">Míralo antes de pedirlo</Titulo>
+          <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-white/75">
             Gira {producto.nombre.toLowerCase()} con el dedo. Desde tu celular también puedes verlo sobre tu
             mesa, en tamaño real.
           </p>
           <button
             type="button"
             onClick={alAbrir}
-            className="boton-marca mt-8 inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold transition active:scale-[0.97]"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 text-[15px] font-semibold text-[var(--marca-oscura)] transition active:scale-[0.97]"
           >
             <Box className="size-[18px]" /> Ver {producto.nombre}
           </button>
         </div>
-        <div className="relative aspect-square w-full rounded-[var(--r-lg)] bg-[radial-gradient(circle_at_50%_42%,#ffffff_0%,var(--marca-suave)_62%,var(--marca-media)_100%)] text-[var(--marca)]">
+        <div className="relative aspect-square w-full rounded-[var(--r-lg)] bg-[radial-gradient(circle_at_50%_42%,#ffffff_0%,var(--marca-suave)_58%,var(--marca-media)_100%)] text-[var(--marca)]">
           {cerca && <Visor3D url={urlModeloCarta(slug, producto.id)} />}
           <span className="pointer-events-none absolute bottom-[12%] left-1/2 h-5 w-1/2 -translate-x-1/2 rounded-[50%] bg-black/10 blur-md" />
         </div>
@@ -810,12 +1098,118 @@ function Ver3D({ slug, producto, alAbrir }: { slug: string; producto: ProductoCa
 // ───────────────────────────── Cómo pedir ─────────────────────────────
 
 const PASOS = [
-  { Icono: ScanLine, titulo: "Escanea el QR", texto: "Cada mesa tiene su código. Apunta la cámara y se abre la carta." },
-  { Icono: ShoppingBag, titulo: "Elige y envía", texto: "Arma tu pedido y envíalo desde tu mesa. Tienes 15 minutos." },
-  { Icono: Wallet, titulo: "Paga al final", texto: "Te lo llevamos a la mesa y pagas en caja, como siempre." },
+  {
+    Icono: ScanLine,
+    titulo: "Escanea el QR",
+    texto: "Cada mesa tiene su código. Apunta la cámara y se abre la carta.",
+  },
+  {
+    Icono: ShoppingBag,
+    titulo: "Elige y envía",
+    texto: "Arma tu pedido y envíalo desde tu mesa. Tienes 15 minutos.",
+  },
+  {
+    Icono: Wallet,
+    titulo: "Paga al final",
+    texto: "Te lo llevamos a la mesa y pagas en caja, como siempre.",
+  },
 ];
 
+/**
+ * Recorrido en zigzag (escritorio) y casi recto (celular). Los puntos van en
+ * una grilla de 100 de ancho por 300 de alto y se llevan a píxeles reales,
+ * para que el trazo no se deforme.
+ */
+const CAMINO_ANCHO = [
+  [50, 0],
+  [50, 22],
+  [25, 26],
+  [25, 50],
+  [25, 96],
+  [75, 104],
+  [75, 150],
+  [75, 196],
+  [25, 204],
+  [25, 250],
+  [25, 274],
+  [50, 278],
+  [50, 300],
+];
+const CAMINO_ANGOSTO = [
+  [10, 0],
+  [14, 18],
+  [10, 34],
+  [10, 50],
+  [10, 92],
+  [14, 108],
+  [10, 150],
+  [6, 192],
+  [10, 208],
+  [10, 250],
+  [10, 272],
+  [12, 286],
+  [10, 300],
+];
+
+function caminoEnPixeles(puntos: number[][], ancho: number, alto: number) {
+  const p = puntos.map(([x, y]) => `${((x / 100) * ancho).toFixed(1)} ${((y / 300) * alto).toFixed(1)}`);
+  let d = `M${p[0]}`;
+  for (let i = 1; i < p.length; i += 3) d += ` C${p[i]}, ${p[i + 1]}, ${p[i + 2]}`;
+  return d;
+}
+
+/** Ancho y alto de un elemento, al día. */
+function useMedidas<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [medidas, setMedidas] = useState({ ancho: 0, alto: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observador = new ResizeObserver(([e]) =>
+      setMedidas({ ancho: e.contentRect.width, alto: e.contentRect.height }),
+    );
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+  return [ref, medidas] as const;
+}
+
+/** Los tres pasos sobre un camino que se dibuja al bajar; cada paso se enciende al llegar. */
 function ComoPedir() {
+  const [zona, { ancho, alto }] = useMedidas<HTMLDivElement>();
+  const reducir = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: zona, offset: ["start 0.75", "end 0.6"] });
+  const trazo = useSpring(scrollYProgress, { stiffness: 140, damping: 30 });
+  const [hechos, setHechos] = useState(reducir ? 3 : 0);
+  useMotionValueEvent(scrollYProgress, "change", (v) => {
+    if (!reducir) setHechos(v > 0.78 ? 3 : v > 0.45 ? 2 : v > 0.1 ? 1 : 0);
+  });
+
+  const camino = (puntos: number[][], clase: string) => {
+    if (!ancho || !alto) return null;
+    const d = caminoEnPixeles(puntos, ancho, alto);
+    return (
+      <svg viewBox={`0 0 ${ancho} ${alto}`} className={`absolute inset-0 size-full ${clase}`} aria-hidden>
+        <path
+          d={d}
+          fill="none"
+          stroke="var(--marca-media)"
+          strokeWidth="2"
+          strokeDasharray="2 9"
+          strokeLinecap="round"
+        />
+        <motion.path
+          d={d}
+          fill="none"
+          stroke="var(--marca)"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          style={{ pathLength: reducir ? 1 : trazo }}
+        />
+      </svg>
+    );
+  };
+
   return (
     <section className={`py-16 sm:py-24 ${ANCHO}`}>
       <div className="text-center">
@@ -824,40 +1218,42 @@ function ComoPedir() {
           Sin hacer cola y sin esperar la carta.
         </p>
       </div>
-      <div className="relative mt-14">
-        <svg
-          viewBox="0 0 1000 40"
-          preserveAspectRatio="none"
-          className="absolute top-[38px] left-[16%] hidden h-10 w-[68%] md:block"
-          aria-hidden
-        >
-          <motion.path
-            d="M0 20 C 160 -6, 330 46, 500 20 S 840 -6, 1000 20"
-            fill="none"
-            stroke="var(--marca)"
-            strokeOpacity="0.5"
-            strokeWidth="3"
-            strokeDasharray="2 12"
-            strokeLinecap="round"
-            initial={{ pathLength: 0 }}
-            whileInView={{ pathLength: 1 }}
-            viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 1.6, ease: "easeInOut" }}
-          />
-        </svg>
-        <ol className="relative grid gap-10 md:grid-cols-3 md:gap-6">
-          {PASOS.map(({ Icono, titulo, texto }, i) => (
-            <li key={titulo} className="flex flex-col items-center text-center">
-              <span className="sombra-tienda-alta relative grid size-[96px] place-items-center rounded-full bg-white text-[var(--marca)]">
-                <Icono className="size-9" strokeWidth={1.6} />
-                <span className="boton-marca cifra absolute -top-1 -right-1 grid size-8 place-items-center rounded-full text-[14px] font-bold">
-                  {i + 1}
-                </span>
-              </span>
-              <h3 className="tienda-titulo mt-6 text-[22px]">{titulo}</h3>
-              <p className="mt-2 max-w-[30ch] text-[15.5px] leading-relaxed text-[var(--suave)]">{texto}</p>
-            </li>
-          ))}
+      <div ref={zona} className="relative mx-auto mt-14 max-w-[960px]">
+        {camino(CAMINO_ANCHO, "hidden md:block")}
+        {camino(CAMINO_ANGOSTO, "md:hidden")}
+        <ol className="relative">
+          {PASOS.map(({ Icono, titulo, texto }, i) => {
+            const encendido = i < hechos;
+            const derecha = i % 2 === 1;
+            return (
+              <li key={titulo} className="relative flex min-h-[220px] items-center md:min-h-[260px]">
+                <motion.span
+                  animate={{ scale: encendido ? 1 : 0.86 }}
+                  transition={{ type: "spring", bounce: 0.45, duration: 0.6 }}
+                  className={`absolute top-1/2 left-[10%] z-10 grid size-[68px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-colors duration-500 md:size-[92px] ${derecha ? "md:left-[75%]" : "md:left-[25%]"} ${encendido ? "boton-marca" : "sombra-tienda bg-white text-[var(--suave)]"}`}
+                >
+                  <Icono className="size-7 md:size-9" strokeWidth={1.6} />
+                  <span
+                    className={`cifra absolute -top-1 -right-1 grid size-7 place-items-center rounded-full text-[13px] font-bold ring-4 ring-[var(--fondo)] ${encendido ? "bg-white text-[var(--marca-oscura)]" : "bg-[var(--fondo-2)] text-[var(--suave)]"}`}
+                  >
+                    {i + 1}
+                  </span>
+                </motion.span>
+                <motion.div
+                  animate={{ opacity: encendido ? 1 : 0.4, x: encendido ? 0 : derecha ? -12 : 12 }}
+                  transition={{ duration: 0.5, ease: SALIDA }}
+                  className={`w-full pl-[calc(10%+52px)] md:w-1/2 md:pl-0 ${derecha ? "md:pr-[8%] md:text-right" : "md:ml-auto md:pl-[8%]"}`}
+                >
+                  <h3 className="tienda-titulo text-[24px] sm:text-[30px]">{titulo}</h3>
+                  <p
+                    className={`mt-2 max-w-[32ch] text-[16px] leading-relaxed text-[var(--suave)] ${derecha ? "md:ml-auto" : ""}`}
+                  >
+                    {texto}
+                  </p>
+                </motion.div>
+              </li>
+            );
+          })}
         </ol>
       </div>
     </section>
@@ -866,8 +1262,48 @@ function ComoPedir() {
 
 // ───────────────────────────── Visítanos ─────────────────────────────
 
+/** Matasellos de la postal: nombre de la casa alrededor y ondas de cancelado. */
+function Matasellos({ texto }: { texto: string }) {
+  return (
+    <svg viewBox="0 0 220 110" className="w-[190px] text-[var(--marca-oscura)] sm:w-[220px]" aria-hidden>
+      <defs>
+        <path id="aro-matasellos" d="M165 55 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0" />
+      </defs>
+      <g fill="none" stroke="currentColor" strokeOpacity="0.55" strokeWidth="2">
+        {[34, 47, 60, 73].map((y) => (
+          <path key={y} d={`M4 ${y} q 12 -7 24 0 t 24 0 t 24 0 t 24 0 t 24 0`} />
+        ))}
+        <circle cx="165" cy="55" r="48" />
+        <circle cx="165" cy="55" r="28" />
+      </g>
+      <text className="text-[9px] font-semibold" fill="currentColor" fillOpacity="0.7">
+        <textPath href="#aro-matasellos" textLength={234} lengthAdjust="spacingAndGlyphs">
+          {texto}
+        </textPath>
+      </text>
+      <g
+        transform="translate(153 43)"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.7"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M2 22h20M4 22v-8h16v8M4 14c2-2 4 0 6-2s4 0 6-2 2 0 4-2M12 6v4M12 3v.5" />
+      </g>
+    </svg>
+  );
+}
+
+/** Visítanos como una postal: foto troquelada, datos en renglones y su matasellos. */
 function Visitanos({ tienda }: { tienda: Carta["tienda"] }) {
   const urlMapa = urlMapaDe(tienda.direccion);
+  const reducir = useReducedMotion();
+  const postal = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: postal, offset: ["start end", "center 0.6"] });
+  const rotate = useTransform(scrollYProgress, [0, 1], [-7, -1.2]);
+  const y = useTransform(scrollYProgress, [0, 1], [90, 0]);
   const datos = [
     tienda.direccion && { Icono: MapPin, titulo: "Dirección", texto: tienda.direccion, enlace: urlMapa },
     tienda.horario && { Icono: Clock, titulo: "Horario", texto: tienda.horario, enlace: null },
@@ -877,130 +1313,194 @@ function Visitanos({ tienda }: { tienda: Carta["tienda"] }) {
       texto: `@${tienda.instagram}`,
       enlace: `https://instagram.com/${tienda.instagram}`,
     },
+    tienda.whatsapp && {
+      Icono: MessageCircle,
+      titulo: "WhatsApp",
+      texto: "Escríbenos para encargar",
+      enlace: `https://wa.me/${tienda.whatsapp}`,
+    },
   ].filter(Boolean) as { Icono: typeof MapPin; titulo: string; texto: string; enlace: string | null }[];
 
   return (
-    <section id="visitanos" className="scroll-mt-20 bg-[var(--fondo-2)] py-16 sm:py-24">
-      <div className={`grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14 ${ANCHO}`}>
-        <div className="relative">
-          <div className="sombra-tienda-alta relative aspect-[5/4] overflow-hidden rounded-[var(--r-xl)] border-[8px] border-white bg-[var(--marca-suave)]">
-            {tienda.tienePortada ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={urlImagenTienda(tienda.slug, "portada", tienda.version)}
-                alt={`Local de ${tienda.nombre}`}
-                loading="lazy"
-                className="size-full object-cover"
-              />
-            ) : (
-              <div className="relative grid size-full place-items-center">
-                <Chispas />
-                <LogoTienda tienda={tienda} className="size-28 rounded-full text-[48px] shadow-xl" />
-              </div>
-            )}
-          </div>
-          {tienda.horario && (
-            <div className="sombra-tienda-alta absolute -bottom-6 left-6 flex items-center gap-3 rounded-[var(--r-md)] bg-white py-3 pr-5 pl-3 sm:left-10">
-              <span className="grid size-11 place-items-center rounded-full bg-[var(--marca-suave)] text-[var(--marca)]">
-                <Clock className="size-5" />
-              </span>
-              <span>
-                <span className="block text-[12.5px] text-[var(--suave)]">Te esperamos</span>
-                <span className="block max-w-[26ch] text-[15px] leading-tight font-semibold">{tienda.horario}</span>
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="pt-6 lg:pt-0">
+    <section id="visitanos" className="scroll-mt-20 overflow-hidden bg-[var(--fondo-2)] py-16 sm:py-28">
+      <div className={ANCHO}>
+        <div className="text-center">
           <Titulo>Visítanos</Titulo>
-          <p className="mt-3 max-w-[40ch] text-[17px] text-[var(--suave)]">
+          <p className="mx-auto mt-3 max-w-[40ch] text-[17px] text-[var(--suave)]">
             Pasa por la vitrina o escríbenos para encargar tu torta.
           </p>
-          <dl className="sombra-tienda mt-8 divide-y divide-black/5 rounded-[var(--r-lg)] bg-white">
-            {datos.map(({ Icono, titulo, texto, enlace }) => {
-              const contenido = (
-                <>
-                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--marca-suave)] text-[var(--marca)]">
-                    <Icono className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <dt className="text-[13px] text-[var(--suave)]">{titulo}</dt>
-                    <dd className="text-[16.5px] font-semibold">{texto}</dd>
-                  </span>
-                  {enlace && <ArrowUpRight className="size-5 shrink-0 text-[var(--suave)]" />}
-                </>
-              );
-              const clase = "flex items-center gap-4 px-4 py-3.5";
-              return enlace ? (
-                <a
-                  key={titulo}
-                  href={enlace}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`${clase} transition-colors first:rounded-t-[var(--r-lg)] last:rounded-b-[var(--r-lg)] hover:bg-black/[0.02]`}
-                >
-                  {contenido}
-                </a>
-              ) : (
-                <div key={titulo} className={clase}>
-                  {contenido}
+        </div>
+
+        <motion.div
+          ref={postal}
+          style={reducir ? undefined : { rotate, y }}
+          className="sombra-tienda-alta relative mx-auto mt-12 grid max-w-[1040px] gap-8 rounded-[6px] bg-[#fffdf9] p-5 sm:mt-16 sm:p-9 md:grid-cols-[1.05fr_1px_1fr] md:gap-10"
+        >
+          {/* Foto troquelada */}
+          <div>
+            <div className="-rotate-[1.5deg] [filter:drop-shadow(0_10px_18px_rgb(43_29_23/0.22))]">
+              <div className="estampilla">
+                <div className="relative aspect-[4/3] overflow-hidden bg-[var(--marca-suave)]">
+                  {tienda.tienePortada ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={urlImagenTienda(tienda.slug, "portada", tienda.version)}
+                      alt={`Local de ${tienda.nombre}`}
+                      loading="lazy"
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <div className="relative grid size-full place-items-center">
+                      <Chispas />
+                      <LogoTienda tienda={tienda} className="size-28 rounded-full text-[48px] shadow-xl" />
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-          </dl>
-          <div className="mt-6 flex flex-wrap gap-3">
+              </div>
+            </div>
+            <p className="tienda-titulo mt-6 text-[26px] leading-tight italic sm:text-[30px]">
+              Saludos desde {tienda.nombre}
+            </p>
+          </div>
+
+          <span className="hidden bg-black/10 md:block" aria-hidden />
+
+          {/* Reverso: sello, matasellos y renglones */}
+          <div className="relative">
+            <div className="flex items-start justify-between gap-3">
+              <Matasellos texto={`${tienda.nombre} · ${tienda.horario ?? "te esperamos"} · `} />
+              <div className="shrink-0 rotate-3 [filter:drop-shadow(0_4px_8px_rgb(43_29_23/0.2))]">
+                <div className="estampilla [--r:4px]">
+                  <div className="grid size-[64px] place-items-center bg-[var(--marca-suave)] sm:size-[76px]">
+                    <LogoTienda tienda={tienda} className="size-11 rounded-full text-[20px] sm:size-14" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <dl className="mt-6">
+              {datos.map(({ Icono, titulo, texto, enlace }, i) => {
+                const contenido = (
+                  <>
+                    <Icono className="mb-1 size-4 shrink-0 text-[var(--marca)]" />
+                    <span className="min-w-0 flex-1">
+                      <dt className="sr-only">{titulo}</dt>
+                      <dd className="tienda-titulo truncate text-[18px] sm:text-[20px]">{texto}</dd>
+                    </span>
+                    {enlace && <ArrowUpRight className="mb-1 size-4 shrink-0 text-[var(--suave)]" />}
+                  </>
+                );
+                const clase = "flex items-end gap-3 border-b border-[var(--marca-media)]/60 pt-4 pb-2";
+                return (
+                  <motion.div
+                    key={titulo}
+                    initial={reducir ? false : { opacity: 0, x: 16 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5, delay: 0.25 + i * 0.1, ease: SALIDA }}
+                  >
+                    {enlace ? (
+                      <a
+                        href={enlace}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`${clase} transition-colors hover:text-[var(--marca)]`}
+                      >
+                        {contenido}
+                      </a>
+                    ) : (
+                      <div className={clase}>{contenido}</div>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </dl>
             {urlMapa && (
               <a
                 href={urlMapa}
                 target="_blank"
                 rel="noreferrer"
-                className="boton-marca inline-flex h-13 items-center gap-2 rounded-full px-6 py-3.5 text-[15.5px] font-semibold transition active:scale-[0.98]"
+                className="boton-marca mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-[15.5px] font-semibold transition active:scale-[0.98]"
               >
                 <Navigation className="size-[18px]" /> Cómo llegar
               </a>
             )}
-            {tienda.whatsapp && (
-              <a
-                href={`https://wa.me/${tienda.whatsapp}`}
-                target="_blank"
-                rel="noreferrer"
-                className="sombra-tienda inline-flex h-13 items-center gap-2 rounded-full bg-white px-6 py-3.5 text-[15.5px] font-semibold transition active:scale-[0.98]"
-              >
-                <MessageCircle className="size-[18px] text-[#1f9d55]" /> Escríbenos por WhatsApp
-              </a>
-            )}
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );
 }
 
+// ───────────────────────────── Pie ─────────────────────────────
+
 function Pie({ tienda, urlCarta }: { tienda: Carta["tienda"]; urlCarta: string }) {
+  const reducir = useReducedMotion();
+  const palabras = tienda.nombre.split(/\s+/);
+  const largo = tienda.nombre.length;
+  let indice = 0;
   return (
-    <footer className="pb-28 md:pb-0">
-      <div className={`py-14 ${ANCHO}`}>
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <LogoTienda tienda={tienda} className="size-14 rounded-full text-[24px] shadow-md" />
-            <p className="tienda-titulo text-[clamp(28px,4vw,44px)] leading-none">{tienda.nombre}</p>
-          </div>
-          <a
-            href={urlCarta}
-            className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-[var(--marca)] hover:underline"
-          >
+    <footer className="overflow-hidden pt-16 pb-28 md:pb-8">
+      <div className={`flex flex-wrap items-center justify-between gap-4 ${ANCHO}`}>
+        <LogoTienda tienda={tienda} className="size-14 rounded-full text-[24px] shadow-md" />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-semibold">
+          <a href={urlCarta} className="inline-flex items-center gap-1.5 text-[var(--marca)] hover:underline">
             Ver la carta <ArrowUpRight className="size-4" />
           </a>
+          {tienda.instagram && (
+            <a
+              href={`https://instagram.com/${tienda.instagram}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[var(--suave)] hover:text-[var(--tinta)]"
+            >
+              @{tienda.instagram}
+            </a>
+          )}
         </div>
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-6 text-[14px] text-[var(--suave)]">
-          <p>
-            © {new Date().getFullYear()} {tienda.nombre}
-          </p>
-          <a href="/" className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--tinta)]">
-            <Isotipo className="size-5" /> Hecho con Glasé
-          </a>
-        </div>
+      </div>
+
+      <p
+        aria-hidden
+        className="tienda-titulo mt-10 px-3 text-center text-[15vw] leading-[0.92] sm:text-[length:var(--tam-nombre)] sm:whitespace-nowrap"
+        style={
+          {
+            "--tam-nombre": `min(200px, ${Math.max(4.5, 140 / Math.max(largo, 1))}vw)`,
+          } as React.CSSProperties
+        }
+      >
+        {palabras.map((palabra, p) => (
+          <Fragment key={p}>
+            {p > 0 && " "}
+            <span className="inline-block overflow-hidden pb-[0.06em] align-bottom">
+              {Array.from(palabra).map((letra) => {
+                const i = indice++;
+                return (
+                  <motion.span
+                    key={i}
+                    className="inline-block"
+                    initial={reducir ? false : { y: "100%" }}
+                    whileInView={{ y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.8, delay: i * 0.025, ease: SALIDA }}
+                  >
+                    {letra}
+                  </motion.span>
+                );
+              })}
+            </span>
+          </Fragment>
+        ))}
+      </p>
+
+      <div
+        className={`mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-black/5 pt-6 text-[14px] text-[var(--suave)] ${ANCHO}`}
+      >
+        <p>
+          © {new Date().getFullYear()} {tienda.nombre}
+        </p>
+        <a href="/" className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--tinta)]">
+          <Isotipo className="size-5" /> Hecho con Glasé
+        </a>
       </div>
     </footer>
   );
@@ -1010,7 +1510,7 @@ function Pie({ tienda, urlCarta }: { tienda: Carta["tienda"]; urlCarta: string }
 function BotonCartaMovil({ urlCarta }: { urlCarta: string }) {
   const { scrollY } = useScroll();
   const [visible, setVisible] = useState(false);
-  useEffect(() => scrollY.on("change", (y) => setVisible(y > 520)), [scrollY]);
+  useEffect(() => scrollY.on("change", (y) => setVisible(y > 620)), [scrollY]);
 
   return (
     <motion.a
