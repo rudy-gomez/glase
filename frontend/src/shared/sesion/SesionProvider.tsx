@@ -12,6 +12,11 @@ interface ContextoSesion {
   /** Ubicaciones donde el usuario puede operar (tiendas y, para el administrador, almacenes). */
   ubicaciones: Ubicacion[];
   ubicacion: Ubicacion | null;
+  /**
+   * Sucursal de la ubicación elegida arriba: caja, ventas e inicio muestran solo sus datos.
+   * Es null en un almacén, que no tiene caja ni ventas.
+   */
+  sucursalId: string | null;
   elegirUbicacion: (id: string) => void;
   puede: (permiso: Permiso) => boolean;
   iniciar: (usuario: UsuarioSesion) => Promise<void>;
@@ -100,12 +105,14 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       router.replace("/cambiar-password/");
   }, [cargando, usuario, ruta, router]);
 
-  const valor = useMemo<ContextoSesion>(
-    () => ({
+  const valor = useMemo<ContextoSesion>(() => {
+    const ubicacion = ubicaciones.find((u) => u.id === ubicacionId) ?? null;
+    return {
       usuario,
       cargando,
       ubicaciones,
-      ubicacion: ubicaciones.find((u) => u.id === ubicacionId) ?? null,
+      ubicacion,
+      sucursalId: ubicacion?.sucursalId ?? null,
       elegirUbicacion: (id) => {
         setUbicacionId(id);
         try {
@@ -123,9 +130,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         router.replace("/ingresar/");
       },
       recargar,
-    }),
-    [usuario, cargando, ubicaciones, ubicacionId, iniciar, recargar, router],
-  );
+    };
+  }, [usuario, cargando, ubicaciones, ubicacionId, iniciar, recargar, router]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

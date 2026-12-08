@@ -17,11 +17,11 @@ import { useEffect, useState } from "react";
 import { fechaLima, formatoSoles } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
 import { useSesion } from "@/shared/sesion/SesionProvider";
+import { AlcanceSucursal, useSucursalConsultada } from "@/shared/ui/AlcanceSucursal";
 import { EstadoVacio, Filtros, ListaEsqueleto, Paginacion, Seccion, tabla } from "@/shared/ui/Elementos";
 import { CampoFecha, SelectorConIcono } from "@/shared/ui/CamposFiltro";
 import { IconoMetodo } from "@/shared/ui/MetodosPago";
 import { METODOS, type MetodoPago, textoMetodo } from "../caja/api";
-import { plataformaApi } from "../plataforma/api";
 import { type VentaResumen, ventasApi } from "./api";
 import { DetalleVenta, EstadoVenta } from "./DetalleVenta";
 
@@ -47,7 +47,9 @@ export function PantallaVentas() {
   const [buscar, setBuscar] = useState("");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
-  const [sucursalId, setSucursalId] = useState("");
+  // La sucursal es la elegida arriba; "Todas las sucursales" muestra el negocio completo.
+  const [todas, setTodas] = useState(false);
+  const sucursalId = useSucursalConsultada(todas);
   const [usuarioId, setUsuarioId] = useState("");
   const [metodo, setMetodo] = useState<MetodoPago | "">("");
   const [pagina, setPagina] = useState(1);
@@ -63,13 +65,9 @@ export function PantallaVentas() {
     return () => clearTimeout(espera);
   }, [texto]);
 
-  // El empleado solo recibe sus sucursales; con una sola, el filtro no hace falta.
-  const sucursales = useConsulta(() => plataformaApi.sucursales(), []);
-  const listaSucursales = sucursales.datos?.datos ?? [];
-  const variasSucursales = listaSucursales.length > 1;
-  const cajeros = useConsulta(() => ventasApi.cajeros(sucursalId || undefined), [sucursalId]);
+  const cajeros = useConsulta(() => ventasApi.cajeros(sucursalId), [sucursalId]);
   const filtro = {
-    sucursalId: sucursalId || undefined,
+    sucursalId,
     estado: estado === "TODAS" ? undefined : estado,
     buscar: buscar || undefined,
     desde: desde || undefined,
@@ -82,7 +80,7 @@ export function PantallaVentas() {
     [estado, buscar, desde, hasta, sucursalId, usuarioId, metodo, pagina, version],
   );
 
-  const hayFiltros = Boolean(texto || desde || hasta || sucursalId || usuarioId || metodo);
+  const hayFiltros = Boolean(texto || desde || hasta || usuarioId || metodo);
   const cambiar =
     <T,>(asignar: (v: T) => void) =>
     (v: T) => {
@@ -95,7 +93,6 @@ export function PantallaVentas() {
     setBuscar("");
     setDesde("");
     setHasta("");
-    setSucursalId("");
     setUsuarioId("");
     setMetodo("");
     setPagina(1);
@@ -124,17 +121,28 @@ export function PantallaVentas() {
       </section>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Filtros
-          id="estado-venta"
-          etiqueta="Estado"
-          valor={estado}
-          alCambiar={cambiar(setEstado)}
-          opciones={[
-            { valor: "TODAS", texto: "Todas" },
-            { valor: "CONFIRMADA", texto: "Cobradas" },
-            { valor: "ANULADA", texto: "Anuladas" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <AlcanceSucursal
+            todas={todas}
+            alCambiar={(valor) => {
+              setTodas(valor);
+              // Quien atendió en otra sucursal podría no aparecer en la nueva lista.
+              setUsuarioId("");
+              setPagina(1);
+            }}
+          />
+          <Filtros
+            id="estado-venta"
+            etiqueta="Estado"
+            valor={estado}
+            alCambiar={cambiar(setEstado)}
+            opciones={[
+              { valor: "TODAS", texto: "Todas" },
+              { valor: "CONFIRMADA", texto: "Cobradas" },
+              { valor: "ANULADA", texto: "Anuladas" },
+            ]}
+          />
+        </div>
         <a
           href={ventasApi.urlExcel(filtro)}
           download
@@ -156,9 +164,7 @@ export function PantallaVentas() {
       </div>
 
       {/* Barra de filtros */}
-      <div
-        className={`mb-4 grid grid-cols-1 gap-2.5 rounded-2xl bg-superficie p-3 shadow-[0_12px_30px_-24px_rgb(60_30_10/0.45)] ring-1 ring-chocolate-100 sm:grid-cols-2 lg:grid-cols-3 ${variasSucursales ? "2xl:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))_auto]" : "2xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_auto]"}`}
-      >
+      <div className="mb-4 grid grid-cols-1 gap-2.5 rounded-2xl bg-superficie p-3 shadow-[0_12px_30px_-24px_rgb(60_30_10/0.45)] ring-1 ring-chocolate-100 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_auto]">
         <label className="relative sm:col-span-2 lg:col-span-1">
           <span className="sr-only">Buscar por número o por quién atendió</span>
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-chocolate-400" />
@@ -185,23 +191,6 @@ export function PantallaVentas() {
           maximo={fechaLima()}
           alCambiar={cambiar(setHasta)}
         />
-
-        {variasSucursales && (
-          <SelectorConIcono
-            etiqueta="Sucursal"
-            icono={<Store className="size-4" />}
-            valor={sucursalId}
-            alCambiar={cambiar((v: string) => {
-              setSucursalId(v);
-              // Quien atendió en otra sucursal podría no aparecer en la nueva lista.
-              setUsuarioId("");
-            })}
-            opciones={[
-              { valor: "", texto: "Todas las sucursales" },
-              ...listaSucursales.map((s) => ({ valor: s.id, texto: s.nombre })),
-            ]}
-          />
-        )}
 
         <SelectorConIcono
           etiqueta="Personal"

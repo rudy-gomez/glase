@@ -22,6 +22,7 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { formatoFechaHora, formatoHora, formatoSoles } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
+import { AlcanceSucursal, useSucursalConsultada } from "@/shared/ui/AlcanceSucursal";
 import { Boton } from "@/shared/ui/Boton";
 import { EstadoVacio, Insignia, ListaEsqueleto, Paginacion, Seccion, tabla } from "@/shared/ui/Elementos";
 import { Isotipo } from "@/shared/ui/Logo";
@@ -76,7 +77,10 @@ export function SesionesNegocio({ version }: { version: number }) {
   const [elegida, setElegida] = useState<SesionCaja | null>(null);
   const [resumenAbierto, setResumenAbierto] = useState(false);
   const [reporte, setReporte] = useState<SesionCaja | null>(null);
-  const sesiones = useConsulta(() => cajaApi.sesiones({ pagina }), [pagina, version]);
+  // Las sesiones de la sucursal elegida arriba, o de todas si se pide.
+  const [todas, setTodas] = useState(false);
+  const sucursalId = useSucursalConsultada(todas);
+  const sesiones = useConsulta(() => cajaApi.sesiones({ pagina, sucursalId }), [pagina, sucursalId, version]);
 
   const abrirResumen = (s: SesionCaja) => {
     setElegida(s);
@@ -85,6 +89,15 @@ export function SesionesNegocio({ version }: { version: number }) {
 
   return (
     <>
+      <div className="mb-4">
+        <AlcanceSucursal
+          todas={todas}
+          alCambiar={(valor) => {
+            setTodas(valor);
+            setPagina(1);
+          }}
+        />
+      </div>
       <Seccion sinRelleno>
         {!sesiones.datos ? (
           <div className="p-6">
