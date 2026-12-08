@@ -15,6 +15,7 @@ import {
   esquemaListaProductos,
   esquemaNuevaCategoria,
   esquemaNuevoProducto,
+  esquemaUbicacionOpcional,
 } from "./catalogo.schemas";
 
 export interface DependenciasCatalogo {
@@ -45,7 +46,8 @@ export function crearRutasCatalogo(deps: DependenciasCatalogo, seguridad: Seguri
     "/categorias",
     ...delNegocio,
     manejar(async (req, res) => {
-      res.json({ datos: await deps.categorias.listar(actorDeNegocio(req).negocioId) });
+      const { ubicacionId } = validar(esquemaUbicacionOpcional, req.query);
+      res.json({ datos: await deps.categorias.listar(actorDeNegocio(req).negocioId, ubicacionId) });
     }),
   );
 
@@ -77,7 +79,8 @@ export function crearRutasCatalogo(deps: DependenciasCatalogo, seguridad: Seguri
     ...delNegocio,
     manejar(async (req, res) => {
       const { codigo } = validar(esquemaCodigo, req.params);
-      res.json(await deps.buscarProductos.porCodigo(actorDeNegocio(req).negocioId, codigo));
+      const { ubicacionId } = validar(esquemaUbicacionOpcional, req.query);
+      res.json(await deps.buscarProductos.porCodigo(actorDeNegocio(req).negocioId, codigo, ubicacionId));
     }),
   );
 
@@ -94,8 +97,8 @@ export function crearRutasCatalogo(deps: DependenciasCatalogo, seguridad: Seguri
     "/productos",
     ...gestiona,
     manejar(async (req, res) => {
-      const datos = validar(esquemaNuevoProducto, req.body);
-      res.status(201).json(await deps.registrarProducto.ejecutar(actorDeNegocio(req).negocioId, datos));
+      const { ubicacionId, ...datos } = validar(esquemaNuevoProducto, req.body);
+      res.status(201).json(await deps.registrarProducto.ejecutar(actorDeNegocio(req), ubicacionId, datos));
     }),
   );
 

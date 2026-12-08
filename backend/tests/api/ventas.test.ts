@@ -50,7 +50,11 @@ const stock = async (productoId: string) =>
 
 beforeEach(async () => {
   escenario = await prepararEscenario();
-  const base = { negocioId: escenario.negocioA.id, categoriaId: escenario.categoriaA };
+  const base = {
+    negocioId: escenario.negocioA.id,
+    ubicacionId: escenario.negocioA.tiendaId,
+    categoriaId: escenario.categoriaA,
+  };
 
   tortaId = (
     await prisma.producto.create({
@@ -75,7 +79,9 @@ describe("API · Ventas · productos para vender", () => {
 
     const { body } = await adminA.get("/api/v1/ventas/productos?buscar=torta");
 
-    expect(body.datos).toEqual([expect.objectContaining({ id: tortaId, precio: 45, disponible: 5, vencido: 4 })]);
+    expect(body.datos).toEqual([
+      expect.objectContaining({ id: tortaId, precio: 45, disponible: 5, vencido: 4 }),
+    ]);
   });
 
   it("sin caja abierta no hay productos para vender (CA-06.16)", async () => {
@@ -93,9 +99,11 @@ describe("API · Ventas · confirmar", () => {
     const adminA = await ingresar("admin@a.pe");
     const sesionId = await abrirCaja(adminA);
 
-    const respuesta = await vender(adminA, [{ productoId: tortaId, cantidad: 2 }], [
-      { metodo: "EFECTIVO", importe: 100 },
-    ]);
+    const respuesta = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 2 }],
+      [{ metodo: "EFECTIVO", importe: 100 }],
+    );
 
     expect(respuesta.status).toBe(201);
     expect(respuesta.body).toMatchObject({
@@ -163,12 +171,16 @@ describe("API · Ventas · confirmar", () => {
     const adminA = await ingresar("admin@a.pe");
     await abrirCaja(adminA);
 
-    const incompleto = await vender(adminA, [{ productoId: tortaId, cantidad: 2 }], [
-      { metodo: "EFECTIVO", importe: 80 },
-    ]);
-    const excedido = await vender(adminA, [{ productoId: tortaId, cantidad: 2 }], [
-      { metodo: "YAPE", importe: 95 },
-    ]);
+    const incompleto = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 2 }],
+      [{ metodo: "EFECTIVO", importe: 80 }],
+    );
+    const excedido = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 2 }],
+      [{ metodo: "YAPE", importe: 95 }],
+    );
 
     expect(incompleto.body.error.codigo).toBe("PAGO_INSUFICIENTE");
     expect(excedido.body.error.codigo).toBe("PAGO_EXCEDIDO");
@@ -179,10 +191,14 @@ describe("API · Ventas · confirmar", () => {
     const adminA = await ingresar("admin@a.pe");
     await abrirCaja(adminA);
 
-    const respuesta = await vender(adminA, [{ productoId: tortaId, cantidad: 2 }], [
-      { metodo: "YAPE", importe: 50 },
-      { metodo: "EFECTIVO", importe: 50 },
-    ]);
+    const respuesta = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 2 }],
+      [
+        { metodo: "YAPE", importe: 50 },
+        { metodo: "EFECTIVO", importe: 50 },
+      ],
+    );
 
     expect(respuesta.status).toBe(201);
     expect(respuesta.body).toMatchObject({ total: 90, vuelto: 10 });
@@ -193,9 +209,11 @@ describe("API · Ventas · confirmar", () => {
     await lote(tortaId, 5, 2);
     const adminA = await ingresar("admin@a.pe");
 
-    const respuesta = await vender(adminA, [{ productoId: tortaId, cantidad: 1 }], [
-      { metodo: "EFECTIVO", importe: 45 },
-    ]);
+    const respuesta = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 1 }],
+      [{ metodo: "EFECTIVO", importe: 45 }],
+    );
 
     expect(respuesta.status).toBe(409);
     expect(respuesta.body.error.codigo).toBe("SESION_NO_ABIERTA");
@@ -241,19 +259,32 @@ describe("API · Ventas · confirmar", () => {
     );
     expect(repetido.body.error.codigo).toBe("PRODUCTO_REPETIDO");
 
-    const deOtro = await prisma.categoria.create({ data: { negocioId: escenario.negocioB.id, nombre: "Panes" } });
-    const ajeno = await prisma.producto.create({
-      data: { negocioId: escenario.negocioB.id, categoriaId: deOtro.id, nombre: "Pan", nombreBusqueda: "pan", precio: 1 },
+    const deOtro = await prisma.categoria.create({
+      data: { negocioId: escenario.negocioB.id, nombre: "Panes" },
     });
-    const otroNegocio = await vender(adminA, [{ productoId: ajeno.id, cantidad: 1 }], [
-      { metodo: "EFECTIVO", importe: 1 },
-    ]);
+    const ajeno = await prisma.producto.create({
+      data: {
+        negocioId: escenario.negocioB.id,
+        ubicacionId: escenario.negocioB.tiendaId,
+        categoriaId: deOtro.id,
+        nombre: "Pan",
+        nombreBusqueda: "pan",
+        precio: 1,
+      },
+    });
+    const otroNegocio = await vender(
+      adminA,
+      [{ productoId: ajeno.id, cantidad: 1 }],
+      [{ metodo: "EFECTIVO", importe: 1 }],
+    );
     expect(otroNegocio.status).toBe(404);
 
     await prisma.producto.update({ where: { id: tortaId }, data: { activo: false } });
-    const inactivo = await vender(adminA, [{ productoId: tortaId, cantidad: 1 }], [
-      { metodo: "EFECTIVO", importe: 45 },
-    ]);
+    const inactivo = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 1 }],
+      [{ metodo: "EFECTIVO", importe: 45 }],
+    );
     expect(inactivo.body.error.codigo).toBe("PRODUCTO_INACTIVO");
   });
 
@@ -264,9 +295,11 @@ describe("API · Ventas · confirmar", () => {
 
     const numeros = [];
     for (let i = 0; i < 3; i++) {
-      const { body } = await vender(adminA, [{ productoId: cafeId, cantidad: 1 }], [
-        { metodo: "EFECTIVO", importe: 6.5 },
-      ]);
+      const { body } = await vender(
+        adminA,
+        [{ productoId: cafeId, cantidad: 1 }],
+        [{ metodo: "EFECTIVO", importe: 6.5 }],
+      );
       numeros.push(body.numero);
     }
 
@@ -302,7 +335,10 @@ describe("API · Ventas · integridad (EQ-06, AC06)", () => {
     const pedido = [{ productoId: tortaId, cantidad: 1 }];
     const pagos = [{ metodo: "EFECTIVO", importe: 45 }];
 
-    const respuestas = await Promise.all([vender(adminA, pedido, pagos, clave), vender(adminA, pedido, pagos, clave)]);
+    const respuestas = await Promise.all([
+      vender(adminA, pedido, pagos, clave),
+      vender(adminA, pedido, pagos, clave),
+    ]);
 
     expect(respuestas.map((r) => r.status).sort()).toEqual([200, 201]);
     expect(new Set(respuestas.map((r) => r.body.id)).size).toBe(1);
@@ -438,7 +474,9 @@ describe("API · Ventas · anular (HU10)", () => {
     const sesionId = await abrirCaja(adminA);
     const ventaId = await ventaPagada(adminA);
 
-    const sinMotivo = await adminA.post(`/api/v1/ventas/${ventaId}/anulacion`).send({ motivo: "x", destino: "MERMA" });
+    const sinMotivo = await adminA
+      .post(`/api/v1/ventas/${ventaId}/anulacion`)
+      .send({ motivo: "x", destino: "MERMA" });
     expect(sinMotivo.status).toBe(400);
 
     await adminA.post(`/api/v1/caja/sesiones/${sesionId}/cierre`).send({ efectivoContado: 190 });
@@ -454,11 +492,15 @@ describe("API · Ventas · consultas y aislamiento", () => {
     await lote(tortaId, 5, 2);
     const adminA = await ingresar("admin@a.pe");
     await abrirCaja(adminA);
-    const { body: venta } = await vender(adminA, [{ productoId: tortaId, cantidad: 1 }], [
-      { metodo: "PLIN", importe: 45 },
-    ]);
+    const { body: venta } = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 1 }],
+      [{ metodo: "PLIN", importe: 45 }],
+    );
     await vender(adminA, [{ productoId: tortaId, cantidad: 1 }], [{ metodo: "EFECTIVO", importe: 50 }]);
-    await adminA.post(`/api/v1/ventas/${venta.id}/anulacion`).send({ motivo: "Error de cobro", destino: "REINGRESO" });
+    await adminA
+      .post(`/api/v1/ventas/${venta.id}/anulacion`)
+      .send({ motivo: "Error de cobro", destino: "REINGRESO" });
 
     const todas = await adminA.get(`/api/v1/ventas?desde=${hoy()}&hasta=${hoy()}`);
     expect(todas.body.total).toBe(2);
@@ -475,7 +517,9 @@ describe("API · Ventas · consultas y aislamiento", () => {
     expect(cajeros.body.datos).toHaveLength(1);
     const porCajero = await adminA.get(`/api/v1/ventas?usuarioId=${cajeros.body.datos[0].id}`);
     expect(porCajero.body.total).toBe(2);
-    const porNombre = await adminA.get(`/api/v1/ventas?buscar=${encodeURIComponent(cajeros.body.datos[0].nombre.slice(0, 3))}`);
+    const porNombre = await adminA.get(
+      `/api/v1/ventas?buscar=${encodeURIComponent(cajeros.body.datos[0].nombre.slice(0, 3))}`,
+    );
     expect(porNombre.body.total).toBe(2);
 
     const excel = await adminA
@@ -490,7 +534,12 @@ describe("API · Ventas · consultas y aislamiento", () => {
     expect(excel.headers["content-disposition"]).toContain(".xlsx");
     const libro = new ExcelJS.Workbook();
     await libro.xlsx.load(excel.body);
-    expect(libro.worksheets.map((hoja) => hoja.name)).toEqual(["Ventas", "Productos", "Métodos de pago", "Personal"]);
+    expect(libro.worksheets.map((hoja) => hoja.name)).toEqual([
+      "Ventas",
+      "Productos",
+      "Métodos de pago",
+      "Personal",
+    ]);
     const hojaVentas = libro.getWorksheet("Ventas")!;
     const valores: unknown[] = [];
     hojaVentas.eachRow((fila) => valores.push(...(fila.values as unknown[])));
@@ -501,22 +550,29 @@ describe("API · Ventas · consultas y aislamiento", () => {
     expect(anuladas.body.datos.map((v: { id: string }) => v.id)).toEqual([venta.id]);
 
     const detalle = await adminA.get(`/api/v1/ventas/${venta.id}`);
-    expect(detalle.body).toMatchObject({ numero: 1, pagos: [{ metodo: "PLIN", importe: 45 }], estado: "ANULADA" });
+    expect(detalle.body).toMatchObject({
+      numero: 1,
+      pagos: [{ metodo: "PLIN", importe: 45 }],
+      estado: "ANULADA",
+    });
   });
 
   it("otro negocio no ve ni anula la venta (AC04)", async () => {
     await lote(tortaId, 5, 2);
     const adminA = await ingresar("admin@a.pe");
     await abrirCaja(adminA);
-    const { body: venta } = await vender(adminA, [{ productoId: tortaId, cantidad: 1 }], [
-      { metodo: "EFECTIVO", importe: 45 },
-    ]);
+    const { body: venta } = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 1 }],
+      [{ metodo: "EFECTIVO", importe: 45 }],
+    );
 
     const adminB = await ingresar("admin@b.pe");
     expect((await adminB.get(`/api/v1/ventas/${venta.id}`)).status).toBe(404);
     expect((await adminB.get("/api/v1/ventas")).body.total).toBe(0);
     expect(
-      (await adminB.post(`/api/v1/ventas/${venta.id}/anulacion`).send({ motivo: "Ajeno", destino: "MERMA" })).status,
+      (await adminB.post(`/api/v1/ventas/${venta.id}/anulacion`).send({ motivo: "Ajeno", destino: "MERMA" }))
+        .status,
     ).toBe(404);
   });
 
@@ -524,9 +580,11 @@ describe("API · Ventas · consultas y aislamiento", () => {
     await lote(tortaId, 1, 2, escenario.negocioA.otraTiendaId);
     const adminA = await ingresar("admin@a.pe");
     await abrirCaja(adminA, escenario.negocioA.otraSucursalId, "Norte 1");
-    const { body: venta } = await vender(adminA, [{ productoId: tortaId, cantidad: 1 }], [
-      { metodo: "EFECTIVO", importe: 45 },
-    ]);
+    const { body: venta } = await vender(
+      adminA,
+      [{ productoId: tortaId, cantidad: 1 }],
+      [{ metodo: "EFECTIVO", importe: 45 }],
+    );
 
     const cajero = await ingresar("cajero@a.pe");
     expect((await cajero.get(`/api/v1/ventas/${venta.id}`)).status).toBe(404);

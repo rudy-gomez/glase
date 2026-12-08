@@ -15,10 +15,12 @@ import type { ProductoValido } from "../dominio/producto";
 export class CategoriaRepositoryPrisma implements CategoriaRepository {
   constructor(private readonly db: PrismaClient) {}
 
-  async listar(negocioId: string): Promise<Categoria[]> {
+  async listar(negocioId: string, ubicacionId?: string): Promise<Categoria[]> {
     const filas = await this.db.categoria.findMany({
       where: { negocioId },
-      include: { _count: { select: { productos: { where: { activo: true } } } } },
+      include: {
+        _count: { select: { productos: { where: { activo: true, ...(ubicacionId && { ubicacionId }) } } } },
+      },
       orderBy: { nombre: "asc" },
     });
 
@@ -50,6 +52,7 @@ type FilaProducto = Prisma.ProductoGetPayload<{ include: typeof conCategoria }>;
 function aProducto(fila: FilaProducto): Producto {
   return {
     id: fila.id,
+    ubicacionId: fila.ubicacionId,
     nombre: fila.nombre,
     descripcion: fila.descripcion,
     categoria: fila.categoria,
@@ -81,17 +84,17 @@ export class ProductoRepositoryPrisma implements ProductoRepository {
     return fila ? aProducto(fila) : null;
   }
 
-  async buscarPorCodigo(negocioId: string, codigo: string) {
-    const fila = await this.db.producto.findUnique({
-      where: { negocioId_codigoBarras: { negocioId, codigoBarras: codigo } },
+  async buscarPorCodigo(negocioId: string, codigo: string, ubicacionId?: string) {
+    const fila = await this.db.producto.findFirst({
+      where: { negocioId, codigoBarras: codigo, ...(ubicacionId && { ubicacionId }) },
       include: conCategoria,
     });
     return fila ? aProducto(fila) : null;
   }
 
-  async codigoEnUso(negocioId: string, codigo: string, exceptoId?: string) {
+  async codigoEnUso(negocioId: string, ubicacionId: string, codigo: string, exceptoId?: string) {
     const total = await this.db.producto.count({
-      where: { negocioId, codigoBarras: codigo, ...(exceptoId && { id: { not: exceptoId } }) },
+      where: { negocioId, ubicacionId, codigoBarras: codigo, ...(exceptoId && { id: { not: exceptoId } }) },
     });
     return total > 0;
   }
@@ -99,6 +102,7 @@ export class ProductoRepositoryPrisma implements ProductoRepository {
   async listar(negocioId: string, filtro: FiltroProductos, paginacion: Paginacion) {
     const where: Prisma.ProductoWhereInput = {
       negocioId,
+      ...(filtro.ubicacionId && { ubicacionId: filtro.ubicacionId }),
       ...(filtro.activo !== undefined
         ? { activo: filtro.activo }
         : !filtro.incluirInactivos && { activo: true }),
@@ -125,8 +129,10 @@ export class ProductoRepositoryPrisma implements ProductoRepository {
     return { datos: filas.map(aProducto), total };
   }
 
-  async crear(negocioId: string, datos: ProductoValido) {
-    return aProducto(await this.db.producto.create({ data: { ...datos, negocioId }, include: conCategoria }));
+  async crear(negocioId: string, ubicacionId: string, datos: ProductoValido) {
+    return aProducto(
+      await this.db.producto.create({ data: { ...datos, negocioId, ubicacionId }, include: conCategoria }),
+    );
   }
 
   async actualizar(negocioId: string, id: string, datos: Partial<ProductoValido> & { activo?: boolean }) {

@@ -15,7 +15,10 @@ const camposProducto = {
   stockMinimo: z.number().int().min(0).max(100_000).optional(),
 };
 
-export const esquemaNuevoProducto = z.object(camposProducto);
+export const esquemaNuevoProducto = z.object({
+  ...camposProducto,
+  ubicacionId: z.string().uuid("Elige la tienda o almacén."),
+});
 
 export const esquemaEdicionProducto = z
   .object({
@@ -28,6 +31,7 @@ export const esquemaEdicionProducto = z
   .strict();
 
 export const esquemaListaProductos = esquemaPaginacion.extend({
+  ubicacionId: z.string().uuid().optional(),
   buscar: z.string().trim().max(80).optional(),
   categoriaId: z.string().uuid().optional(),
   incluirInactivos: z
@@ -47,3 +51,5 @@ export const esquemaNuevaCategoria = z.object({
 });
 
 export const esquemaCodigo = z.object({ codigo: z.string().max(20) });
+
+export const esquemaUbicacionOpcional = z.object({ ubicacionId: z.string().uuid().optional() });

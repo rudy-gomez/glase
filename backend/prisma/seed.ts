@@ -297,6 +297,7 @@ async function main() {
     const producto = await prisma.producto.create({
       data: {
         negocioId: negocio.id,
+        ubicacionId: tiendaCentro,
         categoriaId: categorias.get(demo.categoria)!,
         nombre: demo.nombre,
         nombreBusqueda: normalizarBusqueda(demo.nombre),

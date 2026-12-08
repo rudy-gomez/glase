@@ -27,9 +27,8 @@ export class RegistrarMerma {
     await verificarUbicacion(this.ubicaciones, actor, datos.ubicacionId);
 
     // Se permite mermar un producto ya desactivado: puede quedar stock por retirar.
-    if (!(await this.catalogo.buscarProducto(actor.negocioId, datos.productoId))) {
-      throw productoNoEncontrado();
-    }
+    const producto = await this.catalogo.buscarProducto(actor.negocioId, datos.productoId);
+    if (!producto || producto.ubicacionId !== datos.ubicacionId) throw productoNoEncontrado();
 
     return this.uow.ejecutar((tx) => aplicarSalida(tx, actor, { tipo: "MERMA", ...datos, motivo }, ahora));
   }

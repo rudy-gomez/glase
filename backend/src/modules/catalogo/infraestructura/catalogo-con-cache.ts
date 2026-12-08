@@ -24,12 +24,12 @@ export class ProductoRepositoryConCache implements ProductoRepository {
     return this.repositorio.buscar(negocioId, id);
   }
 
-  buscarPorCodigo(negocioId: string, codigo: string) {
-    return this.repositorio.buscarPorCodigo(negocioId, codigo);
+  buscarPorCodigo(negocioId: string, codigo: string, ubicacionId?: string) {
+    return this.repositorio.buscarPorCodigo(negocioId, codigo, ubicacionId);
   }
 
-  codigoEnUso(negocioId: string, codigo: string, exceptoId?: string) {
-    return this.repositorio.codigoEnUso(negocioId, codigo, exceptoId);
+  codigoEnUso(negocioId: string, ubicacionId: string, codigo: string, exceptoId?: string) {
+    return this.repositorio.codigoEnUso(negocioId, ubicacionId, codigo, exceptoId);
   }
 
   claveDeFoto(negocioId: string, id: string) {
@@ -63,8 +63,10 @@ export class CategoriaRepositoryConCache implements CategoriaRepository {
     private readonly cache: CacheMemoria,
   ) {}
 
-  listar(negocioId: string) {
-    return this.cache.obtener(`${negocioId}:categorias`, () => this.repositorio.listar(negocioId));
+  listar(negocioId: string, ubicacionId?: string) {
+    return this.cache.obtener(`${negocioId}:categorias:${ubicacionId ?? "todas"}`, () =>
+      this.repositorio.listar(negocioId, ubicacionId),
+    );
   }
 
   existe(negocioId: string, id: string) {

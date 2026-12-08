@@ -4,13 +4,16 @@ import type { EstadoExistencia } from "../dominio/existencia";
 import type { LoteConSaldo } from "../dominio/fefo";
 import type { EstadoLote } from "../dominio/lote";
 
-export type TipoMovimiento = "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO" | "VENTA" | "ANULACION_VENTA";
+export type TipoMovimiento =
+  "INGRESO" | "MERMA" | "AJUSTE" | "BAJA_VENCIMIENTO" | "VENTA" | "ANULACION_VENTA";
 
 // ───────────────────── Puertos hacia otros módulos ─────────────────────
 
 /** Lo que Inventario necesita saber de un producto (lo provee Catálogo). */
 export interface ProductoInventariable {
   id: string;
+  /** Cada producto pertenece a una sola tienda o almacén. */
+  ubicacionId: string;
   nombre: string;
   perecible: boolean;
   activo: boolean;

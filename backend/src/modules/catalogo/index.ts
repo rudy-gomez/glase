@@ -6,12 +6,15 @@ import type { PrismaClient } from "@prisma/client";
 import type { Seguridad } from "../acceso";
 import { BuscarProductos } from "./aplicacion/buscar-productos";
 import { EditarProducto } from "./aplicacion/editar-producto";
-import type { AlmacenImagenes, Producto } from "./aplicacion/puertos";
+import type { AlmacenImagenes, Producto, UbicacionesCatalogo } from "./aplicacion/puertos";
 export { ImagenesAzure } from "./infraestructura/imagenes-azure";
 import { RegistrarCategoria, RegistrarProducto } from "./aplicacion/registrar-producto";
 import { ObtenerFoto, SubirFoto } from "./aplicacion/subir-foto";
 import { CacheMemoria } from "../../shared/cache/cache-memoria";
-import { CategoriaRepositoryConCache, ProductoRepositoryConCache } from "./infraestructura/catalogo-con-cache";
+import {
+  CategoriaRepositoryConCache,
+  ProductoRepositoryConCache,
+} from "./infraestructura/catalogo-con-cache";
 import { CategoriaRepositoryPrisma, ProductoRepositoryPrisma } from "./infraestructura/catalogo-prisma";
 import { crearRutasCatalogo } from "./presentacion/catalogo.routes";
 
@@ -19,7 +22,12 @@ export type { Producto };
 export { ImagenesLocal } from "./infraestructura/imagenes-local";
 export { ImagenesR2 } from "./infraestructura/imagenes-r2";
 
-export function crearModuloCatalogo(prisma: PrismaClient, almacen: AlmacenImagenes, cacheMs: number) {
+export function crearModuloCatalogo(
+  prisma: PrismaClient,
+  almacen: AlmacenImagenes,
+  cacheMs: number,
+  ubicaciones: UbicacionesCatalogo,
+) {
   // Estrategia de caché (EQ-01): los repositorios se decoran sin que los casos de uso lo noten.
   const cache = new CacheMemoria(cacheMs);
   const productos = new ProductoRepositoryConCache(new ProductoRepositoryPrisma(prisma), cache);
@@ -32,7 +40,7 @@ export function crearModuloCatalogo(prisma: PrismaClient, almacen: AlmacenImagen
     crearRouter(seguridad: Seguridad) {
       return crearRutasCatalogo(
         {
-          registrarProducto: new RegistrarProducto(productos, categorias),
+          registrarProducto: new RegistrarProducto(productos, categorias, ubicaciones),
           editarProducto: new EditarProducto(productos, categorias),
           buscarProductos: new BuscarProductos(productos),
           registrarCategoria: new RegistrarCategoria(categorias),

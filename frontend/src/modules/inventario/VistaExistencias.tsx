@@ -86,7 +86,7 @@ export function VistaExistencias({ resumen }: { resumen?: Resumen }) {
   async function porCodigo(codigo: string) {
     setEscaneando(false);
     try {
-      const producto = await catalogoApi.porCodigo(codigo);
+      const producto = await catalogoApi.porCodigo(codigo, ubicacion?.id);
       setEstado("");
       setBuscar(producto.nombre);
     } catch {

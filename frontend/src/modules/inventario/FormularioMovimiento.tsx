@@ -114,8 +114,10 @@ export function FormularioMovimiento({
 
   const texto = useDiferido(buscar, 200);
   const resultados = useConsulta(
-    abierto && !producto ? () => catalogoApi.productos({ buscar: texto, porPagina: 8 }) : null,
-    [abierto, producto, texto],
+    abierto && !producto && ubicacion
+      ? () => catalogoApi.productos({ ubicacionId: ubicacion.id, buscar: texto, porPagina: 8 })
+      : null,
+    [abierto, producto, texto, ubicacion?.id],
   );
 
   // Stock en esta ubicación de los productos listados, para elegir con información.
@@ -140,7 +142,7 @@ export function FormularioMovimiento({
   async function porCodigo(codigo: string) {
     setEscaneando(false);
     try {
-      setProducto(await catalogoApi.porCodigo(codigo));
+      setProducto(await catalogoApi.porCodigo(codigo, ubicacion?.id));
     } catch {
       avisar("Ningún producto tiene ese código.", "error");
     }

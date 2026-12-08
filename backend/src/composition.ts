@@ -48,7 +48,9 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     revocarSesionesDelNegocio: acceso.revocarSesionesDelNegocio,
   });
 
-  const catalogo = crearModuloCatalogo(prisma, opciones.almacenImagenes, opciones.cacheCatalogoMs ?? 30_000);
+  const catalogo = crearModuloCatalogo(prisma, opciones.almacenImagenes, opciones.cacheCatalogoMs ?? 30_000, {
+    buscarUbicacion: plataforma.buscarUbicacion,
+  });
 
   // Inventario conoce productos y ubicaciones solo por sus contratos públicos.
   const inventario = crearModuloInventario(prisma, {

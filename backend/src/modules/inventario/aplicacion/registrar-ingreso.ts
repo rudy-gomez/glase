@@ -25,7 +25,12 @@ export class RegistrarIngreso {
     validarCantidad(datos.cantidad);
     await verificarUbicacion(this.ubicaciones, actor, datos.ubicacionId);
 
-    const producto = await productoOperable(this.catalogo, actor.negocioId, datos.productoId);
+    const producto = await productoOperable(
+      this.catalogo,
+      actor.negocioId,
+      datos.productoId,
+      datos.ubicacionId,
+    );
     const vencimiento = vencimientoDeEntrada(producto, datos.vencimiento, ahora);
 
     return this.uow.ejecutar((tx) =>

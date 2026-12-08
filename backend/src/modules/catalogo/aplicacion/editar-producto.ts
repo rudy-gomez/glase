@@ -34,7 +34,10 @@ export class EditarProducto {
       throw categoriaNoEncontrada();
     }
 
-    if (producto.codigoBarras && (await this.productos.codigoEnUso(negocioId, producto.codigoBarras, id))) {
+    if (
+      producto.codigoBarras &&
+      (await this.productos.codigoEnUso(negocioId, actual.ubicacionId, producto.codigoBarras, id))
+    ) {
       throw codigoEnUso();
     }
 
