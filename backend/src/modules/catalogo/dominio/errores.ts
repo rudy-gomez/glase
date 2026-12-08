@@ -9,6 +9,9 @@ export const categoriaNoEncontrada = () =>
 export const categoriaEnUso = () => conflicto("CATEGORIA_EN_USO", "Ya existe una categoría con ese nombre.");
 
 export const codigoEnUso = () =>
-  conflicto("CODIGO_EN_USO", "Otro producto del negocio ya usa ese código de barras.");
+  conflicto("CODIGO_EN_USO", "Otro producto de esta ubicación ya usa ese código de barras.");
+
+export const ubicacionNoEncontrada = () =>
+  noEncontrado("UBICACION_NO_ENCONTRADA", "No se encontró la tienda o almacén.");
 
 export const fotoNoEncontrada = () => noEncontrado("FOTO_NO_ENCONTRADA", "El producto no tiene foto.");

@@ -29,7 +29,12 @@ export class RegistrarAjuste {
 
     const motivo = validarMotivo(datos.motivo);
     await verificarUbicacion(this.ubicaciones, actor, datos.ubicacionId);
-    const producto = await productoOperable(this.catalogo, actor.negocioId, datos.productoId);
+    const producto = await productoOperable(
+      this.catalogo,
+      actor.negocioId,
+      datos.productoId,
+      datos.ubicacionId,
+    );
 
     // Ajuste negativo: sale por FEFO, igual que una merma.
     if (datos.cantidad < 0) {

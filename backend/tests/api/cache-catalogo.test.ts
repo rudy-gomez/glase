@@ -34,16 +34,23 @@ describe("API · Catálogo · estrategia de caché (EQ-01)", () => {
     const adminA = await ingresarConCache();
     const producto = { categoriaId: escenario.categoriaA, precio: 10, perecible: false };
 
-    await adminA.post("/api/v1/productos").send({ ...producto, nombre: "Alfajor" });
+    await adminA
+      .post("/api/v1/productos")
+      .send({ ubicacionId: escenario.negocioA.tiendaId, ...producto, nombre: "Alfajor" });
     expect((await adminA.get("/api/v1/productos")).body.total).toBe(1);
 
     // Un cambio hecho por fuera de la API no se ve mientras la entrada no vence:
     // la segunda consulta no llegó a la base de datos.
-    await prisma.producto.updateMany({ where: { nombre: "Alfajor" }, data: { nombre: "Alfajor (fuera de la API)" } });
+    await prisma.producto.updateMany({
+      where: { nombre: "Alfajor" },
+      data: { nombre: "Alfajor (fuera de la API)" },
+    });
     expect((await adminA.get("/api/v1/productos")).body.datos[0].nombre).toBe("Alfajor");
 
     // Una escritura por la API invalida la caché del negocio: la búsqueda ya ve todo.
-    await adminA.post("/api/v1/productos").send({ ...producto, nombre: "Galleta" });
+    await adminA
+      .post("/api/v1/productos")
+      .send({ ubicacionId: escenario.negocioA.tiendaId, ...producto, nombre: "Galleta" });
     const { body } = await adminA.get("/api/v1/productos");
     expect(body.total).toBe(2);
     expect(body.datos.map((p: { nombre: string }) => p.nombre)).toContain("Alfajor (fuera de la API)");
@@ -53,7 +60,13 @@ describe("API · Catálogo · estrategia de caché (EQ-01)", () => {
     const adminA = await ingresarConCache();
     await adminA
       .post("/api/v1/productos")
-      .send({ categoriaId: escenario.categoriaA, precio: 10, perecible: false, nombre: "Solo de A" });
+      .send({
+        ubicacionId: escenario.negocioA.tiendaId,
+        categoriaId: escenario.categoriaA,
+        precio: 10,
+        perecible: false,
+        nombre: "Solo de A",
+      });
     await adminA.get("/api/v1/productos");
 
     const adminB = request.agent(appConCache);

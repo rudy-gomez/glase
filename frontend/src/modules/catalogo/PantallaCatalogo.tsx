@@ -66,9 +66,9 @@ function PastillaCategoria({ nombre }: { nombre: string }) {
   );
 }
 
-/** RF04 · Productos del negocio, compartidos por todas las sucursales. */
+/** RF04 · Productos de la tienda o almacén elegido arriba: cada ubicación tiene su propio catálogo. */
 export function PantallaCatalogo() {
-  const { puede } = useSesion();
+  const { puede, ubicacion } = useSesion();
   const avisar = useAvisos();
   const gestiona = puede("catalogo.gestionar");
 
@@ -90,20 +90,23 @@ export function PantallaCatalogo() {
   const texto = useDiferido(buscar);
   const porPagina = vistaTabla ? 15 : 12;
 
-  const categorias = useConsulta(() => catalogoApi.categorias(), [version]);
+  const categorias = useConsulta(() => catalogoApi.categorias(ubicacion?.id), [ubicacion?.id, version]);
   const productos = useConsulta(
-    () =>
-      catalogoApi.productos({
-        buscar: texto,
-        categoriaId,
-        activo: estado === "todos" ? undefined : estado === "activos",
-        incluirInactivos: estado === "todos",
-        orden,
-        direccion,
-        pagina,
-        porPagina,
-      }),
-    [texto, categoriaId, estado, orden, direccion, pagina, porPagina, version],
+    ubicacion
+      ? () =>
+          catalogoApi.productos({
+            ubicacionId: ubicacion.id,
+            buscar: texto,
+            categoriaId,
+            activo: estado === "todos" ? undefined : estado === "activos",
+            incluirInactivos: estado === "todos",
+            orden,
+            direccion,
+            pagina,
+            porPagina,
+          })
+      : null,
+    [ubicacion?.id, texto, categoriaId, estado, orden, direccion, pagina, porPagina, version],
   );
 
   const reiniciar =
@@ -132,7 +135,7 @@ export function PantallaCatalogo() {
     async (codigo: string) => {
       setEscaneando(false);
       try {
-        const producto = await catalogoApi.porCodigo(codigo);
+        const producto = await catalogoApi.porCodigo(codigo, ubicacion?.id);
         setBuscar("");
         abrir(producto);
       } catch (err) {
@@ -144,7 +147,7 @@ export function PantallaCatalogo() {
         );
       }
     },
-    [avisar],
+    [avisar, ubicacion?.id],
   );
 
   /** Activa o desactiva varios productos a la vez (cada uno es su propia edición en el servidor). */
@@ -184,7 +187,7 @@ export function PantallaCatalogo() {
               Catálogo
             </h1>
             <p className="mt-1 text-sm text-chocolate-600 lg:text-[15px]">
-              Productos, precios y fotos, compartidos por todas tus sucursales.
+              Productos, precios y fotos de {ubicacion?.nombre ?? "esta ubicación"}.
             </p>
             <span className="mt-3 block h-[3px] w-14 rounded-full bg-cereza-500/80" />
           </motion.div>

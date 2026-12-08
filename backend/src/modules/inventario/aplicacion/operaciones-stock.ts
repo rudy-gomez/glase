@@ -21,15 +21,16 @@ export interface ResultadoOperacion {
   movimientos: MovimientoDetalle[];
 }
 
-/** Producto del negocio y activo; si no, la operación no procede. */
+/** Producto de la ubicación y activo; si no, la operación no procede. */
 export async function productoOperable(
   catalogo: CatalogoConsulta,
   negocioId: string,
   productoId: string,
+  ubicacionId: string,
 ): Promise<ProductoInventariable> {
   const producto = await catalogo.buscarProducto(negocioId, productoId);
 
-  if (!producto) throw productoNoEncontrado();
+  if (!producto || producto.ubicacionId !== ubicacionId) throw productoNoEncontrado();
   if (!producto.activo) throw productoInactivo();
 
   return producto;

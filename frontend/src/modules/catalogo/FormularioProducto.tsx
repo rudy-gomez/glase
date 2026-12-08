@@ -183,7 +183,7 @@ export function FormularioProducto({
     try {
       const guardado = producto
         ? await catalogoApi.editarProducto(producto.id, { ...cuerpo, activo })
-        : await catalogoApi.registrarProducto(cuerpo);
+        : await catalogoApi.registrarProducto(ubicacion!.id, cuerpo);
 
       if (foto) await catalogoApi.subirFoto(guardado.id, foto);
 

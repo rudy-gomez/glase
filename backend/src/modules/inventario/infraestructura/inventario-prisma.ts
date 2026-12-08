@@ -214,7 +214,7 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
       FROM "Producto" p
       JOIN "Categoria" c ON c.id = p."categoriaId"
       LEFT JOIN saldo s ON s."productoId" = p.id
-      WHERE p."negocioId" = ${negocioId}::uuid AND p.activo
+      WHERE p."negocioId" = ${negocioId}::uuid AND p."ubicacionId" = ${ubicacionId}::uuid AND p.activo
       ${porTexto}
       ${porEstado}
       ORDER BY ${this.ordenExistencias(filtro, disponible)}
@@ -278,7 +278,7 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
       FROM "Producto" p
       JOIN "Categoria" c ON c.id = p."categoriaId"
       LEFT JOIN saldo s ON s."productoId" = p.id
-      WHERE p."negocioId" = ${negocioId}::uuid AND p.activo
+      WHERE p."negocioId" = ${negocioId}::uuid AND p."ubicacionId" = ${ubicacionId}::uuid AND p.activo
       ${porTexto}
       ${porCategoria}
       ORDER BY (COALESCE(s.existencia, 0) - COALESCE(s.vencido, 0)) > 0 DESC, p.nombre ASC
@@ -342,7 +342,7 @@ export class ConsultasInventarioPrisma implements ConsultasInventario {
         SELECT p."stockMinimo", COALESCE(s.existencia, 0) - COALESCE(s.vencido, 0) AS disponible
         FROM "Producto" p
         LEFT JOIN saldo s ON s."productoId" = p.id
-        WHERE p."negocioId" = ${negocioId}::uuid AND p.activo
+        WHERE p."negocioId" = ${negocioId}::uuid AND p."ubicacionId" = ${ubicacionId}::uuid AND p.activo
       ),
       lotes AS (
         SELECT vencimiento FROM "Lote"

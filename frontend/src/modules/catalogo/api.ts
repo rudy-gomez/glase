@@ -11,6 +11,8 @@ export interface Categoria {
 
 export interface Producto {
   id: string;
+  /** Tienda o almacén al que pertenece: cada ubicación tiene su propio catálogo. */
+  ubicacionId: string;
   nombre: string;
   descripcion: string | null;
   categoria: { id: string; nombre: string };
@@ -38,10 +40,12 @@ export interface DatosProducto {
 }
 
 export const catalogoApi = {
-  categorias: () => api.get<Lista<Categoria>>("/categorias"),
+  /** Con ubicación, cada categoría cuenta solo los productos de esa tienda o almacén. */
+  categorias: (ubicacionId?: string) => api.get<Lista<Categoria>>("/categorias", { ubicacionId }),
   registrarCategoria: (nombre: string) => api.post<Categoria>("/categorias", { nombre }),
 
   productos: (consulta: {
+    ubicacionId?: string;
     buscar?: string;
     categoriaId?: string;
     incluirInactivos?: boolean;
@@ -52,8 +56,11 @@ export const catalogoApi = {
     porPagina?: number;
   }) => api.get<Pagina<Producto>>("/productos", consulta),
   producto: (id: string) => api.get<Producto>(`/productos/${id}`),
-  porCodigo: (codigo: string) => api.get<Producto>(`/productos/codigo/${encodeURIComponent(codigo)}`),
-  registrarProducto: (datos: DatosProducto) => api.post<Producto>("/productos", datos),
+  porCodigo: (codigo: string, ubicacionId?: string) =>
+    api.get<Producto>(`/productos/codigo/${encodeURIComponent(codigo)}`, { ubicacionId }),
+  /** El producto se registra en la tienda o almacén elegido arriba. */
+  registrarProducto: (ubicacionId: string, datos: DatosProducto) =>
+    api.post<Producto>("/productos", { ...datos, ubicacionId }),
   editarProducto: (id: string, cambios: Partial<DatosProducto> & { activo?: boolean }) =>
     api.patch<Producto>(`/productos/${id}`, cambios),
 

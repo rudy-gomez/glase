@@ -10,7 +10,11 @@ const hoy = () => fechaEnLima(new Date());
 
 beforeEach(async () => {
   escenario = await prepararEscenario();
-  const base = { negocioId: escenario.negocioA.id, categoriaId: escenario.categoriaA };
+  const base = {
+    negocioId: escenario.negocioA.id,
+    ubicacionId: escenario.negocioA.tiendaId,
+    categoriaId: escenario.categoriaA,
+  };
 
   tortaId = (
     await prisma.producto.create({
@@ -214,5 +218,43 @@ describe("API · Inventario · acceso", () => {
     );
 
     expect(respuesta.status).toBe(404);
+  });
+});
+
+describe("API · Inventario · catálogo por ubicación", () => {
+  it("cada tienda solo ve y opera sus propios productos", async () => {
+    const adminA = await ingresar("admin@a.pe");
+    const { tiendaId, otraTiendaId } = escenario.negocioA;
+
+    const pan = await prisma.producto.create({
+      data: {
+        negocioId: escenario.negocioA.id,
+        ubicacionId: otraTiendaId,
+        categoriaId: escenario.categoriaA,
+        nombre: "Pan",
+        nombreBusqueda: "pan",
+        precio: 1,
+        perecible: false,
+      },
+    });
+
+    const enCentro = await adminA.get("/api/v1/inventario/existencias").query({ ubicacionId: tiendaId });
+    const enOtra = await adminA.get("/api/v1/inventario/existencias").query({ ubicacionId: otraTiendaId });
+    expect(
+      enCentro.body.datos.map((e: { producto: { nombre: string } }) => e.producto.nombre).sort(),
+    ).toEqual(["Gaseosa", "Torta"]);
+    expect(enOtra.body.datos.map((e: { producto: { nombre: string } }) => e.producto.nombre)).toEqual([
+      "Pan",
+    ]);
+
+    // Un producto de otra tienda no se ingresa ni se merma aquí.
+    const ingreso = await adminA
+      .post("/api/v1/inventario/ingresos")
+      .send({ ubicacionId: tiendaId, productoId: pan.id, cantidad: 5 });
+    const merma = await adminA
+      .post("/api/v1/inventario/mermas")
+      .send({ ubicacionId: tiendaId, productoId: pan.id, cantidad: 1, motivo: "Prueba de tienda" });
+    expect(ingreso.status).toBe(404);
+    expect(merma.status).toBe(404);
   });
 });

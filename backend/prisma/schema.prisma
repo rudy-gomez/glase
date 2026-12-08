@@ -70,6 +70,7 @@ model Ubicacion {
 
   negocio     Negocio      @relation(fields: [negocioId], references: [id])
   sucursal    Sucursal?    @relation(fields: [sucursalId], references: [id])
+  productos   Producto[]
   lotes       Lote[]
   movimientos Movimiento[]
 
@@ -232,6 +233,8 @@ model Categoria {
 model Producto {
   id             String   @id @default(uuid()) @db.Uuid
   negocioId      String   @db.Uuid
+  /// Tienda o almacén donde se registró: cada ubicación tiene su propio catálogo.
+  ubicacionId    String   @db.Uuid
   categoriaId    String   @db.Uuid
   nombre         String
   nombreBusqueda String
@@ -248,13 +251,14 @@ model Producto {
   creadoEn       DateTime @default(now())
 
   negocio     Negocio      @relation(fields: [negocioId], references: [id])
+  ubicacion   Ubicacion    @relation(fields: [ubicacionId], references: [id])
   categoria   Categoria    @relation(fields: [categoriaId], references: [id])
   lotes       Lote[]
   movimientos Movimiento[]
   lineasVenta LineaVenta[]
 
-  @@unique([negocioId, codigoBarras])
-  @@index([negocioId, nombreBusqueda])
+  @@unique([ubicacionId, codigoBarras])
+  @@index([negocioId, ubicacionId, nombreBusqueda])
 }
 
 // ─────────────────────────── Inventario ───────────────────────────

@@ -23,9 +23,11 @@ export class BuscarProductos {
   }
 
   /** Lo que llega del escáner (cámara o lector USB) se normaliza igual que al registrar. */
-  async porCodigo(negocioId: string, codigo: string): Promise<Producto> {
+  async porCodigo(negocioId: string, codigo: string, ubicacionId?: string): Promise<Producto> {
     const normalizado = normalizarCodigoBarras(codigo);
-    const producto = normalizado ? await this.productos.buscarPorCodigo(negocioId, normalizado) : null;
+    const producto = normalizado
+      ? await this.productos.buscarPorCodigo(negocioId, normalizado, ubicacionId)
+      : null;
 
     if (!producto || !producto.activo) throw productoNoEncontrado();
 
