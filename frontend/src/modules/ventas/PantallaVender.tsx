@@ -24,6 +24,7 @@ import { formatoSoles } from "@/shared/formato";
 import { sonarAgregar, sonarExito } from "@/shared/sonidos";
 import { CheckExito } from "@/shared/ui/CheckExito";
 import { useConsulta, useDiferido } from "@/shared/hooks/useConsulta";
+import { useSesion } from "@/shared/sesion/SesionProvider";
 import { useAvisos } from "@/shared/ui/Avisos";
 import { Boton } from "@/shared/ui/Boton";
 import { Buscador } from "@/shared/ui/Buscador";
@@ -32,6 +33,7 @@ import { Encabezado, EstadoVacio, Esqueleto, Insignia, Seccion } from "@/shared/
 import { Panel } from "@/shared/ui/Panel";
 import { Portal } from "@/shared/ui/Portal";
 import { cajaApi, METODOS, type MetodoPago, textoMetodo } from "../caja/api";
+import { CajaEnOtraSucursal } from "../caja/CajaEnOtraSucursal";
 import { Escaner } from "../catalogo/Escaner";
 import { estiloPara, FotoProducto } from "../catalogo/FotoProducto";
 import { IconoMetodo } from "@/shared/ui/MetodosPago";
@@ -58,6 +60,7 @@ const centimos = (soles: number) => Math.round(soles * 100);
 /** RF09 y RF10 · Punto de venta: buscar o escanear, armar el carrito y cobrar. */
 export function PantallaVender() {
   const avisar = useAvisos();
+  const { sucursalId } = useSesion();
   const sesion = useConsulta(() => cajaApi.sesionActual(), []);
   const [buscar, setBuscar] = useState("");
   const [version, setVersion] = useState(0);
@@ -74,7 +77,9 @@ export function PantallaVender() {
   const destinoCelular = useRef<HTMLButtonElement>(null);
   const termino = useDiferido(buscar);
 
-  const abierta = Boolean(sesion.datos?.sesion);
+  // Se vende en la sucursal de la caja abierta: si arriba se eligió otra, no se mezclan sus productos.
+  const enOtraSucursal = Boolean(sesion.datos?.sesion && sesion.datos.sesion.sucursal.id !== sucursalId);
+  const abierta = Boolean(sesion.datos?.sesion) && !enOtraSucursal;
   const productos = useConsulta(
     () => (abierta ? ventasApi.productos(termino) : Promise.resolve(null)),
     [abierta, termino, version],
@@ -161,6 +166,18 @@ export function PantallaVender() {
   );
 
   if (!sesion.datos) return <Esqueleto className="h-96 rounded-[var(--radius-panel)]" />;
+
+  if (enOtraSucursal) {
+    return (
+      <>
+        <Encabezado titulo="Vender" />
+        <CajaEnOtraSucursal
+          sesion={sesion.datos.sesion!}
+          accion="Los productos y el stock que se venden son los de la tienda de tu caja."
+        />
+      </>
+    );
+  }
 
   if (!abierta) {
     return (

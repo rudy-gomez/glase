@@ -15,7 +15,6 @@ import {
   ReceiptText,
   ShoppingBag,
   Sparkles,
-  Store,
   Tags,
   Wallet,
 } from "lucide-react";
@@ -36,12 +35,12 @@ import {
 import { fechaLima, formatoFecha, formatoFechaLarga, formatoSoles, variacion } from "@/shared/formato";
 import { useConsulta } from "@/shared/hooks/useConsulta";
 import { useSesion } from "@/shared/sesion/SesionProvider";
+import { AlcanceSucursal, useSucursalConsultada } from "@/shared/ui/AlcanceSucursal";
 import { CifraAnimada, EstadoVacio, Esqueleto } from "@/shared/ui/Elementos";
 import { CajaTooltip, COLOR, ejeTexto } from "@/shared/ui/graficos";
 import { GraficoMetodos, IconoMetodo } from "@/shared/ui/MetodosPago";
 import { textoMetodo } from "../caja/api";
 import { estiloPara, FotoProducto } from "../catalogo/FotoProducto";
-import { plataformaApi } from "../plataforma/api";
 import { ventasApi } from "../ventas/api";
 import { EstadoVenta } from "../ventas/DetalleVenta";
 import { type Reporte, reportesApi } from "./api";
@@ -73,14 +72,15 @@ const ATAJOS: { valor: Atajo; texto: string; rango?: () => { desde: string; hast
 
 /** RF13 · Ventas, cobros, categorías, mermas y comparativa de sucursales por periodo. */
 export function PantallaReportes() {
-  const { usuario } = useSesion();
+  const { usuario, ubicacion } = useSesion();
   const [atajo, setAtajo] = useState<Atajo>("7");
   const [rango, setRango] = useState(ATAJOS[2]!.rango!());
-  const [sucursalId, setSucursalId] = useState("");
+  // La sucursal elegida arriba, o todo el negocio (con la comparativa entre sucursales).
+  const [todas, setTodas] = useState(false);
+  const sucursalId = useSucursalConsultada(todas);
   const [verPdf, setVerPdf] = useState(false);
-  const sucursales = useConsulta(() => plataformaApi.sucursales(), []);
 
-  const filtro = { ...rango, sucursalId: sucursalId || undefined };
+  const filtro = { ...rango, sucursalId };
   const reporte = useConsulta(() => reportesApi.resumen(filtro), [rango.desde, rango.hasta, sucursalId]);
   const ultimas = useConsulta(
     () => ventasApi.listar({ ...filtro, pagina: 1, porPagina: 6 }),
@@ -93,9 +93,7 @@ export function PantallaReportes() {
     if (rangoNuevo) setRango(rangoNuevo());
   };
 
-  const nombreSucursal = sucursalId
-    ? (sucursales.datos?.datos.find((s) => s.id === sucursalId)?.nombre ?? "Sucursal")
-    : "Todas las sucursales";
+  const nombreSucursal = sucursalId ? (ubicacion?.nombre ?? "Sucursal") : "Todas las sucursales";
 
   return (
     <>
@@ -132,24 +130,17 @@ export function PantallaReportes() {
       </section>
 
       {/* Barra de filtros y acciones */}
+      <div className="mb-3">
+        <AlcanceSucursal todas={todas} alCambiar={setTodas} />
+      </div>
       <div className="mb-5 rounded-[22px] bg-superficie p-3 shadow-[0_14px_34px_-26px_rgb(60_30_10/0.5)] ring-1 ring-chocolate-100">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2.5 sm:grid-cols-3">
           <SelectorTarjeta
             etiqueta="Periodo"
             icono={<CalendarDays />}
             valor={atajo}
             alCambiar={(v) => elegirAtajo(v as Atajo)}
             opciones={ATAJOS.map((a) => ({ valor: a.valor, texto: a.texto }))}
-          />
-          <SelectorTarjeta
-            etiqueta="Sucursal"
-            icono={<Store />}
-            valor={sucursalId}
-            alCambiar={setSucursalId}
-            opciones={[
-              { valor: "", texto: "Todas las sucursales" },
-              ...(sucursales.datos?.datos ?? []).map((s) => ({ valor: s.id, texto: s.nombre })),
-            ]}
           />
           <FechaTarjeta
             etiqueta="Desde"

@@ -95,7 +95,7 @@ function Bloque({
  * lo más vendido y la actividad reciente del equipo.
  */
 export function PantallaInicio() {
-  const { usuario, ubicacion, puede } = useSesion();
+  const { usuario, ubicacion, sucursalId, puede } = useSesion();
   const accion = useAccionRapida();
   const avisar = useAvisos();
   const [rango, setRango] = useState<Rango>("14");
@@ -144,11 +144,19 @@ export function PantallaInicio() {
     refresco,
   );
   // Quién está atendiendo: las cajas abiertas ahora mismo.
-  const cajas = useConsulta(() => cajaApi.cajas(), []);
+  // Solo las cajas y ventas de la sucursal elegida arriba (en un almacén, todo el negocio).
+  const cajas = useConsulta(() => cajaApi.cajas(sucursalId ?? undefined), [sucursalId]);
   // Ventas de las últimas dos semanas (solo el administrador ve reportes).
   const ventas = useConsulta(
-    esAdmin ? () => reportesApi.resumen({ desde: fechaLima(-13), hasta: fechaLima() }) : null,
-    [esAdmin, version, accion?.version],
+    esAdmin
+      ? () =>
+          reportesApi.resumen({
+            desde: fechaLima(-13),
+            hasta: fechaLima(),
+            sucursalId: sucursalId ?? undefined,
+          })
+      : null,
+    [esAdmin, sucursalId, version, accion?.version],
   );
 
   // Mermas de esta semana frente a la anterior, con los datos reales de la tendencia.

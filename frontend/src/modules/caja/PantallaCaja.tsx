@@ -22,6 +22,7 @@ import {
 } from "@/shared/ui/Elementos";
 import { Panel } from "@/shared/ui/Panel";
 import { plataformaApi } from "../plataforma/api";
+import { CajaEnOtraSucursal } from "./CajaEnOtraSucursal";
 import { MiCajaVista } from "./MiCajaVista";
 import { SesionesNegocio } from "./SesionesNegocio";
 import styles from "./MiCajaVista.module.css";
@@ -34,7 +35,7 @@ const leerImporte = (texto: string) => Number(texto.replace(",", "."));
 
 /** RF08, RF11 y RF12 · Abrir caja con fondo, retirar efectivo y cerrar con arqueo. */
 export function PantallaCaja() {
-  const { usuario, puede } = useSesion();
+  const { usuario, puede, sucursalId } = useSesion();
   const [vista, setVista] = useState<Vista>("caja");
   const [version, setVersion] = useState(0);
   const actual = useConsulta(() => cajaApi.sesionActual(), [version]);
@@ -44,12 +45,22 @@ export function PantallaCaja() {
     <div className={styles.pagina}>
       <header className={styles.cabecera}>
         <h1>Caja</h1>
-        <p>Abre, gestiona y cierra la caja de tu negocio, controlando el efectivo y los medios de cobro de la sesión.</p>
+        <p>
+          Abre, gestiona y cierra la caja de tu negocio, controlando el efectivo y los medios de cobro de la
+          sesión.
+        </p>
       </header>
 
       <div className={styles.pestanas} role="tablist" aria-label="Vistas de caja">
-        <button type="button" role="tab" aria-selected={vista === "caja"} onClick={() => setVista("caja")}>Mi caja</button>
-        <button type="button" role="tab" aria-selected={vista === "historial"} onClick={() => setVista("historial")}>
+        <button type="button" role="tab" aria-selected={vista === "caja"} onClick={() => setVista("caja")}>
+          Mi caja
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={vista === "historial"}
+          onClick={() => setVista("historial")}
+        >
           {usuario?.rol === "ADMIN" ? "Sesiones del negocio" : "Mis sesiones"}
         </button>
       </div>
@@ -59,6 +70,17 @@ export function PantallaCaja() {
           <SesionesNegocio version={version} />
         ) : !actual.datos ? (
           <ListaEsqueleto filas={3} />
+        ) : !sucursalId ? (
+          <EstadoVacio
+            icono={<Landmark />}
+            titulo="Elige una tienda arriba"
+            texto="Las cajas están en las tiendas. Un almacén no tiene caja."
+          />
+        ) : actual.datos.sesion && actual.datos.sesion.sucursal.id !== sucursalId ? (
+          <CajaEnOtraSucursal
+            sesion={actual.datos.sesion}
+            accion="Ve a esa sucursal para cobrar, retirar o cerrar tu caja."
+          />
         ) : actual.datos.sesion ? (
           <SesionAbierta
             sesion={actual.datos.sesion}
@@ -66,7 +88,12 @@ export function PantallaCaja() {
             alCambiar={refrescar}
           />
         ) : (
-          <AbrirCaja esAdmin={usuario?.rol === "ADMIN"} alAbrir={refrescar} />
+          <AbrirCaja
+            key={sucursalId}
+            sucursalId={sucursalId}
+            esAdmin={usuario?.rol === "ADMIN"}
+            alAbrir={refrescar}
+          />
         )}
       </div>
     </div>
@@ -90,11 +117,20 @@ function haceCuanto(desde: string) {
  * Empezar el turno es abrir la caja: queda registrado quién atiende y desde qué hora.
  * Las cajas ocupadas muestran quién las tiene, así nadie intenta abrirlas otra vez.
  */
-function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void }) {
-  const { usuario } = useSesion();
+function AbrirCaja({
+  sucursalId,
+  esAdmin,
+  alAbrir,
+}: {
+  sucursalId: string;
+  esAdmin: boolean;
+  alAbrir: () => void;
+}) {
+  const { usuario, ubicacion } = useSesion();
   const avisar = useAvisos();
   const [version, setVersion] = useState(0);
-  const cajas = useConsulta(() => cajaApi.cajas(), [version]);
+  // Solo las cajas de la sucursal elegida arriba.
+  const cajas = useConsulta(() => cajaApi.cajas(sucursalId), [sucursalId, version]);
   const [elegida, setElegida] = useState<string | null>(null);
   const [fondo, setFondo] = useState("100");
   const [error, setError] = useState<string>();
@@ -149,7 +185,12 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
             </div>
           </div>
           {esAdmin && (
-            <Boton variante="secundario" tamano="sm" icono={<Plus className="size-4" />} onClick={() => setNueva(true)}>
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              icono={<Plus className="size-4" />}
+              onClick={() => setNueva(true)}
+            >
               Nueva caja
             </Boton>
           )}
@@ -159,15 +200,21 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
           {/* Paso 1 */}
           <div>
             <h3 className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold text-chocolate-800">
-              <span className="cifra grid size-6 place-items-center rounded-full bg-hoja-800 text-xs text-white">1</span>
+              <span className="cifra grid size-6 place-items-center rounded-full bg-hoja-800 text-xs text-white">
+                1
+              </span>
               Elige tu caja
             </h3>
             {todas.length === 0 ? (
               <EstadoVacio
                 compacto
                 icono={<Landmark />}
-                titulo="Aún no hay cajas"
-                texto={esAdmin ? "Registra la primera caja de tu sucursal." : "Pide al administrador que registre una caja."}
+                titulo={`Aún no hay cajas en ${ubicacion?.nombre ?? "esta sucursal"}`}
+                texto={
+                  esAdmin
+                    ? "Registra la primera caja de esta sucursal."
+                    : "Pide al administrador que registre una caja."
+                }
               />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -191,7 +238,9 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
                     >
                       <div className="flex w-full items-center justify-between gap-2">
                         <span className="flex items-center gap-2 font-semibold">
-                          <Landmark className={`size-4 ${activa ? "text-cereza-600" : "text-chocolate-400"}`} />
+                          <Landmark
+                            className={`size-4 ${activa ? "text-cereza-600" : "text-chocolate-400"}`}
+                          />
                           {caja.nombre}
                         </span>
                         {activa && (
@@ -205,7 +254,8 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
                         {caja.sesionAbierta ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-caramelo-700">
                             <Lock className="size-3.5" />
-                            {caja.sesionAbierta.responsable} · desde {formatoHora(caja.sesionAbierta.abiertaEn)}
+                            {caja.sesionAbierta.responsable} · desde{" "}
+                            {formatoHora(caja.sesionAbierta.abiertaEn)}
                           </span>
                         ) : !caja.activa ? (
                           <Insignia>Desactivada</Insignia>
@@ -230,10 +280,14 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
           {/* Paso 2 */}
           <div className={libres.length === 0 ? "pointer-events-none opacity-50" : ""}>
             <h3 className="mb-1 flex items-center gap-2 font-sans text-sm font-semibold text-chocolate-800">
-              <span className="cifra grid size-6 place-items-center rounded-full bg-hoja-800 text-xs text-white">2</span>
+              <span className="cifra grid size-6 place-items-center rounded-full bg-hoja-800 text-xs text-white">
+                2
+              </span>
               ¿Con cuánto efectivo empiezas?
             </h3>
-            <p className="mb-3 pl-8 text-[13px] text-chocolate-500">El fondo es el sencillo para dar vuelto.</p>
+            <p className="mb-3 pl-8 text-[13px] text-chocolate-500">
+              El fondo es el sencillo para dar vuelto.
+            </p>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,220px)_1fr] sm:items-start">
               <Campo
                 etiqueta="Fondo en efectivo"
@@ -250,7 +304,9 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
                     type="button"
                     onClick={() => setFondo(String(monto))}
                     className={`presionable cifra h-10 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ring-inset ${
-                      leerImporte(fondo) === monto ? "bg-hoja-800 text-crema ring-hoja-800" : "ring-chocolate-200 hover:bg-harina"
+                      leerImporte(fondo) === monto
+                        ? "bg-hoja-800 text-crema ring-hoja-800"
+                        : "ring-chocolate-200 hover:bg-harina"
                     }`}
                   >
                     {monto === 0 ? "Sin fondo" : formatoSoles(monto)}
@@ -277,6 +333,7 @@ function AbrirCaja({ esAdmin, alAbrir }: { esAdmin: boolean; alAbrir: () => void
 
       {esAdmin && (
         <NuevaCaja
+          sucursalId={sucursalId}
           abierto={nueva}
           alCerrar={() => setNueva(false)}
           alGuardar={() => {
@@ -299,7 +356,9 @@ function QuienAtiende({ ocupadas }: { ocupadas: Caja[] }) {
           {ocupadas.length > 0 && (
             <span className="absolute inset-0 animate-ping rounded-full bg-pistacho-500 opacity-60" />
           )}
-          <span className={`relative size-2.5 rounded-full ${ocupadas.length ? "bg-pistacho-500" : "bg-chocolate-300"}`} />
+          <span
+            className={`relative size-2.5 rounded-full ${ocupadas.length ? "bg-pistacho-500" : "bg-chocolate-300"}`}
+          />
         </span>
         Atendiendo ahora
       </h3>
@@ -314,7 +373,10 @@ function QuienAtiende({ ocupadas }: { ocupadas: Caja[] }) {
       ) : (
         <ul className="mt-4 flex flex-col gap-2.5">
           {ocupadas.map((caja) => (
-            <li key={caja.id} className="flex items-center gap-3 rounded-2xl bg-pistacho-100/50 p-3 ring-1 ring-pistacho-100">
+            <li
+              key={caja.id}
+              className="flex items-center gap-3 rounded-2xl bg-pistacho-100/50 p-3 ring-1 ring-pistacho-100"
+            >
               <Avatar nombre={caja.sesionAbierta!.responsable} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{caja.sesionAbierta!.responsable}</p>
@@ -339,10 +401,12 @@ function QuienAtiende({ ocupadas }: { ocupadas: Caja[] }) {
 }
 
 function NuevaCaja({
+  sucursalId: sucursalInicial,
   abierto,
   alCerrar,
   alGuardar,
 }: {
+  sucursalId: string;
   abierto: boolean;
   alCerrar: () => void;
   alGuardar: () => void;
@@ -351,7 +415,8 @@ function NuevaCaja({
     () => (abierto ? plataformaApi.sucursales() : Promise.resolve(null)),
     [abierto],
   );
-  const [sucursalId, setSucursalId] = useState("");
+  // Por defecto, la sucursal elegida arriba.
+  const [sucursalId, setSucursalId] = useState(sucursalInicial);
   const [nombre, setNombre] = useState("Caja 1");
   const [error, setError] = useState<string>();
   const [enviando, setEnviando] = useState(false);
@@ -418,7 +483,8 @@ function EnTurnoAhora({ sesion }: { sesion: SesionCaja }) {
     const intervalo = setInterval(() => setVersion((v) => v + 1), 30_000);
     return () => clearInterval(intervalo);
   }, []);
-  const cajas = useConsulta(() => cajaApi.cajas(), [version]);
+  // Compañeros de la misma sucursal que la caja abierta.
+  const cajas = useConsulta(() => cajaApi.cajas(sesion.sucursal.id), [sesion.sucursal.id, version]);
   if (!cajas.datos) return null;
 
   const abiertas = cajas.datos.datos
