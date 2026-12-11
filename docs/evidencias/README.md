@@ -10,7 +10,7 @@ Cada atributo de calidad definido en el Sprint 1 ([atributos](https://github.com
 | AC02 | Disponibilidad | 99 % mensual; RPO ≤ 15 min; RTO ≤ 4 h | Monitor externo activo cada 5 min; copias de 7 días con recuperación a un punto en el tiempo y procedimiento documentado | ✅ Implementado |
 | AC03 | Escalabilidad | Mantener la meta al aumentar la carga | De 100 a 2 000 usuarios: 416 solicitudes/s; la API escala de 1 a 5 réplicas | ✅ Cumple |
 | AC04 | Seguridad | 100 % de accesos indebidos rechazados | Todas las pruebas de aislamiento aprobadas en los 7 módulos | ✅ Cumple |
-| AC05 | Mantenibilidad | Dominio sin Express ni Prisma; regresión aprobada | 0 de 20 archivos de dominio importan tecnología; 198 pruebas aprobadas | ✅ Cumple |
+| AC05 | Mantenibilidad | Dominio sin Express ni Prisma; regresión aprobada | 0 de 20 archivos de dominio importan tecnología; 226 pruebas aprobadas | ✅ Cumple |
 | AC06 | Integridad y concurrencia | Sin duplicados, stock negativo ni registros parciales | Ventas simultáneas, reintentos e idempotencia probados sobre PostgreSQL real | ✅ Cumple |
 | AC07 | Trazabilidad | 100 % de operaciones reconstruidas | Mermas, anulaciones y retiros guardan responsable, fecha, motivo y referencia | ✅ Cumple |
 
@@ -65,7 +65,7 @@ Cada módulo tiene pruebas de API en las que un usuario de **otro negocio** pide
   grep -rlE "from ['\"](express|@prisma/client|exceljs|multer|zod)['\"]" backend/src/modules/*/dominio backend/src/shared/dominio
   ```
 
-- **Regresión:** 198 pruebas automáticas (86 unitarias y 112 de API) se ejecutan en GitHub Actions en cada cambio. Un cambio no llega a `main` si alguna falla.
+- **Regresión:** 226 pruebas automáticas (105 unitarias y 121 de API) y 4 End to End se ejecutan en GitHub Actions en cada cambio. Un cambio no llega a `main` si alguna falla.
 - **Ejemplos de cambio aislado:** la caché se agregó decorando repositorios sin tocar los casos de uso; Excel está detrás de un puerto (`GeneradorExcel`), y cambiarlo por CSV no afecta al caso de uso.
 
 ## AC06 · Integridad y concurrencia (EQ-06)
@@ -106,3 +106,13 @@ GitHub Actions ejecuta `npm run test:cobertura` y guarda el reporte HTML como ar
 cd backend
 npm run test:cobertura      # reporte en backend/coverage/index.html
 ```
+
+## Pruebas End to End
+
+Un navegador real usa Glasé como una persona: ingresa, abre la caja, vende, cobra y comprueba que el stock bajó.
+
+- Pruebas: [frontend/e2e](../../frontend/e2e)
+- Reporte: [e2e/index.html](e2e/index.html) (4 de 4 aprobadas)
+- Ejecutar, con Docker abierto y desde `frontend`: `npm run test:e2e`. Abrir el reporte: `npm run test:e2e:reporte`
+
+Usan una base local propia (`glase_e2e`), nunca la de producción.

@@ -14,6 +14,12 @@ import { check, sleep } from "k6";
 
 const URL = __ENV.URL;
 const ETAPAS_PRUEBA_CORTA = [{ duration: "20s", target: 5 }];
+// Demostración en vivo: 50 usuarios en menos de un minuto.
+const ETAPAS_DEMO = [
+  { duration: "20s", target: 50 },
+  { duration: "20s", target: 50 },
+  { duration: "10s", target: 0 },
+];
 const ETAPAS_COMPLETAS = [
   { duration: "1m", target: 100 },
   { duration: "2m", target: 500 },
@@ -24,7 +30,7 @@ const ETAPAS_COMPLETAS = [
 ];
 
 export const options = {
-  stages: __ENV.CORTA ? ETAPAS_PRUEBA_CORTA : ETAPAS_COMPLETAS,
+  stages: __ENV.DEMO ? ETAPAS_DEMO : __ENV.CORTA ? ETAPAS_PRUEBA_CORTA : ETAPAS_COMPLETAS,
   // Medidas de EQ-01: p95 ≤ 2 s y menos de 1 % de errores.
   thresholds: {
     http_req_duration: ["p(95)<2000"],

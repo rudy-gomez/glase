@@ -1,12 +1,14 @@
+import type { Cache } from "./cache";
+
 /**
  * Caché en memoria con vencimiento (TTL), por réplica de la API.
  *
  * Estrategia (EQ-01): se guardan solo lecturas frecuentes que toleran unos segundos
  * de retraso, como la búsqueda del catálogo. Nunca existencias, ventas ni caja.
  * Cada escritura del negocio borra sus entradas en esta réplica; las demás réplicas
- * se actualizan al vencer el TTL.
+ * se actualizan al vencer el TTL. Con Redis activo es el primer nivel y dura 5 s.
  */
-export class CacheMemoria {
+export class CacheMemoria implements Cache {
   private readonly entradas = new Map<string, { valor: unknown; vence: number }>();
 
   constructor(
