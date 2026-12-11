@@ -9,7 +9,9 @@
     "start": "npx serve out -l 3000",
     "iconos": "node scripts/generar-iconos.mjs",
     "typecheck": "tsc --noEmit",
-    "formato": "prettier --write \"src/**/*.{ts,tsx,css}\""
+    "formato": "prettier --write \"src/**/*.{ts,tsx,css}\"",
+    "test:e2e": "playwright test",
+    "test:e2e:reporte": "playwright show-report ../docs/evidencias/e2e"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
@@ -24,12 +26,14 @@
     "three": "^0.178.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^22.20.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.178.1",
     "prettier": "^3.9.10",
+    "serve": "^14.2.8",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3"

@@ -17,3 +17,6 @@ uploads/
 
 # Credenciales de producción (solo en esta PC)
 /.secretos/
+
+# Resultados temporales de las pruebas End to End
+test-results/
