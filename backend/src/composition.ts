@@ -11,6 +11,7 @@ import { crearModuloInventario } from "./modules/inventario";
 import { crearModuloPlataforma } from "./modules/plataforma";
 import { crearModuloReportes } from "./modules/reportes";
 import { crearModuloVentas } from "./modules/ventas";
+import type { CacheRedis } from "./shared/cache/cache-redis";
 
 export interface OpcionesComposicion {
   produccion: boolean;
@@ -18,6 +19,8 @@ export interface OpcionesComposicion {
   almacenImagenes: AlmacenImagenes;
   /** Vencimiento de la caché del catálogo; 0 la desactiva. */
   cacheCatalogoMs?: number;
+  /** Caché compartida entre réplicas (Redis). Sin ella, cada réplica usa solo su memoria. */
+  cacheCompartida?: CacheRedis | null;
   /** Ingreso con Google (opcional). */
   google?: VerificadorGoogle | null;
 }
@@ -48,9 +51,15 @@ export function componerModulos(prisma: PrismaClient, opciones: OpcionesComposic
     revocarSesionesDelNegocio: acceso.revocarSesionesDelNegocio,
   });
 
-  const catalogo = crearModuloCatalogo(prisma, opciones.almacenImagenes, opciones.cacheCatalogoMs ?? 30_000, {
-    buscarUbicacion: plataforma.buscarUbicacion,
-  });
+  const catalogo = crearModuloCatalogo(
+    prisma,
+    opciones.almacenImagenes,
+    opciones.cacheCatalogoMs ?? 30_000,
+    {
+      buscarUbicacion: plataforma.buscarUbicacion,
+    },
+    opciones.cacheCompartida,
+  );
 
   // Inventario conoce productos y ubicaciones solo por sus contratos públicos.
   const inventario = crearModuloInventario(prisma, {

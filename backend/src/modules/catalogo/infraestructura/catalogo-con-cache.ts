@@ -1,4 +1,4 @@
-import type { CacheMemoria } from "../../../shared/cache/cache-memoria";
+import type { Cache } from "../../../shared/cache/cache";
 import type { Paginacion } from "../../../shared/http/paginacion";
 import type { CategoriaRepository, FiltroProductos, ProductoRepository } from "../aplicacion/puertos";
 
@@ -12,7 +12,7 @@ import type { CategoriaRepository, FiltroProductos, ProductoRepository } from ".
 export class ProductoRepositoryConCache implements ProductoRepository {
   constructor(
     private readonly repositorio: ProductoRepository,
-    private readonly cache: CacheMemoria,
+    private readonly cache: Cache,
   ) {}
 
   listar(negocioId: string, filtro: FiltroProductos, paginacion: Paginacion) {
@@ -40,19 +40,19 @@ export class ProductoRepositoryConCache implements ProductoRepository {
 
   async crear(...argumentos: Parameters<ProductoRepository["crear"]>) {
     const producto = await this.repositorio.crear(...argumentos);
-    this.cache.invalidar(`${argumentos[0]}:`);
+    await this.cache.invalidar(`${argumentos[0]}:`);
     return producto;
   }
 
   async actualizar(...argumentos: Parameters<ProductoRepository["actualizar"]>) {
     const producto = await this.repositorio.actualizar(...argumentos);
-    this.cache.invalidar(`${argumentos[0]}:`);
+    await this.cache.invalidar(`${argumentos[0]}:`);
     return producto;
   }
 
   async guardarClaveFoto(...argumentos: Parameters<ProductoRepository["guardarClaveFoto"]>) {
     const producto = await this.repositorio.guardarClaveFoto(...argumentos);
-    this.cache.invalidar(`${argumentos[0]}:`);
+    await this.cache.invalidar(`${argumentos[0]}:`);
     return producto;
   }
 }
@@ -60,7 +60,7 @@ export class ProductoRepositoryConCache implements ProductoRepository {
 export class CategoriaRepositoryConCache implements CategoriaRepository {
   constructor(
     private readonly repositorio: CategoriaRepository,
-    private readonly cache: CacheMemoria,
+    private readonly cache: Cache,
   ) {}
 
   listar(negocioId: string, ubicacionId?: string) {
@@ -79,7 +79,7 @@ export class CategoriaRepositoryConCache implements CategoriaRepository {
 
   async crear(negocioId: string, nombre: string) {
     const categoria = await this.repositorio.crear(negocioId, nombre);
-    this.cache.invalidar(`${negocioId}:`);
+    await this.cache.invalidar(`${negocioId}:`);
     return categoria;
   }
 }

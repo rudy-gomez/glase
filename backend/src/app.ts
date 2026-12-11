@@ -7,6 +7,7 @@ import type { PrismaClient } from "@prisma/client";
 import { componerModulos } from "./composition";
 import type { VerificadorGoogle } from "./modules/acceso";
 import type { AlmacenImagenes } from "./modules/catalogo/aplicacion/puertos";
+import type { CacheRedis } from "./shared/cache/cache-redis";
 import { sinPermiso } from "./shared/dominio/errores";
 import { manejadorDeErrores } from "./shared/http/manejador-errores";
 import { cargarOpenApi } from "./shared/http/openapi";
@@ -19,6 +20,8 @@ export interface OpcionesApp {
   almacenImagenes: AlmacenImagenes;
   /** Vencimiento de la caché del catálogo; 0 la desactiva (pruebas). */
   cacheCatalogoMs?: number;
+  /** Caché compartida entre réplicas (Redis). Sin ella, cada réplica usa solo su memoria. */
+  cacheCompartida?: CacheRedis | null;
   /** Ingreso con Google (opcional). */
   google?: VerificadorGoogle | null;
 }
@@ -69,7 +72,12 @@ export function crearApp(prisma: PrismaClient, opciones: OpcionesApp) {
   app.get("/health", async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      res.json({ estado: "ok", baseDeDatos: "ok", hora: new Date().toISOString() });
+      res.json({
+        estado: "ok",
+        baseDeDatos: "ok",
+        cache: opciones.cacheCompartida?.conectada ? "redis" : "memoria",
+        hora: new Date().toISOString(),
+      });
     } catch {
       res.status(503).json({ estado: "degradado", baseDeDatos: "sin conexión" });
     }

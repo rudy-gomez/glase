@@ -60,22 +60,26 @@ Los reportes se calculan **en la base** con `SUM` y `GROUP BY` (no se traen toda
 
 | Dato | ¿Caché? | Motivo |
 |---|---|---|
-| Búsqueda de productos | Sí, 30 s | Es lo más consultado y cambia poco |
-| Lista de categorías | Sí, 30 s | Cambia muy poco |
+| Búsqueda de productos | Sí, 30 s en Redis | Es lo más consultado y cambia poco |
+| Lista de categorías | Sí, 30 s en Redis | Cambia muy poco |
 | Producto por id (precio) | **No** | Ventas toma el precio vigente al confirmar |
 | Existencias, ventas, caja | **No** | Deben estar siempre al día; un dato viejo causaría ventas sin stock |
 | Interfaz (HTML, JS, íconos) | Sí, en el navegador | *Service worker*; nunca guarda `/api` |
 
 ### 2.2 Cómo funciona
 
-- **Caché en memoria** de cada réplica de la API (`CacheMemoria`), con vencimiento de 30 s y como máximo 5 000 entradas.
+- **Dos niveles:** la API busca primero en la memoria de la réplica (5 s), después en **Redis** (Upstash, 30 s) y al final en PostgreSQL ([cache-dos-niveles.ts](../backend/src/shared/cache/cache-dos-niveles.ts)).
+- **Redis es compartido por todas las réplicas** ([cache-redis.ts](../backend/src/shared/cache/cache-redis.ts)). Cada negocio tiene su propia clave, `glase:catalogo:<negocioId>`.
+- **Si Redis falla**, la API consulta la base de datos y sigue funcionando. Sin `REDIS_URL` usa solo su memoria (30 s). `/health` indica cuál está activa.
 - **Clave por negocio:** `negocioId:productos:filtro:página`. Un negocio nunca ve la caché de otro (prueba AC04).
-- **Invalidación:** cada escritura del catálogo (crear o editar producto, foto, categoría) borra la caché de ese negocio. En la réplica que recibió el cambio se ve al instante; en las demás, como máximo en 30 s.
+- **Invalidación:** cada escritura del catálogo (crear o editar producto, foto, categoría) borra la caché de ese negocio. En la réplica que recibió el cambio se ve al instante; en las demás, normalmente en 5 s como máximo (30 s si Redis no está disponible).
 - **Patrón Decorator:** `ProductoRepositoryConCache` implementa el mismo puerto que el repositorio real. Los casos de uso no cambian y la caché se activa o desactiva con `CACHE_CATALOGO_MS` ([catalogo-con-cache.ts](../backend/src/modules/catalogo/infraestructura/catalogo-con-cache.ts)).
 
-**¿Por qué no Redis?** Con 30 s de vencimiento y datos que toleran ese retraso, una caché por réplica basta y evita otro servicio que pagar y operar. Si el catálogo necesitara verse igual en todas las réplicas al instante, el decorador se cambia por uno con Redis sin tocar los casos de uso.
+**¿Por qué Redis y además memoria?** La API puede tener hasta 5 réplicas: con Redis comparten una sola caché y no repiten la misma consulta a la base. La memoria evita el viaje por red hasta Redis (unos 110 ms medidos desde la PC de desarrollo) en cada búsqueda.
 
 ### 2.3 Resultado medido (k6, 2 000 usuarios)
+
+Medido con la caché en memoria, antes de agregar Redis.
 
 | | Sin caché | Con caché |
 |---|---|---|

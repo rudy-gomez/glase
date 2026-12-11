@@ -26,6 +26,8 @@ export const env = {
   corsRedLocal: process.env.NODE_ENV !== "production",
   /** Caché de búsqueda del catálogo por réplica (30 s por defecto; 0 la desactiva). */
   cacheCatalogoMs: Number(process.env.CACHE_CATALOGO_MS ?? 30_000),
+  /** Redis compartido entre réplicas (Upstash). Vacío: caché solo en memoria. */
+  redisUrl: process.env.REDIS_URL?.trim() ?? "",
   /** ID de cliente OAuth de Google (público). Vacío: sin botón de Google. */
   googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() ?? "",
   imagenes: {
